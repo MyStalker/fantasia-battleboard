@@ -15,7 +15,15 @@ A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. B
 Start with [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), and [docs/FEATURE_SPEC.md](docs/FEATURE_SPEC.md). See [HANDOFF.md](HANDOFF.md) for the verified development checkpoint.
 
 ## Repository separation
-This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this **public** repository.
+This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this private repository.
 
 ## Development policy
-Keep main stable; perform substantive work on feature branches. Tests and review precede merges. No application installation command is provided yet because there is no application.
+ChatGPT is authorized to merge Battleboard pull requests after verification. Routine merges require no manual action from the repository owner.
+
+1. Start each stage from the current `main` on a dedicated branch and open a pull request. Review the diff against the stage's acceptance criteria.
+2. Verify the exact PR head against the current base. Require a clean merge, all applicable tests to pass, and all required checks and reviews to be satisfied. Wait for pending checks. If tests fail, a conflict exists, required checks are missing, or the result cannot be verified, leave the PR open and report the blocker. For documentation-only changes with no applicable tests, review the entire diff, verify affected links and claims, and record that verification in the PR.
+3. Before merging, create and verify `backup/pr-<number>-before-merge` at the current base and `backup/pr-<number>-reviewed-head` at the verified head. Keep these branches fixed. If either commit moves before the merge, repeat the checks and use new backup names for the new commits.
+4. Merge through GitHub with the verified head SHA and honor repository protections. Confirm the PR is merged and its resulting commit is on `main`. Create and verify `backup/pr-<number>-after-merge` at the resulting commit and report the PR, commit, and backup branches.
+5. If a merged change needs to be undone, open a revert PR and apply the same checks. Preserve the backup branches and shared history.
+
+No application installation command is provided yet because there is no application.
