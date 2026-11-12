@@ -51,7 +51,7 @@ Create the ignored `local-data` directory before running the example.
 | `assets` | At most 1,000 records keyed by ID. Each record has a kind (`portrait` or `background`) and a portable filename. Asset references must resolve to the correct kind. |
 | `combat` | Round and active token ID. Both fields can be null. An active token must exist and requires a positive round number. |
 
-Token `support` may be `ground`, `terrain`, `air`, or null. It is an explicit description of physical support. The engine stores altitude and terrain geometry for later tactical calculations. Optional token properties include portrait reference, HP, AC, initiative, conditions, and visibility. HP and AC can be unknown. Current HP can be negative. Missing visibility classifications are DM-only by policy. The engine returns DM state for trusted consumers and leaves public projection to Milestone 3.
+Token `support` may be `ground`, `terrain`, `air`, or null. It is an explicit description of physical support. The engine stores altitude and terrain geometry for later tactical calculations. Optional token properties include portrait reference and crop, HP, AC, initiative, conditions, and visibility. Portrait crop is null or an object with normalized center coordinates `x` and `y` from 0 to 1 and `zoom` from 1 to 4. HP and AC can be unknown. Current HP can be negative. Missing visibility classifications are DM-only by policy. The engine returns DM state for trusted consumers and leaves public projection to Milestone 3.
 
 Non-encounter IDs are case-sensitive, 1–128 ASCII characters, and use letters, digits, periods, underscores, and hyphens. IDs begin with a letter or digit. Callers assign fresh token IDs on addition. Unknown fields and unsupported schema or save versions produce explicit errors. Version 1 is the first persisted format.
 
@@ -60,7 +60,7 @@ Non-encounter IDs are case-sensitive, 1–128 ASCII characters, and use letters,
 | Operation | Payload fields beyond `type` |
 |---|---|
 | `add_token` | `token` record with its own stable ID. |
-| `move_token` | `token_id` and `position` with `x`, `y`, `z_ft`, and optional `support`. |
+| `move_token` | `token_id` and `position` with `x`, `y`, `z_ft`, and optional `support` and `footprint`. |
 | `remove_token` | `token_id`. |
 | `set_token_properties` | `token_id` and `properties` with name, footprint, or optional token fields. HP, AC, initiative, and condition changes also require `dm_confirmed: true` on the operation. |
 | `set_arena` | `changes` with updated arena fields. Background and scale changes preserve token coordinates. |
@@ -76,4 +76,4 @@ Each durable commit writes the current encounter, undo/redo stacks, and audit hi
 
 If the primary is missing or corrupt, `EncounterEngine.recover(path)` explicitly restores the backup, when available. Recovery advances the backup revision by two to skip a potentially lost primary revision and records a recovery event. A readable save with an unsupported version is preserved. Restarting after process interruption and handling corrupt JSON are covered by tests. Power-loss behavior is unverified.
 
-The next integration target is the local manual editor. HTTP transport, bridge authentication and request deduplication, Pathfinder calculations, asset file decoding, and player PNG projection are later milestones.
+The [manual editor](MANUAL_EDITOR.md) uses this engine over a localhost HTTP connection and stores normalized PNG artwork beside the save. Remote bridge authentication and request deduplication, Pathfinder calculations, and player PNG projection are later milestones.

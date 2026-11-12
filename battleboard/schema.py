@@ -25,7 +25,7 @@ WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
 ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
 ARENA_OPTIONAL = {"background_asset_id", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
-TOKEN_OPTIONAL = {"portrait_asset_id", "hp", "ac", "conditions", "initiative", "support", "visibility"}
+TOKEN_OPTIONAL = {"portrait_asset_id", "portrait_crop", "hp", "ac", "conditions", "initiative", "support", "visibility"}
 
 
 def fields(value, path, required, optional=()):
@@ -135,6 +135,12 @@ def validate_token(token, path, arena, assets):
     if token.get("support") not in (None, "ground", "terrain", "air"):
         raise ValidationError(f"{path}.support: expected 'ground', 'terrain', 'air' or null")
     asset_reference(token.get("portrait_asset_id"), assets, "portrait", f"{path}.portrait_asset_id")
+    if token.get("portrait_crop") is not None:
+        crop = token["portrait_crop"]
+        fields(crop, f"{path}.portrait_crop", {"x", "y", "zoom"})
+        number(crop["x"], f"{path}.portrait_crop.x", 0, 1)
+        number(crop["y"], f"{path}.portrait_crop.y", 0, 1)
+        number(crop["zoom"], f"{path}.portrait_crop.zoom", 1, 4)
 
     if "hp" in token:
         hp = token["hp"]

@@ -1,0 +1,282 @@
+import {Board, drawPortrait} from "./board.js";
+
+const element = (id) => document.getElementById(id);
+const tokenForm = element("token-form");
+const arenaForm = element("arena-form");
+const terrainForm = element("terrain-form");
+const cropForm = element("crop-form");
+let state, key, selectedToken, selectedTerrain, busy = false;
+
+const board = new Board(element("board"), selectToken, (tokenId, position, revision) =>
+  change([{type: "move_token", token_id: tokenId, position}], "Token moved", revision),
+renderPortrait);
+
+function status(message, error = false) {
+  const output = element("status");
+  output.textContent = message;
+  output.classList.toggle("error", error);
+}
+
+async function request(path, body, contentType = "application/json") {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": contentType, "X-Battleboard-Key": key},
+    body: contentType === "application/json" ? JSON.stringify(body) : body,
+  };
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) {
+    if (data.state) {
+      state = data.state;
+      render();
+    }
+    throw new Error(data.error || "The editor could not complete the request.");
+  }
+  return data;
+}
+
+async function edit(action) {
+  if (busy || !state) return;
+  busy = true;
+  try {
+    await action();
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    busy = false;
+  }
+}
+
+async function commit(operations, message, expectedRevision, after) {
+  const result = await request("/api/commands", {
+    encounter_id: state.encounter_id, request_id: crypto.randomUUID(), expected_revision: expectedRevision,
+    operations,
+  });
+  state = result.state;
+  if (after) after();
+  render();
+  status(message);
+}
+
+function change(operations, message, revision = state?.revision, after) {
+  return edit(() => commit(operations, message, revision, after));
+}
+
+function showPanel(name) {
+  for (const button of document.querySelectorAll("[data-panel]")) {
+    const active = button.dataset.panel === name;
+    button.setAttribute("aria-pressed", active);
+    element(button.dataset.panel).hidden = !active;
+  }
+}
+
+function selectToken(id) {
+  if (selectedToken !== id) {
+    selectedToken = id;
+    render();
+  }
+  showPanel("tokens");
+}
+
+function currentToken() {
+  return state?.tokens.find(({id}) => id === selectedToken);
+}
+
+function assign(form, values) {
+  for (const [name, value] of Object.entries(values)) form.elements.namedItem(name).value = value ?? "";
+}
+
+function values(form, names) {
+  return Object.fromEntries(names.map((name) => {
+    const input = form.elements.namedItem(name);
+    return [name, input.type === "number" ? (input.value === "" ? null : input.valueAsNumber) : input.value];
+  }));
+}
+
+function options(select, list, selected, label) {
+  select.replaceChildren(...list.map((item, index) => new Option(label(item, index), item.id)));
+  select.hidden = list.length === 0;
+  select.value = selected ?? "";
+}
+
+function renderPortrait() {
+  const token = currentToken();
+  const preview = element("portrait-preview");
+  const image = token ? board.image(token.portrait_asset_id) : null;
+  preview.hidden = !image;
+  if (image) {
+    const ctx = preview.getContext("2d");
+    ctx.clearRect(0, 0, preview.width, preview.height);
+    drawPortrait(ctx, image, token.portrait_crop, 0, 0, preview.width, preview.height);
+  }
+}
+
+function render() {
+  const {arena, terrain, tokens, revision} = state;
+  selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
+  selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
+  const token = currentToken();
+  const region = terrain.find(({id}) => id === selectedTerrain);
+  element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
+  element("revision").textContent = `Revision ${revision}`;
+  options(element("token-list"), tokens, selectedToken, (item) => item.name);
+  element("empty-tokens").hidden = Boolean(token);
+  tokenForm.hidden = element("portrait-tools").hidden = !token;
+  if (token) {
+    assign(tokenForm, {name: token.name, x: token.x, y: token.y, z: token.absolute_z_ft,
+      w: token.footprint.w, h: token.footprint.h, support: token.support,
+      hp: token.hp?.current, max: token.hp?.max, ac: token.ac});
+    cropForm.hidden = !token.portrait_asset_id;
+    assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
+      y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
+  }
+  assign(arenaForm, arenaFields(arena));
+  element("clear-background").disabled = !arena.background_asset_id;
+  options(element("terrain-list"), terrain, selectedTerrain,
+    (item, index) => `Region ${index + 1} · ${item.elevation_ft} ft`);
+  element("empty-terrain").hidden = Boolean(region);
+  terrainForm.hidden = !region;
+  if (region) assign(terrainForm, Object.fromEntries(terrainFields.map((name) => [name, region[name]])));
+  board.update(state, selectedToken, selectedTerrain);
+  renderPortrait();
+}
+
+function arenaFields(arena) {
+  const {width_squares, height_squares, feet_per_square} = arena;
+  return {width_squares, height_squares, feet_per_square};
+}
+
+function tokenProperties(properties, tokenId = selectedToken) {
+  return {type: "set_token_properties", token_id: tokenId, properties};
+}
+
+for (const button of document.querySelectorAll("[data-panel]")) {
+  button.addEventListener("click", () => showPanel(button.dataset.panel));
+}
+element("token-list").addEventListener("change", (event) => selectToken(event.target.value));
+element("terrain-list").addEventListener("change", (event) => {
+  selectedTerrain = event.target.value;
+  render();
+});
+
+element("add-token").addEventListener("click", () => {
+  if (!state) return;
+  const occupied = new Set(state.tokens.map(({x, y}) => `${Math.floor(x)},${Math.floor(y)}`));
+  const {width_squares: width, height_squares: height} = state.arena;
+  let slot = 0;
+  while (slot < width * height - 1 && occupied.has(`${slot % width},${Math.floor(slot / width)}`)) slot++;
+  const id = crypto.randomUUID();
+  const token = {id, name: "New token", x: slot % width + .5, y: Math.floor(slot / width) + .5,
+    absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}};
+  change([{type: "add_token", token}], "Token added", state.revision, () => { selectedToken = id; });
+});
+
+tokenForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const {name, x, y, z, w, h, support, hp, max, ac} =
+    values(tokenForm, ["name", "x", "y", "z", "w", "h", "support", "hp", "max", "ac"]);
+  const move = {type: "move_token", token_id: selectedToken,
+    position: {x, y, z_ft: z, support: support || null, footprint: {w, h}}};
+  const properties = {name, hp: {current: hp, max}, ac};
+  change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
+});
+
+element("remove-token").addEventListener("click", () => {
+  const token = currentToken();
+  if (!token || !window.confirm(`Remove ${token.name} from the encounter?`)) return;
+  const operations = [];
+  if (state.combat.turn_token_id === selectedToken) {
+    operations.push({type: "set_combat", combat: {...state.combat, turn_token_id: null}, dm_confirmed: true});
+  }
+  operations.push({type: "remove_token", token_id: selectedToken});
+  change(operations, "Token removed");
+});
+
+arenaForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const changes = values(arenaForm, Object.keys(arenaFields(state.arena)));
+  change([{type: "set_arena", changes}], "Arena saved");
+});
+
+const terrainFields = ["x", "y", "width", "height", "elevation_ft"];
+element("add-terrain").addEventListener("click", () => {
+  if (!state) return;
+  const id = crypto.randomUUID();
+  const terrain = {id, x: 0, y: 0, width: Math.min(2, state.arena.width_squares),
+    height: Math.min(2, state.arena.height_squares), elevation_ft: 5};
+  change([{type: "put_terrain", terrain}], "Terrain region added", state.revision, () => { selectedTerrain = id; });
+});
+terrainForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const previous = state.terrain.find(({id}) => id === selectedTerrain);
+  const terrain = {...previous, ...values(terrainForm, terrainFields)};
+  change([{type: "put_terrain", terrain}], "Terrain region saved");
+});
+element("remove-terrain").addEventListener("click", () =>
+  change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
+
+cropForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const {x, y, zoom} = values(cropForm, ["x", "y", "zoom"]);
+  change([tokenProperties({portrait_crop: {x: x / 100, y: y / 100, zoom}})], "Portrait crop saved");
+});
+element("clear-portrait").addEventListener("click", () =>
+  change([tokenProperties({portrait_asset_id: null, portrait_crop: null})], "Portrait cleared"));
+element("clear-background").addEventListener("click", () =>
+  change([{type: "set_arena", changes: {background_asset_id: null}}], "Background cleared"));
+
+async function prepareImage(file) {
+  if (file.size > 32 * 1024 * 1024) throw new Error("Choose an image under 32 MB.");
+  const image = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!png) throw new Error("The browser could not convert this image.");
+    return png;
+  } finally {
+    image.close();
+  }
+}
+
+for (const kind of ["portrait", "background"]) {
+  element(kind + "-file").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || !state) return;
+    const tokenId = selectedToken, revision = state.revision;
+    edit(async () => {
+      status("Preparing image…");
+      const png = await prepareImage(file);
+      const {id, asset} = await request("/api/art?kind=" + kind, png, "image/png");
+      const link = kind === "portrait" ? tokenProperties({portrait_asset_id: id, portrait_crop: null}, tokenId)
+        : {type: "set_arena", changes: {background_asset_id: id}};
+      const operations = Object.hasOwn(state.assets, id) ? [link] : [{type: "put_asset", asset_id: id, asset}, link];
+      await commit(operations, kind === "portrait" ? "Portrait saved" : "Background saved", revision);
+    });
+  });
+}
+
+for (const action of ["undo", "redo"]) {
+  element(action).addEventListener("click", () => edit(async () => {
+    const result = await request("/api/" + action,
+      {encounter_id: state.encounter_id, expected_revision: state.revision});
+    state = result.state;
+    render();
+    status(action === "undo" ? "Change undone" : "Change redone");
+  }));
+}
+element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
+element("fit").addEventListener("click", () => board.fit());
+element("zoom-in").addEventListener("click", () => board.changeZoom(1.25));
+element("zoom-out").addEventListener("click", () => board.changeZoom(.8));
+
+try {
+  ({state, key} = await request("/api/state"));
+  render();
+  status("Encounter ready");
+} catch (error) {
+  status(error.message, true);
+}
