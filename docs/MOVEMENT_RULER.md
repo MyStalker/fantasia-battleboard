@@ -10,13 +10,13 @@ Ruler points represent selected squares. The ruler clears on reload or arena res
 
 ## Range and reach
 
-Hover over a character to see its natural melee reach. Set **Reach · ft** in **Combat stats** and save the token. Characters start at 5 feet and accept values from 0 to 50 feet. Set a creature's reach to match its stat block.
+Hover over a character to see its natural melee reach. Teal outlines mark tokens within 3D reach at their own elevations. The shaded grid shows the reachable squares at the labeled elevation, which is the source's elevation while hovering and the target's elevation after picking a pair in Range. Set **Reach · ft** in **Combat stats** and save the token. Characters start at 5 feet and accept values from 0 to 50 feet. Set a creature's reach to match its stat block.
 
-Click **Range**, then click a source and a target. When portraits overlap, select either endpoint by name in **Tokens** and click **Use selected token for range**. The line joins the nearest occupied squares. The footer reports horizontal distance, elevation gained or lost from source to target, and 3D grid distance. With a character as the source, its horizontal reach stays highlighted while you pick a target. Click again to start a new measurement, click an empty square to clear it, or press **Escape** to exit.
+Click **Range**, then click a source and a target. When portraits overlap, select either endpoint by name in **Tokens** and click **Use selected token for range**. The line joins the nearest occupied squares. The footer reports horizontal distance, elevation gained or lost from source to target, 3D grid distance, and whether a character source can reach the target. Click again to start a new measurement, click an empty square to clear it, or press **Escape** to exit.
 
-Battleboard extends the alternating diagonal costs to 3D for Range. A simultaneous step along two or three axes counts as one diagonal. Fractional elevation uses the corresponding fraction of the cost between the two neighboring whole-square heights. A target directly above the source by 30 feet shows 0 feet horizontal, +30 feet elevation, and 30 feet in 3D.
+Battleboard uses the same 3D grid distance for Range and reach. A simultaneous step along two or three axes counts as one diagonal. Fractional elevation uses the corresponding fraction of the cost between the two neighboring whole-square heights. A target directly above the source by 30 feet shows 0 feet horizontal, +30 feet elevation, and 30 feet in 3D. It is out of reach for a character with 5 feet of reach.
 
-For freely positioned tokens, the editor rounds the footprint up to whole squares and places that footprint as close to the token center as the grid allows. The DM handles cover and reach weapon restrictions. The horizontal reach overlay includes the second diagonal for 10 feet of reach on a 5-foot grid, as specified by [Paizo's reach FAQ](https://paizo.com/paizo/faq/v5748nruor1fm?a=v5748eaic9qda).
+For freely positioned tokens, the editor rounds the footprint up to whole squares and places that footprint as close to the token center as the grid allows. The DM handles cover and reach weapon restrictions. Battleboard applies the natural reach exception from [Paizo's reach FAQ](https://paizo.com/paizo/faq/v5748nruor1fm?a=v5748eaic9qda) at equal elevations, so the second diagonal is within 10 feet of natural reach on a 5-foot grid.
 
 ## Rules reference
 

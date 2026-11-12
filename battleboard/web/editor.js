@@ -51,10 +51,7 @@ const board = new Board(element("board"), {
       const elevation = (elevationFeet > 0 ? "+" : "") + formatDistance(elevationFeet);
       text = `Horizontal ${formatDistance(feet)} · Elevation ${elevation} · 3D ${formatDistance(spatialFeet)}`;
       if (outOfCombat) text += " · Out of combat";
-      else if (withinReach !== null) {
-        const reach = elevationFeet === 0 ? "reach" : "horizontal reach";
-        text += withinReach ? ` · Within ${reach}` : ` · Out of ${reach}`;
-      }
+      else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
     }
     if (output.textContent !== text) output.textContent = text;
   },

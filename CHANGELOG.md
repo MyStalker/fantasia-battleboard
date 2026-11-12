@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Altitude-aware melee reach
+
+- Hovering over a character outlines tokens within 3D reach. The grid overlay shows reach at the source's elevation, or at the target's elevation when using Range.
+
 ## Unreleased - Altitude-aware range
 
 - Range reports horizontal distance, signed elevation difference, and 3D grid distance. The token list can pick either endpoint when portraits overlap.
