@@ -1,25 +1,39 @@
 # Development Handoff
 
-**Foundation status:** Architecture approved and documentation publication underway.
-**Repository:** MyStalker/fantasia-battleboard (public; consider making private before adding campaign content)
-**Working branch:** docs/milestone-0-foundation
-**Stable branch:** main
-**Implementation:** Not started. No live ChatGPT bridge or application has been tested.
+**Checked:** November 11, 2026 (America/Chicago)
+**Repository:** https://github.com/MyStalker/fantasia-battleboard
+**Visibility at check:** Public. Do not add campaign secrets, unpublished art or authentication credentials.
+**Stable branch:** `main` (initialized with README; application not started).
+**Working branch:** `docs/milestone-0-foundation`
+**Foundation commit:** `d778fa925ecb98f37521b4e9369ed0c9386696d2`
+**Review PR:** https://github.com/MyStalker/fantasia-battleboard/pull/1 (open, not merged at handoff).
+**Implemented application features:** None.
 
-## Approved direction
-Local-first Windows browser editor, Python backend as warranted, versioned encounter JSON, portrait tokens, multi-level X/Y/Z positioning, Pathfinder 1e tactics, reversible validated commands, player-safe PNG exports, and a connected authenticated ChatGPT bridge.
+## Approved architecture
+Local-first Windows browser editor, portrait tokens and replaceable backgrounds, adjustable arena/grid, logical X/Y plus absolute Z positions, terrain elevation, Pathfinder 1e tactical measurements, versioned encounter JSON, state-driven undo/history, player-safe PNG exports, and a future connected ChatGPT bridge with validated restricted commands.
 
-## Safety and process
-Main stays stable; merge approved tested feature branches after review. All player exports fail closed. Never invent player actions or mechanical outcomes. Keep secrets, tokens, and private campaign data outside this public repository. Record key decisions in ADRs and acceptance tests before implementation.
+## GitHub files
+README.md, ARCHITECTURE.md, ROADMAP.md, CHANGELOG.md, docs/FEATURE_SPEC.md, docs/BRIDGE_PROTOCOL.md, docs/PF1E_RULES.md, docs/ACCEPTANCE_CRITERIA.md, and five ADRs in docs/decisions/.
 
-## Foundation artifacts
-README.md, ARCHITECTURE.md, ROADMAP.md, CHANGELOG.md, docs/FEATURE_SPEC.md, docs/BRIDGE_PROTOCOL.md, docs/PF1E_RULES.md, docs/ACCEPTANCE_CRITERIA.md and ADR-0001 through ADR-0005.
+## Verified this milestone
+- GitHub repository read and write capability succeeded.
+- Initial README commit on `main`: `986154e7bc6ca0dea3caadc5e247cd5391701bee`.
+- Created feature branch and committed the 15-file documentation foundation, commit `d778fa925ecb98f37521b4e9369ed0c9386696d2`.
+- Fetched ARCHITECTURE.md and ADR-0005 from the branch after commit to verify content availability.
+- Opened PR #1 for review.
+- Previous prepared ZIP was sanity-checked as a package; its prior integrity checks are not app tests.
 
-## Verification
-Documentation and JSON example sanity checks were performed when generating the source package. No executable game application exists yet. GitHub commit and branch verification should be recorded after publishing.
+## Explicitly not verified
+No executable app, no operational local API, no remote ChatGPT bridge, no Pathfinder rule computations, no PNG output, no end-to-end security tests. Documentation is not a substitute for those tests.
 
-## Next step
-Review and merge the foundation pull request. Then begin Milestone 1 on its own branch: versioned encounter state schema, authoritative state validation, deterministic movement updates, and save/load regression tests.
+## Next actions
+1. Review and merge PR #1 after confirming files and documentation.
+2. Consider making the public repository private before adding private scenario data or portrait assets.
+3. Begin Milestone 1 on a new branch: versioned encounter-state schema, deterministic and validated operations, save/load round trips, stale revision handling, undo/redo, fixture-based regression tests.
+4. Record actual test evidence, update ADRs for architectural changes, and refresh this HANDOFF.md.
 
-## Recommended thinking
-Chat: High for spatial/state architecture review (Medium budget alternative). Work: Medium for ordinary implementation, High for state engine/bridge design and difficult regression issues.
+## Thinking effort
+Chat High for consequential encounter-state architecture (Medium budget option). Work Medium for routine implementation, High for state engine, API security, and difficult tests.
+
+## Continuation prompt
+“Quill, continue Fantasia Battleboard from GitHub. Read HANDOFF.md, ARCHITECTURE.md, docs/ACCEPTANCE_CRITERIA.md, and ADR-0001 through ADR-0005. Verify whether foundation PR #1 is merged. Design Milestone 1 acceptance tests before implementation, preserve stable main, and recommend Chat and Work reasoning effort.”
