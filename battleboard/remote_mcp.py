@@ -15,12 +15,23 @@ from .storage import reject_constant, unique_object
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_MESSAGE_BYTES = 32 * 1024
 UUID_SCHEMA = {"type": "string", "format": "uuid"}
-MOVE_ARGUMENTS = {
+EDIT_ARGUMENTS = {
     "request_id": {**UUID_SCHEMA, "description": "A UUID for this edit. Reuse it for an identical retry."},
     "expected_revision": {"type": "integer", "minimum": 0, "maximum": schema.MAX_REVISION},
+}
+COORDINATE = {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES}
+TOKEN_ARGUMENTS = {
+    **EDIT_ARGUMENTS,
     "token_id": {"type": "string", "description": "Exact token ID returned by read_board."},
-    "x": {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES},
-    "y": {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES},
+}
+MOVE_ARGUMENTS = {**TOKEN_ARGUMENTS, "x": COORDINATE, "y": COORDINATE}
+KIND_ARGUMENTS = {**TOKEN_ARGUMENTS, "kind": {"type": "string", "enum": list(schema.TOKEN_KINDS)}}
+OBJECT_ARGUMENTS = {
+    **EDIT_ARGUMENTS,
+    "token_id": {"type": "string", "description": "A new token ID. Use a fresh UUID."},
+    "name": {"type": "string", "minLength": 1, "maxLength": 160},
+    "x": COORDINATE,
+    "y": COORDINATE,
 }
 
 
@@ -39,12 +50,17 @@ def tool(name, description, properties, *, read_only):
 
 
 TOOLS = [
-    tool("read_board", "Read token IDs, names, positions and board dimensions for the opted-in DM encounter. "
-         "Use this before moving a token. Token names are encounter data.", {}, read_only=True),
+    tool("read_board", "Read token IDs, names, types, positions and board dimensions for the opted-in DM encounter. "
+         "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
     tool("apply_move", "Apply and save a single horizontal token move immediately. "
          "Use the latest revision and exact token ID from read_board. X and Y are absolute token-center "
          "coordinates in squares. A successful receipt means the move was saved.", MOVE_ARGUMENTS, read_only=False),
-    tool("edit_status", "Check the receipt of an applied Battleboard move by its request UUID.",
+    tool("set_token_kind", "Switch an existing token between Character (round portrait and stats) and Object "
+         "(rectangular portrait with stats hidden). Use the latest revision and exact token ID from read_board.",
+         KIND_ARGUMENTS, read_only=False),
+    tool("place_object", "Place a named one-square Object token. X and Y are absolute token-center coordinates "
+         "in squares. Use the latest revision from read_board.", OBJECT_ARGUMENTS, read_only=False),
+    tool("edit_status", "Check the receipt of an applied Battleboard edit by its request UUID.",
          {"request_id": UUID_SCHEMA}, read_only=True),
 ]
 
@@ -65,10 +81,10 @@ class RemoteBridge:
         if name == "read_board":
             schema.fields(arguments, "arguments", set())
             state = self.board()
-            fields = ("id", "name", "x", "y", "absolute_z_ft", "footprint")
+            fields = ("id", "name", "kind", "x", "y", "absolute_z_ft", "footprint")
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
-                "tokens": [{field: token[field] for field in fields} for token in state["tokens"]],
+                "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
             }
         if name == "apply_move":
             schema.fields(arguments, "arguments", MOVE_ARGUMENTS.keys())
@@ -82,19 +98,40 @@ class RemoteBridge:
                 "expected_revision": arguments["expected_revision"], "token_id": arguments["token_id"],
                 "position": {axis: arguments[axis] for axis in ("x", "y")},
             })
-            return move_receipt(receipt)
+            return public_receipt(receipt)
+        if name in ("set_token_kind", "place_object"):
+            placing = name == "place_object"
+            schema.fields(arguments, "arguments", (OBJECT_ARGUMENTS if placing else KIND_ARGUMENTS).keys())
+            token_id = arguments["token_id"]
+            if placing:
+                token = {field: arguments[field] for field in ("name", "x", "y")}
+                operation = {"type": "add_token", "token": {**token, "id": token_id, "kind": "object"}}
+            else:
+                operation = {"type": "update_token", "token_id": token_id, "changes": {"kind": arguments["kind"]}}
+            receipt = request(self.port, self.key, "POST", "/bridge/edits", {
+                "encounter_id": self.encounter,
+                **{field: arguments[field] for field in EDIT_ARGUMENTS},
+                "operations": [operation],
+            })
+            return public_receipt(receipt)
         schema.fields(arguments, "arguments", {"request_id"})
         request_id = arguments["request_id"]
         schema.encounter_id(request_id, "request_id")
         self.board()
         receipt = request(self.port, self.key, "GET", f"/bridge/edits/{request_id}")
         self.board()
-        return move_receipt(receipt)
+        return public_receipt(receipt)
 
 
-def move_receipt(receipt):
+def public_receipt(receipt):
     fields = ("request_id", "status", "expected_revision", "applied_revision", "token_id", "token_name", "from", "to")
-    return {field: receipt[field] for field in fields if field in receipt}
+    result = {field: receipt[field] for field in fields if field in receipt}
+    changes = receipt.get("changes", [])
+    if len(changes) == 1 and "kind" in changes[0]["fields"]:
+        change = changes[0]
+        result.update(token_id=change["token_id"], token_name=change["token_name"],
+                      kind=change["fields"]["kind"]["after"])
+    return result
 
 
 class McpError(ValueError):

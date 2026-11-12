@@ -115,11 +115,12 @@ class MoveBridgeTests(unittest.TestCase):
             {"id": 5, **proposal},
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
-        self.assertEqual({"read_board", "apply_move", "edit_status"},
+        self.assertEqual({"read_board", "apply_move", "set_token_kind", "place_object", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
-        self.assertEqual({"id", "name", "x", "y", "absolute_z_ft", "footprint"}, read["tokens"][0].keys())
+        self.assertEqual({"id", "name", "kind", "x", "y", "absolute_z_ft", "footprint"}, read["tokens"][0].keys())
+        self.assertEqual("character", read["tokens"][0]["kind"])
         receipt = results[4]["result"]["structuredContent"]
         self.assertEqual(("applied", 1), (receipt["status"], receipt["applied_revision"]))
         self.assertEqual(receipt, results[5]["result"]["structuredContent"])
@@ -181,10 +182,46 @@ class MoveBridgeTests(unittest.TestCase):
         code, view = self.call(self.client, "GET", "/bridge/state", self.auth)
         self.assertEqual(200, code)
         self.assertEqual({"encounter_id", "revision", "arena", "tokens"}, view.keys())
-        self.assertEqual({"id", "name", "x", "y", "absolute_z_ft", "footprint", "hp", "ac",
+        self.assertEqual({"id", "name", "kind", "x", "y", "absolute_z_ft", "footprint", "hp", "ac",
                           "support", "visibility", "portrait_asset_id", "portrait_crop", "player_portrait"},
                          view["tokens"][0].keys())
         self.assertEqual({"current": 18, "max": 18}, view["tokens"][0]["hp"])
+
+    def test_remote_objects_can_be_placed_and_converted_without_exposing_stats(self):
+        def call(message_id, tool, **arguments):
+            return {"id": message_id, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+
+        place = {"request_id": str(uuid4()), "expected_revision": 0,
+                 "token_id": "boulder", "name": "Boulder", "x": 17.5, "y": 12.5}
+        convert = {"request_id": str(uuid4()), "expected_revision": 1,
+                   "token_id": "wyvern", "kind": "object"}
+        replies = self.remote_messages([
+            call(2, "place_object", **place),
+            call(3, "place_object", **place),
+            call(4, "set_token_kind", **convert),
+            call(5, "read_board"),
+            call(6, "edit_status", request_id=convert["request_id"]),
+            call(7, "place_object", **{**place, "request_id": str(uuid4()), "expected_revision": 2,
+                                     "token_id": "outside", "x": 0}),
+        ])
+        data = {key: value["result"].get("structuredContent") for key, value in replies.items()}
+        self.assertEqual(("applied", 1, "object", "boulder"),
+                         tuple(data[2][field] for field in ("status", "applied_revision", "kind", "token_id")))
+        self.assertEqual(data[2], data[3])
+        self.assertEqual(data[4], data[6])
+        self.assertTrue(replies[7]["result"]["isError"])
+        self.assertEqual(2, data[5]["revision"])
+        tokens = {token["id"]: token for token in data[5]["tokens"]}
+        self.assertEqual({"id", "name", "kind", "x", "y", "footprint"}, tokens["wyvern"].keys())
+        self.assertEqual((17.5, 12.5), (tokens["boulder"]["x"], tokens["boulder"]["y"]))
+        local = self.call(self.client, "GET", "/bridge/edits/" + convert["request_id"], self.auth)[1]
+        self.assertEqual({"kind": {"before": "character", "after": "object"}}, local["changes"][0]["fields"])
+        self.assertEqual(422, self.apply(self.edits(update("wyvern", ac=12)))[0])
+        restored = self.edits(update("wyvern", kind="character"))
+        self.assertEqual(200, self.apply(restored)[0])
+        wyvern = self.engine.snapshot()["tokens"][2]
+        self.assertEqual(self.state["tokens"][2]["hp"], wyvern["hp"])
+        self.assertEqual(self.state["tokens"][2]["absolute_z_ft"], wyvern["absolute_z_ft"])
 
     def test_move_commits_once_and_remains_undoable_after_restart(self):
         with ThreadPoolExecutor(max_workers=2) as pool:

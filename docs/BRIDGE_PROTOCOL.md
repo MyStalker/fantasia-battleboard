@@ -1,6 +1,6 @@
 # ChatGPT Bridge Protocol
 
-The opt-in local bridge reads token details and applies token edits immediately. The remote MCP adapter supports direct moves through OpenAI Secure MCP Tunnel.
+The opt-in local bridge reads token details and applies token edits immediately. The remote MCP adapter supports direct moves, object placement, and token type changes through OpenAI Secure MCP Tunnel.
 
 <a id="use-the-local-move-bridge"></a>
 
@@ -57,10 +57,12 @@ $board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
 | Operation | Fields |
 | --- | --- |
 | `add_token` | `token` with a unique `id`, `name`, `x`, and `y`. Optional token fields are the same as for updates except `hp_delta`. New tokens default to a 1 × 1 ground footprint at altitude 0 and player visibility enabled. |
-| `update_token` | `token_id` and `changes` with any of `name`, `x`, `y`, `absolute_z_ft`, `support`, `hp`, `hp_delta`, `ac`, `footprint`, `visibility`, `portrait_asset_id`, and `portrait_crop`. |
+| `update_token` | `token_id` and `changes` with any of `name`, `kind`, `x`, `y`, `absolute_z_ft`, `support`, `hp`, `hp_delta`, `ac`, `footprint`, `visibility`, `portrait_asset_id`, and `portrait_crop`. |
 | `remove_token` | `token_id`. Removing the active token clears the active turn marker. |
 
 Altitude is in feet. Use `support` of `ground`, `terrain`, `air`, or `null` when changing how a token is supported. HP uses `current` and `max`. An update can set either or both, or use `hp_delta` against the current value. Footprint uses `w` (width) and `h` (depth) in squares. Visibility accepts `player` or `dm` for any of `token`, `name`, `portrait`, `hp`, `ac`, and `altitude`.
+
+Token `kind` defaults to `character`. Use `object` for a rectangular prop. Object reads and edit receipts omit combat stats, altitude, and support. Object edits can change location, footprint, artwork, name, and corresponding visibility. Switching back to `character` restores access to saved stats.
 
 Run `py -3.10 -m battleboard.bridge_client stage-portrait "path\to\portrait.png"` to upload a local file. Use the returned `portrait_asset_id` in an add or update operation. You can also reuse a portrait ID returned by `read`, clear it with `null`, or set a crop with `x` and `y` from 0 to 1 and `zoom` from 1 to 4. Replacement artwork inherits the previous portrait visibility by default. Explicit `visibility.portrait` can reveal or hide it. The CLI accepts normalized RGB/RGBA PNG directly and converts other PNG, JPEG, WebP, or GIF files when Pillow is installed.
 
@@ -107,7 +109,7 @@ For an existing plugin, restart the editor and tunnel client, then refresh the p
 2. Ask it to move Scout one square right with `apply_move`. The result should be **applied**, and the local editor should show the new position. ChatGPT may prompt for its own tool approval.
 3. Ask ChatGPT to verify the resulting receipt with `edit_status`. Use **Undo** in the editor to restore the previous position.
 
-The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, position, altitude, footprint, and board dimensions to the configured DM connection. The remote tools apply one horizontal move and read its receipt. Other edits, artwork, PNG export, arbitrary file access, and shell execution stay outside the remote tool list.
+The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, types, position, character altitude, footprint, and board dimensions to the configured DM connection. Use `place_object` to add a named 1 × 1 prop at a token-center coordinate or `set_token_kind` to switch an existing token between Character and Object. Both use the latest revision from `read_board` and save immediately. Artwork and PNG export use the local editor or bridge client.
 
 ## Future connected capabilities
 

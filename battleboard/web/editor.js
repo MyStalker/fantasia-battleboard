@@ -1,6 +1,6 @@
 import {Board} from "./board.js";
 import {makePlayerPng} from "./player.js";
-import {drawPortrait, regionColor} from "./renderer.js";
+import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -13,6 +13,7 @@ const historyDialog = element("history-dialog");
 const historySteps = element("history-steps");
 const historyStatus = element("history-status");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
+const tokenStatShareFields = ["hp", "ac", "altitude"];
 let state, key, selectedToken, selectedTerrain, busy = false;
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 
@@ -136,9 +137,19 @@ function approveAsset(assetId, asset = state.assets[assetId]) {
 
 function updateTokenShareFields() {
   const visible = tokenSharing.elements.token.checked;
+  const object = currentToken()?.kind === "object";
   for (const field of tokenShareFields) {
-    tokenSharing.elements[field].disabled = !visible;
+    const hidden = object && tokenStatShareFields.includes(field);
+    tokenSharing.elements[field].disabled = !visible || hidden;
+    if (tokenStatShareFields.includes(field)) element("share-token-" + field).hidden = hidden;
   }
+}
+
+function updateTokenKind() {
+  const object = tokenForm.elements.kind.value === "object";
+  for (const id of ["token-altitude", "token-support", "token-combat"]) element(id).hidden = object;
+  for (const field of ["z", "support", "hp", "max", "ac"]) tokenForm.elements[field].disabled = object;
+  renderPortrait();
 }
 
 function assign(form, values) {
@@ -166,7 +177,14 @@ function renderPortrait() {
   if (image) {
     const ctx = preview.getContext("2d");
     ctx.clearRect(0, 0, preview.width, preview.height);
-    drawPortrait(ctx, image, token.portrait_crop, 0, 0, preview.width, preview.height);
+    const scale = Math.min(preview.width / token.footprint.w, preview.height / token.footprint.h);
+    const width = Math.max(16, token.footprint.w * scale), height = Math.max(16, token.footprint.h * scale);
+    const x = preview.width / 2, y = preview.height / 2;
+    ctx.save();
+    tokenOutline(ctx, tokenForm.elements.kind.value, x, y, width, height);
+    ctx.clip();
+    drawPortrait(ctx, image, token.portrait_crop, x - width / 2, y - height / 2, width, height);
+    ctx.restore();
   }
 }
 
@@ -187,7 +205,7 @@ function render() {
   tokenForm.hidden = element("portrait-tools").hidden = !token;
   element("token-sharing").hidden = !token;
   if (token) {
-    assign(tokenForm, {name: token.name, x: token.x, y: token.y, z: token.absolute_z_ft,
+    assign(tokenForm, {name: token.name, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
       w: token.footprint.w, h: token.footprint.h, support: token.support,
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac});
     cropForm.hidden = !token.portrait_asset_id;
@@ -199,6 +217,7 @@ function render() {
         ? sharesArtwork(token, field, token.portrait_asset_id) : classified(token, field);
     }
     updateTokenShareFields();
+    updateTokenKind();
   }
   assign(arenaForm, arenaFields(arena));
   element("clear-background").disabled = !arena.background_asset_id;
@@ -206,7 +225,7 @@ function render() {
   background.disabled = !arena.background_asset_id;
   background.checked = sharesArtwork(arena, "background", arena.background_asset_id);
   options(element("terrain-list"), terrain, selectedTerrain,
-    (item, index) => `Region ${index + 1} · ${item.elevation_ft} ft`);
+    (item, index) => `${item.shape === "circle" ? "Circle" : "Rectangle"} ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
   terrainForm.hidden = !region;
   if (region) {
@@ -235,7 +254,7 @@ for (const button of document.querySelectorAll("[data-panel]")) {
 element("token-list").addEventListener("change", (event) => selectToken(event.target.value));
 element("terrain-list").addEventListener("change", (event) => selectRegion(event.target.value));
 
-element("add-token").addEventListener("click", () => {
+function addToken(kind) {
   if (!state) return;
   const occupied = new Set(state.tokens.map(({x, y}) => `${Math.floor(x)},${Math.floor(y)}`));
   const {width_squares: width, height_squares: height} = state.arena;
@@ -243,18 +262,26 @@ element("add-token").addEventListener("click", () => {
   while (slot < width * height - 1 && occupied.has(`${slot % width},${Math.floor(slot / width)}`)) slot++;
   const id = crypto.randomUUID();
   const visibility = Object.fromEntries(["token", ...tokenShareFields].map((field) => [field, "player"]));
-  const token = {id, name: "New token", x: slot % width + .5, y: Math.floor(slot / width) + .5,
+  const token = {id, kind, name: kind === "object" ? "New object" : "New token",
+    x: slot % width + .5, y: Math.floor(slot / width) + .5,
     absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility};
-  change([{type: "add_token", token}], "Token added", state.revision, () => { selectedToken = id; });
-});
+  change([{type: "add_token", token}], kind === "object" ? "Object added" : "Token added",
+    state.revision, () => { selectedToken = id; });
+}
 
+element("add-token").addEventListener("click", () => addToken("character"));
+element("add-object").addEventListener("click", () => addToken("object"));
+tokenForm.elements.kind.addEventListener("change", updateTokenKind);
 tokenForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const {name, x, y, z, w, h, support, hp, max, ac} =
-    values(tokenForm, ["name", "x", "y", "z", "w", "h", "support", "hp", "max", "ac"]);
+  const {name, kind, x, y, z, w, h, support, hp, max, ac} =
+    values(tokenForm, ["name", "kind", "x", "y", "z", "w", "h", "support", "hp", "max", "ac"]);
+  const object = kind === "object";
+  const position = {x, y, z_ft: object ? currentToken().absolute_z_ft : z, footprint: {w, h}};
+  if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
-    position: {x, y, z_ft: z, support: support || null, footprint: {w, h}}};
-  const properties = {name, hp: {current: hp, max}, ac};
+    position};
+  const properties = {name, kind, ...(!object && {hp: {current: hp, max}, ac})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 
@@ -266,6 +293,7 @@ tokenSharing.addEventListener("submit", (event) => {
   const visibility = setClassification(token, "token", visible);
   for (const field of tokenShareFields) {
     const input = tokenSharing.elements[field];
+    if (token.kind === "object" && tokenStatShareFields.includes(field)) continue;
     visibility[field] = input.checked ? "player" : "dm";
   }
   const operations = [tokenProperties({visibility})];
@@ -314,23 +342,25 @@ terrainForm.elements.custom_color.addEventListener("change", (event) => {
   if (!event.target.checked) terrainForm.elements.color.value = regionColor({elevation_ft: terrainForm.elements.elevation_ft.valueAsNumber});
 });
 
-element("add-terrain").addEventListener("click", () => {
+function addRegion(shape) {
   if (!state) return;
   const id = crypto.randomUUID();
-  const terrain = {id, x: 0, y: 0, width: Math.min(2, state.arena.width_squares),
-    height: Math.min(2, state.arena.height_squares), elevation_ft: 5, visibility: {terrain: "player"}};
+  const width = Math.min(2, state.arena.width_squares);
+  const height = Math.min(2, state.arena.height_squares);
+  const diameter = Math.min(width, height);
+  const terrain = {id, shape, x: 0, y: 0,
+    width: shape === "circle" ? diameter : width, height: shape === "circle" ? diameter : height,
+    elevation_ft: 5, visibility: {terrain: "player"}};
   change([{type: "put_terrain", terrain}], "Terrain region added", state.revision, () => { selectedTerrain = id; });
-});
+}
+element("add-terrain").addEventListener("click", () => addRegion("rectangle"));
+element("add-circle").addEventListener("click", () => addRegion("circle"));
 terrainForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const previous = state.terrain.find(({id}) => id === selectedTerrain);
   const terrain = {...previous, ...values(terrainForm, terrainFields)};
-  if (terrainForm.elements.shape.value === "circle") {
-    terrain.shape = "circle";
-    terrain.height = terrain.width;
-  } else {
-    delete terrain.shape;
-  }
+  terrain.shape = terrainForm.elements.shape.value;
+  if (terrain.shape === "circle") terrain.height = terrain.width;
   if (terrainForm.elements.custom_color.checked) terrain.color = terrainForm.elements.color.value;
   else delete terrain.color;
   terrain.visibility = setClassification(previous, "terrain", terrainForm.elements.share_region.checked);

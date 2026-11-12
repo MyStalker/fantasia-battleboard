@@ -60,14 +60,18 @@ def player_view(state, load_art):
             "x": token["x"], "y": token["y"],
             "footprint": {axis: token["footprint"][axis] for axis in ("w", "h")},
         }
-        for field in ("name", "ac"):
-            if field in token and is_public(token, field):
-                public_token[field] = token[field]
-        if token.get("hp") is not None and is_public(token, "hp"):
-            public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
-        if is_public(token, "altitude"):
-            public_token["absolute_z_ft"] = token["absolute_z_ft"]
-            public_token["support"] = token.get("support")
+        if is_public(token, "name"):
+            public_token["name"] = token["name"]
+        if token.get("kind") == "object":
+            public_token["kind"] = "object"
+        else:
+            if "ac" in token and is_public(token, "ac"):
+                public_token["ac"] = token["ac"]
+            if token.get("hp") is not None and is_public(token, "hp"):
+                public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
+            if is_public(token, "altitude"):
+                public_token["absolute_z_ft"] = token["absolute_z_ft"]
+                public_token["support"] = token.get("support")
         if is_public(token, "portrait"):
             portrait = approved_art(token.get("portrait_asset_id"), "portrait")
             if portrait:

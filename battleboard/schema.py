@@ -25,7 +25,8 @@ WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
 ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
 ARENA_OPTIONAL = {"background_asset_id", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
-TOKEN_OPTIONAL = {"portrait_asset_id", "portrait_crop", "hp", "ac", "conditions", "initiative", "support", "visibility"}
+TOKEN_KINDS = ("character", "object")
+TOKEN_OPTIONAL = {"kind", "portrait_asset_id", "portrait_crop", "hp", "ac", "conditions", "initiative", "support", "visibility"}
 
 
 def fields(value, path, required, optional=()):
@@ -123,6 +124,8 @@ def validate_token(token, path, arena, assets):
     fields(token, path, TOKEN_REQUIRED, TOKEN_OPTIONAL)
     identifier(token["id"], f"{path}.id")
     text(token["name"], f"{path}.name")
+    if token.get("kind", "character") not in TOKEN_KINDS:
+        raise ValidationError(f"{path}.kind: expected 'character' or 'object'")
     width, height = arena["width_squares"], arena["height_squares"]
     footprint = token["footprint"]
     fields(footprint, f"{path}.footprint", {"w", "h"})
