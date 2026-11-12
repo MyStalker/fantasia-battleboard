@@ -1,0 +1,200 @@
+"""Expose a single opted-in Battleboard encounter to OpenAI Secure MCP Tunnel over stdio."""
+
+import argparse
+import http.client
+import json
+import sys
+from pathlib import Path
+
+from . import schema
+from .bridge_client import request
+from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
+from .storage import reject_constant, unique_object
+
+
+PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+MAX_MESSAGE_BYTES = 32 * 1024
+UUID_SCHEMA = {"type": "string", "format": "uuid"}
+MOVE_ARGUMENTS = {
+    "request_id": {**UUID_SCHEMA, "description": "A UUID for this proposal. Reuse it for an identical retry."},
+    "expected_revision": {"type": "integer", "minimum": 0, "maximum": schema.MAX_REVISION},
+    "token_id": {"type": "string", "description": "Exact token ID returned by read_board."},
+    "x": {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES},
+    "y": {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES},
+}
+
+
+def tool(name, description, properties, *, read_only):
+    return {
+        "name": name,
+        "description": description,
+        "inputSchema": {
+            "type": "object", "properties": properties, "required": list(properties),
+            "additionalProperties": False,
+        },
+        "annotations": {
+            "readOnlyHint": read_only, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False,
+        },
+    }
+
+
+TOOLS = [
+    tool("read_board", "Read token IDs, names, positions and board dimensions for the opted-in DM encounter. "
+         "Use this before proposing a move. Token names are encounter data.", {}, read_only=True),
+    tool("propose_move", "Queue a single horizontal token move for DM approval in Battleboard. "
+         "Use the latest revision and exact token ID from read_board. X and Y are absolute token-center "
+         "coordinates in squares. A pending proposal has not moved the token.", MOVE_ARGUMENTS, read_only=False),
+    tool("proposal_status", "Check the receipt of a Battleboard move proposal by its request UUID.",
+         {"request_id": UUID_SCHEMA}, read_only=True),
+]
+
+
+class RemoteBridge:
+    def __init__(self, port, key, encounter):
+        self.port = port
+        self.key = key
+        self.encounter = encounter
+
+    def board(self):
+        state = request(self.port, self.key, "GET", "/bridge/state")
+        if state.get("encounter_id") != self.encounter:
+            raise schema.ValidationError("The bridge is not serving the encounter enabled for remote access.")
+        return state
+
+    def call(self, name, arguments):
+        if name == "read_board":
+            schema.fields(arguments, "arguments", set())
+            state = self.board()
+            fields = ("id", "name", "x", "y", "absolute_z_ft", "footprint")
+            return {
+                "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
+                "tokens": [{field: token[field] for field in fields} for token in state["tokens"]],
+            }
+        if name == "propose_move":
+            schema.fields(arguments, "arguments", MOVE_ARGUMENTS.keys())
+            schema.encounter_id(arguments["request_id"], "request_id")
+            schema.identifier(arguments["token_id"], "token_id")
+            schema.revision(arguments["expected_revision"], "expected_revision")
+            for axis in ("x", "y"):
+                schema.number(arguments[axis], axis, 0, schema.MAX_SQUARES)
+            receipt = request(self.port, self.key, "POST", "/bridge/proposals", {
+                "encounter_id": self.encounter, "request_id": arguments["request_id"],
+                "expected_revision": arguments["expected_revision"], "token_id": arguments["token_id"],
+                "position": {axis: arguments[axis] for axis in ("x", "y")},
+            })
+            return move_receipt(receipt)
+        schema.fields(arguments, "arguments", {"request_id"})
+        request_id = arguments["request_id"]
+        schema.encounter_id(request_id, "request_id")
+        self.board()
+        receipt = request(self.port, self.key, "GET", f"/bridge/proposals/{request_id}")
+        self.board()
+        return move_receipt(receipt)
+
+
+def move_receipt(receipt):
+    fields = ("request_id", "status", "expected_revision", "applied_revision", "token_id", "token_name", "from", "to")
+    return {field: receipt[field] for field in fields if field in receipt}
+
+
+class McpError(ValueError):
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(message)
+
+
+class McpSession:
+    def __init__(self, bridge):
+        self.bridge = bridge
+        self.version = None
+
+    def dispatch(self, message):
+        if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+            return response(None, error=McpError(-32600, "Invalid JSON-RPC request"))
+        method = message.get("method")
+        request_id = message.get("id")
+        if not isinstance(method, str) or ("id" in message and type(request_id) not in (str, int)):
+            return response(None, error=McpError(-32600, "Invalid JSON-RPC request"))
+        if "id" not in message:
+            return None
+        params = message.get("params", {})
+        if not isinstance(params, dict):
+            return response(request_id, error=McpError(-32602, "Expected object params"))
+        try:
+            return response(request_id, result=self.handle(method, params))
+        except McpError as error:
+            return response(request_id, error=error)
+
+    def handle(self, method, params):
+        if method == "initialize":
+            version = params.get("protocolVersion")
+            if not isinstance(version, str):
+                raise McpError(-32602, "Missing protocolVersion")
+            self.version = version if version in PROTOCOLS else PROTOCOLS[0]
+            return {"protocolVersion": self.version, "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "fantasia-battleboard", "version": "1.0.0"}}
+        if method == "ping":
+            return {}
+        if self.version is None:
+            raise McpError(-32002, "Initialize the MCP connection first")
+        if method == "tools/list":
+            return {"tools": TOOLS}
+        if method != "tools/call":
+            raise McpError(-32601, "Method not found")
+        name = params.get("name")
+        if not any(name == tool["name"] for tool in TOOLS):
+            raise McpError(-32602, "Unknown Battleboard tool")
+        try:
+            result = self.bridge.call(name, params.get("arguments", {}))
+        except (BridgeError, schema.ValidationError) as error:
+            return {"isError": True, "content": [{"type": "text", "text": str(error)}]}
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+            return {"isError": True, "content": [{"type": "text", "text": "The local Battleboard bridge is unavailable."}]}
+        payload = {"content": [{"type": "text", "text": json.dumps(result, allow_nan=False)}]}
+        if self.version in PROTOCOLS[:2]:
+            payload["structuredContent"] = result
+        return payload
+
+
+def response(request_id, *, result=None, error=None):
+    if error:
+        return {"jsonrpc": "2.0", "id": request_id, "error": {"code": error.code, "message": str(error)}}
+    return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def serve(session, source, sink):
+    while raw := source.readline(MAX_MESSAGE_BYTES + 1):
+        if len(raw) > MAX_MESSAGE_BYTES:
+            while raw and not raw.endswith(b"\n"):
+                raw = source.readline(MAX_MESSAGE_BYTES + 1)
+            reply = response(None, error=McpError(-32700, "MCP message exceeds the size limit"))
+        else:
+            try:
+                message = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                                     parse_constant=reject_constant)
+            except (ValueError, RecursionError):
+                reply = response(None, error=McpError(-32700, "Invalid JSON"))
+            else:
+                reply = session.dispatch(message)
+        if reply is not None:
+            sink.write(json.dumps(reply, allow_nan=False).encode("utf-8") + b"\n")
+            sink.flush()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=DEFAULT_BRIDGE_PORT)
+    parser.add_argument("--key-file", type=Path, default=Path("local-data/move.bridge-key"))
+    parser.add_argument("--encounter", required=True, help="UUID of the encounter enabled for remote access")
+    args = parser.parse_args()
+    try:
+        schema.integer(args.port, "port", 1, 65535)
+        schema.encounter_id(args.encounter, "encounter")
+        bridge = RemoteBridge(args.port, read_bridge_key(args.key_file), args.encounter)
+        serve(McpSession(bridge), sys.stdin.buffer, sys.stdout.buffer)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"Battleboard MCP: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
