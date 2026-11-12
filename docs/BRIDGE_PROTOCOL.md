@@ -57,7 +57,7 @@ $board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
 | Operation | Fields |
 | --- | --- |
 | `add_token` | `token` with a unique `id`, `name`, `x`, and `y`. Optional token fields are the same as for updates except `hp_delta`. New tokens default to a 1 × 1 ground footprint at altitude 0 and player visibility enabled. |
-| `update_token` | `token_id` and `changes` with any of `name`, `kind`, `hide_name`, `x`, `y`, `absolute_z_ft`, `support`, `hp`, `hp_delta`, `ac`, `footprint`, `visibility`, `portrait_asset_id`, and `portrait_crop`. |
+| `update_token` | `token_id` and `changes` with any of `name`, `kind`, `hide_name`, `out_of_combat`, `x`, `y`, `absolute_z_ft`, `support`, `hp`, `hp_delta`, `ac`, `footprint`, `visibility`, `portrait_asset_id`, and `portrait_crop`. |
 | `remove_token` | `token_id`. Removing the active token clears the active turn marker. |
 
 Altitude is in feet. Use `support` of `ground`, `terrain`, `air`, or `null` when changing how a token is supported. HP uses `current` and `max`. An update can set either or both, or use `hp_delta` against the current value. Footprint uses `w` (width) and `h` (depth) in squares. Visibility accepts `player` or `dm` for any of `token`, `name`, `portrait`, `hp`, `ac`, and `altitude`.
@@ -114,6 +114,8 @@ For an existing plugin, restart the editor and tunnel client, then refresh the p
 The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, types, position, character altitude, footprint, and board dimensions to the configured DM connection. Use `place_object` to add a named 1 × 1 prop at a token-center coordinate or `set_token_kind` to switch an existing token between Character and Object. Both use the latest revision from `read_board` and save immediately. Artwork and PNG export use the local editor or bridge client.
 
 Use `set_object_name_hidden` to toggle an existing object's label. Use optional `hide_name` with `place_object` to set the label visibility when creating it.
+
+Use `set_token_out_of_combat` with `out_of_combat: true` to mark an existing token with a red X or `false` to return it to combat. Read the current revision and exact token ID with `read_board` first. The local bridge accepts the same field in a token edit batch.
 
 ## Future connected capabilities
 

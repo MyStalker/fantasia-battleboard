@@ -27,7 +27,7 @@ ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
 ARENA_OPTIONAL = {"background_asset_id", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
-TOKEN_OPTIONAL = {"kind", "hide_name", "portrait_asset_id", "portrait_crop", "hp", "ac",
+TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
                   "reach_ft", "conditions", "initiative", "support", "visibility"}
 
 
@@ -130,6 +130,8 @@ def validate_token(token, path, arena, assets):
         raise ValidationError(f"{path}.kind: expected 'character' or 'object'")
     if type(token.get("hide_name", False)) is not bool:
         raise ValidationError(f"{path}.hide_name: expected a boolean")
+    if type(token.get("out_of_combat", False)) is not bool:
+        raise ValidationError(f"{path}.out_of_combat: expected a boolean")
     if "reach_ft" in token:
         number(token["reach_ft"], f"{path}.reach_ft", 0, MAX_REACH_FT)
     width, height = arena["width_squares"], arena["height_squares"]
@@ -261,6 +263,9 @@ def validate_state(state):
         token_ids.add(token["id"])
 
     validate_combat(state["combat"], token_ids)
+    active_turn = state["combat"]["turn_token_id"]
+    if active_turn and any(token["id"] == active_turn and token.get("out_of_combat") for token in state["tokens"]):
+        raise ValidationError("combat.turn_token_id: token is out of combat")
 
 
 def new_encounter(width_squares, height_squares, *, feet_per_square=5):

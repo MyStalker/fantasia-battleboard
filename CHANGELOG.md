@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Out-of-combat tokens
+
+- Added a red X for out-of-combat tokens, with a toggle in the editor and ChatGPT bridge. Marking the active token clears its turn.
+
 ## Unreleased - Burst effects
 
 - Added saved burst templates with live previews, editable radii, and red highlights for overlapping tokens. Each burst has its own highlight toggle, on by default.

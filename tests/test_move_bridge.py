@@ -116,11 +116,12 @@ class MoveBridgeTests(unittest.TestCase):
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
         self.assertEqual({"read_board", "apply_move", "set_token_kind", "place_object",
-                          "set_object_name_hidden", "edit_status"},
+                          "set_object_name_hidden", "set_token_out_of_combat", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
-        self.assertEqual({"id", "name", "kind", "x", "y", "absolute_z_ft", "footprint"}, read["tokens"][0].keys())
+        self.assertEqual({"id", "name", "kind", "out_of_combat", "x", "y", "absolute_z_ft", "footprint"},
+                         read["tokens"][0].keys())
         self.assertEqual("character", read["tokens"][0]["kind"])
         receipt = results[4]["result"]["structuredContent"]
         self.assertEqual(("applied", 1), (receipt["status"], receipt["applied_revision"]))
@@ -183,7 +184,7 @@ class MoveBridgeTests(unittest.TestCase):
         code, view = self.call(self.client, "GET", "/bridge/state", self.auth)
         self.assertEqual(200, code)
         self.assertEqual({"encounter_id", "revision", "arena", "tokens"}, view.keys())
-        self.assertEqual({"id", "name", "kind", "x", "y", "absolute_z_ft", "footprint", "hp", "ac",
+        self.assertEqual({"id", "name", "kind", "out_of_combat", "x", "y", "absolute_z_ft", "footprint", "hp", "ac",
                           "support", "visibility", "portrait_asset_id", "portrait_crop", "player_portrait"},
                          view["tokens"][0].keys())
         self.assertEqual({"current": 18, "max": 18}, view["tokens"][0]["hp"])
@@ -213,7 +214,8 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertTrue(replies[7]["result"]["isError"])
         self.assertEqual(2, data[5]["revision"])
         tokens = {token["id"]: token for token in data[5]["tokens"]}
-        self.assertEqual({"id", "name", "kind", "hide_name", "x", "y", "footprint"}, tokens["wyvern"].keys())
+        self.assertEqual({"id", "name", "kind", "hide_name", "out_of_combat", "x", "y", "footprint"},
+                         tokens["wyvern"].keys())
         self.assertFalse(tokens["wyvern"]["hide_name"])
         self.assertEqual((17.5, 12.5), (tokens["boulder"]["x"], tokens["boulder"]["y"]))
         local = self.call(self.client, "GET", "/bridge/edits/" + convert["request_id"], self.auth)[1]
@@ -252,6 +254,31 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(shown, replies[7]["result"]["structuredContent"])
         self.assertEqual(shown, replies[8]["result"]["structuredContent"])
         self.assertEqual("Boulder", self.player()["tokens"][-1]["name"])
+
+    def test_remote_can_mark_a_token_out_of_combat_and_restore_it(self):
+        def call(message_id, tool, **arguments):
+            return {"id": message_id, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+
+        mark = {"request_id": str(uuid4()), "expected_revision": 0, "token_id": "scout", "out_of_combat": True}
+        restore = {**mark, "request_id": str(uuid4()), "expected_revision": 1, "out_of_combat": False}
+        results = self.remote_messages([
+            call(2, "set_token_out_of_combat", **mark),
+            call(3, "set_token_out_of_combat", **mark),
+            call(4, "read_board"),
+            call(5, "edit_status", request_id=mark["request_id"]),
+            call(6, "set_token_out_of_combat", **restore),
+            call(7, "read_board"),
+        ])
+        values = {key: result["result"].get("structuredContent") for key, result in results.items()}
+        self.assertEqual((1, "scout", True),
+                         tuple(values[2][key] for key in ("applied_revision", "token_id", "out_of_combat")))
+        self.assertEqual(values[2], values[3])
+        self.assertEqual(values[2], values[5])
+        self.assertTrue(values[4]["tokens"][0]["out_of_combat"])
+        self.assertEqual(2, values[6]["applied_revision"])
+        self.assertFalse(values[7]["tokens"][0]["out_of_combat"])
+        original = self.state["tokens"][0]
+        self.assertEqual({**original, "out_of_combat": False}, EncounterEngine.open(self.path).snapshot()["tokens"][0])
 
     def test_move_commits_once_and_remains_undoable_after_restart(self):
         with ThreadPoolExecutor(max_workers=2) as pool:

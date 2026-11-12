@@ -144,6 +144,24 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(422, code)
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
+    def test_out_of_combat_clears_active_turn_and_only_shows_public_tokens(self):
+        turn = {"type": "set_combat", "combat": {"round": 2, "turn_token_id": "scout"}, "dm_confirmed": True}
+        self.apply(turn, {"type": "set_token_properties", "token_id": "scout",
+                          "properties": {"visibility": {"token": "player", "name": "player"}}})
+        before = self.state["tokens"][0]
+        mark = {"type": "set_token_properties", "properties": {"out_of_combat": True}, "dm_confirmed": True}
+        self.apply({**mark, "token_id": "scout"}, {**mark, "token_id": "wyvern"})
+        self.assertEqual({**before, "out_of_combat": True}, self.state["tokens"][0])
+        self.assertEqual({"round": 2, "turn_token_id": None}, self.state["combat"])
+        self.assertEqual(422, self.commands(turn)[0])
+        _, view = self.preview()
+        self.assertEqual(["Scout"], [token["name"] for token in view["tokens"]])
+        self.assertTrue(view["tokens"][0]["out_of_combat"])
+        reopened = EncounterEngine.open(self.path)
+        restored = reopened.undo(expected_revision=self.state["revision"])
+        self.assertEqual(turn["combat"], restored["combat"])
+        self.assertEqual(before, restored["tokens"][0])
+
     def test_edit_and_resize_reopen_at_exact_positions(self):
         self.apply({"type": "move_token", "token_id": "scout",
                     "position": {"x": 1, "y": 1.5, "z_ft": 14, "footprint": {"w": 2, "h": 1}}})

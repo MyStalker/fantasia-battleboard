@@ -43,12 +43,13 @@ const board = new Board(element("board"), {
     if (output.textContent !== text) output.textContent = text;
     element("clear-ruler").disabled = !active;
   },
-  rangeMeasured: (measurement, withinReach, hasSource) => {
+  rangeMeasured: (measurement, withinReach, hasSource, outOfCombat) => {
     const output = element("range-distance");
     let text = hasSource ? "Select a target" : "";
     if (measurement) {
       text = `Range ${formatDistance(measurement.feet)}`;
-      if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
+      if (outOfCombat) text += " · Out of combat";
+      else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
     }
     if (output.textContent !== text) output.textContent = text;
   },
@@ -240,6 +241,7 @@ function render() {
       w: token.footprint.w, h: token.footprint.h, support: token.support,
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac, reach_ft: token.reach_ft ?? DEFAULT_REACH_FT});
     tokenForm.elements.hide_name.checked = token.hide_name === true;
+    tokenForm.elements.out_of_combat.checked = token.out_of_combat === true;
     cropForm.hidden = !token.portrait_asset_id;
     assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
       y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
@@ -314,8 +316,8 @@ tokenForm.addEventListener("submit", (event) => {
   if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
     position};
-  const properties = object ? {name, kind, hide_name: tokenForm.elements.hide_name.checked}
-    : {name, kind, hp: {current: hp, max}, ac, reach_ft};
+  const properties = {name, kind, out_of_combat: tokenForm.elements.out_of_combat.checked,
+    ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ac, reach_ft})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 

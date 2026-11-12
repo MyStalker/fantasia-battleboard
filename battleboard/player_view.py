@@ -60,6 +60,8 @@ def player_view(state, load_art):
             "x": token["x"], "y": token["y"],
             "footprint": {axis: token["footprint"][axis] for axis in ("w", "h")},
         }
+        if token.get("out_of_combat"):
+            public_token["out_of_combat"] = True
         object_token = token.get("kind") == "object"
         hide_name = object_token and token.get("hide_name", False)
         if not hide_name and is_public(token, "name"):
