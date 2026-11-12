@@ -1,6 +1,6 @@
 # ChatGPT Bridge Protocol
 
-The opt-in local bridge reads token details and queues token edits for DM approval. A remote custom MCP connection is still pending.
+The opt-in local bridge reads token details and queues token edits for DM approval. The remote MCP adapter supports a narrower movement workflow through OpenAI Secure MCP Tunnel.
 
 <a id="use-the-local-move-bridge"></a>
 
@@ -73,6 +73,41 @@ Run `py -3.10 -m battleboard.bridge_client stage-portrait "path\to\portrait.png"
 - Retrying the same proposal with the same request UUID returns its receipt while retained. Reusing an ID with a different payload is rejected. Applied receipts can also be recovered from the bounded save history after restart.
 - Approval commits a validated batch as one undoable edit. If accepting every proposal would exceed the engine's 100-operation limit, submit smaller batches for approval.
 - This listener is for the trusted local desktop. Keep the DM listener local and separate from any future connector. A remote connection requires its own integration and verification.
+
+## Connect from remote ChatGPT
+
+Start with a dedicated demo encounter and bridge key. From the repository directory, run:
+
+```powershell
+py -3.10 -m battleboard.editor --demo --file local-data/remote-mcp-demo.json --port 18866 --bridge-port 18867 --bridge-key-file local-data/remote-mcp-demo.bridge-key --open
+```
+
+Create a separate tunnel in [Platform tunnel settings](https://platform.openai.com/settings/organization/tunnels), associated with your Platform organization and the intended ChatGPT workspace. Download or locate [OpenAI tunnel-client](https://github.com/openai/tunnel-client/releases/latest) and obtain a runtime API key with Tunnels Read and Use. Use the command below from the repository directory, with the executable path and dedicated tunnel ID substituted. Enter the runtime key at the masked prompt.
+
+```powershell
+$tunnelClient = 'C:\path\to\tunnel-client.exe'
+$tunnelId = 'tunnel_replace_with_battleboard_id'
+$board = py -3.10 -m battleboard.bridge_client --port 18867 --key-file local-data/remote-mcp-demo.bridge-key read | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or -not $board.encounter_id) { throw 'Start the dedicated Battleboard demo first.' }
+$mcpCommand = "py -3.10 -u -m battleboard.remote_mcp --port 18867 --key-file local-data/remote-mcp-demo.bridge-key --encounter $($board.encounter_id)"
+$key = Read-Host 'OpenAI tunnel runtime API key' -AsSecureString
+$previousKey = $env:CONTROL_PLANE_API_KEY
+try {
+    $env:CONTROL_PLANE_API_KEY = [System.Net.NetworkCredential]::new('', $key).Password
+    & $tunnelClient run --control-plane.tunnel-id $tunnelId --mcp.command "command=$mcpCommand" --health.listen-addr 127.0.0.1:0
+} finally {
+    $env:CONTROL_PLANE_API_KEY = $previousKey
+    $key.Dispose()
+}
+```
+
+In [ChatGPT Plugins](https://chatgpt.com/plugins), add a custom MCP server named **Fantasia Battleboard**. Select **Tunnel**, choose the dedicated tunnel, and select **No authentication** for the stdio adapter. Access to the hosted tunnel is controlled by its OpenAI organization and workspace associations. Keep the editor and tunnel-client running while you test. See the [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for current permissions and setup.
+
+1. In a new chat with the plugin selected, ask it to read the demo board using `read_board`.
+2. Ask it to propose moving Scout one square right. Confirm the result is **pending** and verify the coordinates under **Bridge proposals** in the local editor.
+3. Approve the proposal in the editor. Ask ChatGPT to verify the resulting receipt with `proposal_status`.
+
+The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, position, altitude, footprint, and board dimensions to the configured DM connection. It can queue one horizontal move and read its receipt. Approval, other edits, artwork, PNG export, arbitrary file access, and shell execution stay outside the remote tool list.
 
 ## Future connected capabilities
 

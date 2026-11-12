@@ -29,6 +29,6 @@ Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handlin
 
 ## Next milestone
 
-The [local token bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) is ready for a six-part walkthrough on a demo encounter. The remote custom MCP connection remains pending for [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge).
+The six-part demo walkthrough passed, and PR [#11](https://github.com/MyStalker/fantasia-battleboard/pull/11) added the local player PNG command. The [remote MCP adapter](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) passed its stdio and local approval tests. For [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge), verify discovery and a read, proposal, local approval, and receipt through the hosted tunnel from ChatGPT.
 
 Use Chat High for bridge access decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).

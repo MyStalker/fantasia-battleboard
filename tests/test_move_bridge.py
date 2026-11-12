@@ -2,6 +2,8 @@
 
 import http.client
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -97,6 +99,74 @@ class MoveBridgeTests(unittest.TestCase):
         return self.call(self.editor, "POST", "/api/player-preview", self.dm, {
             "encounter_id": state["encounter_id"], "expected_revision": state["revision"],
         })[1]
+
+    def remote_messages(self, messages, encounter=None):
+        initialize = {"id": 1, "method": "initialize",
+                      "params": {"protocolVersion": "2025-11-25", "capabilities": {},
+                                 "clientInfo": {"name": "test", "version": "1"}}}
+        source = "".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n"
+                         for message in [initialize, {"method": "notifications/initialized"}, *messages])
+        result = subprocess.run(
+            [sys.executable, "-m", "battleboard.remote_mcp", "--port", str(self.client.server_port),
+             "--key-file", str(self.key_path), "--encounter", encounter or self.state["encounter_id"]],
+            input=source, text=True, capture_output=True, timeout=8, check=True,
+        )
+        return {message["id"]: message for message in map(json.loads, result.stdout.splitlines())}
+
+    def test_remote_mcp_moves_require_local_approval_and_are_idempotent(self):
+        args = {field: self.move[field] for field in ("request_id", "expected_revision", "token_id")}
+        args.update(self.move["position"])
+        proposal = {"method": "tools/call", "params": {"name": "propose_move", "arguments": args}}
+        results = self.remote_messages([
+            {"id": 2, "method": "tools/list"},
+            {"id": 3, "method": "tools/call", "params": {"name": "read_board"}},
+            {"id": 4, **proposal},
+            {"id": 5, **proposal},
+        ])
+        self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
+        self.assertEqual({"read_board", "propose_move", "proposal_status"},
+                         {tool["name"] for tool in results[2]["result"]["tools"]})
+        read = results[3]["result"]["structuredContent"]
+        self.assertEqual(0, read["revision"])
+        self.assertEqual({"id", "name", "x", "y", "absolute_z_ft", "footprint"}, read["tokens"][0].keys())
+        receipt = results[4]["result"]["structuredContent"]
+        self.assertEqual("pending", receipt["status"])
+        self.assertEqual(receipt, results[5]["result"]["structuredContent"])
+        self.assertEqual(self.state, self.engine.snapshot())
+        self.assertEqual(200, self.review()[0])
+        replies = self.remote_messages([
+            {"id": 2, "method": "tools/call", "params": {
+                "name": "proposal_status", "arguments": {"request_id": self.move["request_id"]},
+            }},
+            {"id": 3, "method": "tools/call", "params": {
+                "name": "propose_move", "arguments": {**args, "request_id": str(uuid4()), "x": 13.5},
+            }},
+            {"id": 4, "method": "tools/call", "params": {
+                "name": "propose_move", "arguments": {**args, "approval": True},
+            }},
+        ])
+        status = replies[2]["result"]["structuredContent"]
+        self.assertEqual(("applied", 1), (status["status"], status["applied_revision"]))
+        self.assertTrue(replies[3]["result"]["isError"])
+        self.assertTrue(replies[4]["result"]["isError"])
+        self.assertEqual([], self.bridge.pending())
+        self.assertEqual(12.5, EncounterEngine.open(self.path).snapshot()["tokens"][2]["x"])
+
+    def test_remote_mcp_cannot_read_another_encounter_or_approve(self):
+        results = self.remote_messages([
+            {"id": 2, "method": "tools/call", "params": {"name": "read_board"}},
+            {"id": 3, "method": "tools/call", "params": {"name": "approve_move"}},
+            {"id": 4, "method": "tools/call", "params": {"name": "propose_move", "arguments": {
+                "request_id": self.move["request_id"], "expected_revision": 0, "token_id": "wyvern",
+                "x": 12.5, "y": 9.5,
+            }}},
+        ], encounter=str(uuid4()))
+        self.assertTrue(results[2]["result"]["isError"])
+        self.assertNotIn("structuredContent", results[2]["result"])
+        self.assertEqual(-32602, results[3]["error"]["code"])
+        self.assertTrue(results[4]["result"]["isError"])
+        self.assertEqual([], self.bridge.pending())
+        self.assertEqual(self.state, self.engine.snapshot())
 
     def test_bridge_disabled_without_opt_in(self):
         disabled = self.serve(EditorServer(0, self.engine, self.path))
