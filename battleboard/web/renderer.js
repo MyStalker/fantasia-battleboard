@@ -16,6 +16,14 @@ export function drawPortrait(ctx, image, crop, x, y, width, height) {
   ctx.drawImage(image, left, top, sourceWidth, sourceHeight, x, y, width, height);
 }
 
+export function tokenOutline(ctx, kind, x, y, width, height) {
+  const halfWidth = Math.max(6, width / 2 - 2);
+  const halfHeight = Math.max(6, height / 2 - 2);
+  ctx.beginPath();
+  if (kind === "object") ctx.rect(x - halfWidth, y - halfHeight, halfWidth * 2, halfHeight * 2);
+  else ctx.ellipse(x, y, halfWidth, halfHeight, 0, 0, Math.PI * 2);
+}
+
 export function renderBoard(ctx, state, view, {
   image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
   dragPosition = () => null, labelScale = 1,
@@ -84,9 +92,9 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   const w = Math.max(16, token.footprint.w * unit), h = Math.max(16, token.footprint.h * unit);
   if (x + w / 2 < 0 || x - w / 2 > viewWidth || y + h / 2 < 0 || y - h / 2 > viewHeight) return;
   ctx.save();
-  ctx.beginPath();
-  ctx.ellipse(x, y, Math.max(6, w / 2 - 2), Math.max(6, h / 2 - 2), 0, 0, Math.PI * 2);
-  ctx.fillStyle = token.support === "air" ? "#575179" : "#1a3038";
+  const object = token.kind === "object";
+  tokenOutline(ctx, token.kind, x, y, w, h);
+  ctx.fillStyle = !object && token.support === "air" ? "#575179" : "#1a3038";
   ctx.fill();
   ctx.clip();
   const portrait = image(token.portrait_asset_id);
@@ -104,14 +112,15 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   ctx.lineWidth = token.id === selected ? 3 : 1.5;
   ctx.stroke();
   if (unit < 14 && token.id !== selected) return;
+  const labelY = y + h / 2 + 4;
+  if (token.name) drawLabel(ctx, token.name, x, labelY, "center", 166, viewWidth, labelScale);
+  if (object) return;
   const stats = [];
   if (token.hp?.current != null || token.hp?.max != null) {
     stats.push(`HP ${token.hp.current ?? "—"}/${token.hp.max ?? "—"}`);
   }
   if (token.ac != null) stats.push(`AC ${token.ac}`);
   if (token.absolute_z_ft != null && (token.absolute_z_ft !== 0 || token.support === "air")) stats.push(`${token.absolute_z_ft} ft`);
-  const labelY = y + h / 2 + 4;
-  if (token.name) drawLabel(ctx, token.name, x, labelY, "center", 166, viewWidth, labelScale);
   if (stats.length) {
     drawLabel(ctx, stats.join(" · "), x, labelY + (token.name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }

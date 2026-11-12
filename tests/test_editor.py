@@ -209,6 +209,18 @@ class EditorTests(unittest.TestCase):
         self.assertEqual([{field: public_region[field] for field in
                            ("x", "y", "width", "height", "elevation_ft")}], view["terrain"])
 
+    def test_object_projection_hides_stats_and_undo_restores_character(self):
+        token = self.state["tokens"][2]
+        self.apply({"type": "set_token_properties", "token_id": token["id"], "properties": {
+            "kind": "object", "visibility": dict.fromkeys(("token", "name", "hp", "ac", "altitude"), "player"),
+        }})
+        _, view = self.preview(1)
+        self.assertEqual([{"kind": "object", "name": token["name"], "x": token["x"], "y": token["y"],
+                           "footprint": token["footprint"]}], view["tokens"])
+        reopened = EncounterEngine.open(self.path)
+        self.assertEqual(token["hp"], reopened.snapshot()["tokens"][2]["hp"])
+        self.assertEqual(token, reopened.undo(expected_revision=1)["tokens"][2])
+
     def test_preview_art_needs_both_approvals_and_replacements_reset_visibility(self):
         background, put_background = self.register("background", png(b"abc"))
         portrait, put_portrait = self.register("portrait", png(b"def"))

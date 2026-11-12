@@ -40,25 +40,28 @@
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
       </nav>
       <section id="tokens" class="panel">
-        <div class="section-head"><h2>Tokens</h2><button id="add-token">+ Add token</button></div>
+        <div class="section-head"><h2>Tokens</h2><div class="row">
+          <button id="add-token">+ Add token</button><button id="add-object">+ Add object</button>
+        </div></div>
         <label class="sr-only" for="token-list">Selected token</label>
         <select id="token-list"></select>
-        <p id="empty-tokens">Add a token to start placing combatants.</p>
+        <p id="empty-tokens">Add a character or object to the board.</p>
         <form id="token-form" hidden>
           <label>Name<input name="name" required maxlength="160"></label>
+          <label>Token type<select name="kind"><option value="character">Character</option><option value="object">Object</option></select></label>
           <fieldset><legend>Position</legend>
             <div class="three">
               <label>X · sq<input name="x" type="number" step="any" required></label>
               <label>Y · sq<input name="y" type="number" step="any" required></label>
-              <label>Altitude · ft<input name="z" type="number" step="any" required></label>
+              <label id="token-altitude">Altitude · ft<input name="z" type="number" step="any" required></label>
             </div>
           </fieldset>
           <div class="two">
             <label>Width · sq<input name="w" type="number" min=".001" step="any" required></label>
             <label>Depth · sq<input name="h" type="number" min=".001" step="any" required></label>
           </div>
-          <label>Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option></select></label>
-          <fieldset><legend>Combat stats</legend>
+          <label id="token-support">Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option></select></label>
+          <fieldset id="token-combat"><legend>Combat stats</legend>
             <div class="three">
               <label>Current HP<input name="hp" type="number" step="1"></label>
               <label>Max HP<input name="max" type="number" min="0" step="1"></label>
@@ -74,9 +77,9 @@
             <div class="two">
               <label class="toggle"><input name="name" type="checkbox"> Name</label>
               <label class="toggle"><input name="portrait" type="checkbox"> Portrait</label>
-              <label class="toggle"><input name="hp" type="checkbox"> HP</label>
-              <label class="toggle"><input name="ac" type="checkbox"> AC</label>
-              <label class="toggle"><input name="altitude" type="checkbox"> Altitude and flight</label>
+              <label class="toggle" id="share-token-hp"><input name="hp" type="checkbox"> HP</label>
+              <label class="toggle" id="share-token-ac"><input name="ac" type="checkbox"> AC</label>
+              <label class="toggle" id="share-token-altitude"><input name="altitude" type="checkbox"> Altitude and flight</label>
             </div>
             <button type="submit">Save visibility</button>
           </form>
@@ -114,7 +117,9 @@
         </div>
       </section>
       <section id="terrain" class="panel" hidden>
-        <div class="section-head"><h2>Terrain</h2><button id="add-terrain">+ Add region</button></div>
+        <div class="section-head"><h2>Terrain</h2><div class="row">
+          <button id="add-terrain">+ Add rectangle</button><button id="add-circle">+ Add circle</button>
+        </div></div>
         <label class="sr-only" for="terrain-list">Selected terrain region</label>
         <select id="terrain-list"></select>
         <p id="empty-terrain">Add a region to mark a change in elevation.</p>

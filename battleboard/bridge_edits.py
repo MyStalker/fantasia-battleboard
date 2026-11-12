@@ -9,20 +9,24 @@ from .player_view import is_public
 
 VISIBILITY_FIELDS = ("token", "name", "portrait", "hp", "ac", "altitude")
 POSITION_FIELDS = {"x", "y", "absolute_z_ft", "support", "footprint"}
-EDIT_FIELDS = POSITION_FIELDS | {"name", "hp", "ac", "visibility", "portrait_asset_id", "portrait_crop"}
+EDIT_FIELDS = POSITION_FIELDS | {"name", "kind", "hp", "ac", "visibility", "portrait_asset_id", "portrait_crop"}
+STAT_FIELDS = {"hp", "ac", "absolute_z_ft", "support"}
+STAT_VISIBILITY = {"hp", "ac", "altitude"}
+HIDDEN_REVIEW_FIELDS = STAT_FIELDS | {f"visibility.{field}" for field in STAT_VISIBILITY}
 MAX_EDITS = 24
 
 
 def token_view(state, token):
     portrait_id = token.get("portrait_asset_id")
+    kind = token.get("kind", "character")
     return {
-        **{field: token[field] for field in ("id", "name", "x", "y", "absolute_z_ft", "footprint")},
-        "support": token.get("support"),
-        "hp": token.get("hp"),
-        "ac": token.get("ac"),
+        **{field: token[field] for field in ("id", "name", "x", "y", "footprint")},
+        "kind": kind,
+        **({field: token.get(field) for field in STAT_FIELDS} if kind == "character" else {}),
         "portrait_asset_id": portrait_id,
         "portrait_crop": token.get("portrait_crop"),
-        "visibility": {field: token.get("visibility", {}).get(field) for field in VISIBILITY_FIELDS},
+        "visibility": {field: token.get("visibility", {}).get(field) for field in VISIBILITY_FIELDS
+                       if kind == "character" or field not in STAT_VISIBILITY},
         "player_portrait": bool(portrait_id and is_public(token, "token") and is_public(token, "portrait")
                                 and is_public(state["assets"].get(portrait_id, {}), "asset")),
     }
@@ -52,6 +56,10 @@ def review_changes(before, after):
         previous, current = old.get(token_id), new.get(token_id)
         previous_fields = review_fields(before, previous) if previous else {}
         current_fields = review_fields(after, current) if current else {}
+        if "object" in (previous_fields.get("kind"), current_fields.get("kind")):
+            for field in HIDDEN_REVIEW_FIELDS:
+                previous_fields.pop(field, None)
+                current_fields.pop(field, None)
         fields = {
             field: {"before": previous_fields.get(field), "after": current_fields.get(field)}
             for field in previous_fields.keys() | current_fields.keys()
@@ -70,6 +78,10 @@ def apply_token_fields(token, changes, state, staged, path):
     changes = dict(changes)
     visibility = changes.pop("visibility", {})
     schema.visibility({"visibility": visibility}, path, VISIBILITY_FIELDS)
+    if changes.get("kind", token.get("kind")) == "object" and (
+        STAT_FIELDS & changes.keys() or STAT_VISIBILITY & visibility.keys()
+    ):
+        raise schema.ValidationError(f"{path}: object tokens do not use combat stats, altitude, or support")
     old_id = token.get("portrait_asset_id")
     new_id = changes.get("portrait_asset_id", old_id)
     if new_id is not None:
@@ -176,5 +188,5 @@ def compile_edits(state, edits, staged):
     schema.validate_state(candidate)
     diff = review_changes(state, candidate)
     if not diff:
-        raise schema.ValidationError("The proposal has no token changes to review")
+        raise schema.ValidationError("The edit has no visible token changes")
     return candidate, commands, diff

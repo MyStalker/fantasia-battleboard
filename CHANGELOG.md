@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased - Object tokens and circle placement
+
+- Added rectangular Object tokens with stats hidden in the DM editor, ChatGPT bridge views, and player PNG. Characters keep round portraits by default.
+- Added direct object placement and token type changes to the remote MCP plugin.
+- Added separate terrain buttons for creating rectangles and circles. Circles resize by diameter.
+
 ## Unreleased - Direct bridge edits and undo history
 
 - Apply authenticated bridge edits in one save and return an applied receipt. Remote ChatGPT uses `apply_move` for immediate moves.
