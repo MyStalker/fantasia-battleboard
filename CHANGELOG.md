@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - Token range and reach
+
+- Hover over a character to see its melee reach, configurable up to 50 feet.
+- Measure range between the nearest occupied squares of two tokens.
+
 ## Unreleased - PF1e movement ruler
 
 - Added a grid ruler with distances in feet, movement squares, and waypoints. Successive diagonals alternate their cost across the entire route.

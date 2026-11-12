@@ -2,6 +2,10 @@
 // Diagonal parity belongs to the entire route, including turns and straight legs.
 const distanceFormat = new Intl.NumberFormat(undefined, {maximumFractionDigits: 3});
 
+export function movementSquares(straight, diagonals) {
+  return straight + diagonals + Math.floor(diagonals / 2);
+}
+
 export function measurePath(points, feetPerSquare) {
   let diagonals = 0, straight = 0, squares = 0;
   const segments = [];
@@ -11,7 +15,7 @@ export function measurePath(points, feetPerSquare) {
     const diagonalSteps = Math.min(dx, dy);
     diagonals += diagonalSteps;
     straight += Math.max(dx, dy) - diagonalSteps;
-    const total = straight + diagonals + Math.floor(diagonals / 2);
+    const total = movementSquares(straight, diagonals);
     segments.push({from, to, feet: (total - squares) * feetPerSquare, totalFeet: total * feetPerSquare});
     squares = total;
   }
@@ -28,6 +32,21 @@ export function rulerPoint(point, view, clampToBoard = false) {
 
 export function formatDistance(feet) {
   return distanceFormat.format(feet) + " ft";
+}
+
+export function drawMeasurementLabel(ctx, label, point, view, color = "#ffe0a7") {
+  ctx.save();
+  ctx.font = "600 13px 'Instrument Sans', 'Segoe UI', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const width = ctx.measureText(label).width + 14;
+  const x = Math.max(width / 2 + 3, Math.min(view.width - width / 2 - 3, point.x));
+  const y = Math.max(14, Math.min(view.height - 14, point.y - 19));
+  ctx.fillStyle = "#101b20f5";
+  ctx.fillRect(x - width / 2, y - 11, width, 22);
+  ctx.fillStyle = color;
+  ctx.fillText(label, x, y);
+  ctx.restore();
 }
 
 export function drawRuler(ctx, measurement, view) {
@@ -55,19 +74,8 @@ export function drawRuler(ctx, measurement, view) {
     ctx.fillStyle = "#ffe0a7";
     ctx.fill();
   }
-  ctx.font = "600 13px 'Instrument Sans', 'Segoe UI', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   for (const {to, totalFeet} of measurement.segments) {
-    const point = pixel(to);
-    const label = formatDistance(totalFeet);
-    const width = ctx.measureText(label).width + 14;
-    const x = Math.max(width / 2 + 3, Math.min(view.width - width / 2 - 3, point.x));
-    const y = Math.max(14, Math.min(view.height - 14, point.y - 19));
-    ctx.fillStyle = "#101b20f5";
-    ctx.fillRect(x - width / 2, y - 11, width, 22);
-    ctx.fillStyle = "#ffe0a7";
-    ctx.fillText(label, x, y);
+    drawMeasurementLabel(ctx, formatDistance(totalFeet), pixel(to), view);
   }
   ctx.restore();
 }

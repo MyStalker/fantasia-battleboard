@@ -1,5 +1,6 @@
 import {renderBoard} from "./renderer.js";
-import {drawRuler, measurePath, rulerPoint} from "./ruler.js";
+import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
+import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -12,15 +13,19 @@ function placeAxis(value, delta, size, limit, center, snap) {
 }
 
 export class Board {
-  constructor(canvas, {select, move, artChanged, measured}) {
+  constructor(canvas, {select, move, artChanged, measured, rangeMeasured}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.select = select;
     this.move = move;
     this.artChanged = artChanged;
     this.measured = measured;
+    this.rangeMeasured = rangeMeasured;
     this.ruler = [];
-    this.rulerMode = false;
+    this.rangeTokens = [];
+    this.measureMode = null;
+    this.hoverPoint = null;
+    this.hoveredToken = null;
     this.artwork = new Map();
     this.grid = true;
     this.snap = {token: false, region: false};
@@ -29,6 +34,10 @@ export class Board {
     new ResizeObserver(() => this.draw()).observe(canvas);
     canvas.addEventListener("pointerdown", (event) => this.start(event));
     canvas.addEventListener("pointermove", (event) => this.drag(event));
+    canvas.addEventListener("pointerleave", () => {
+      this.hoverPoint = null;
+      if (this.hoveredToken) this.draw();
+    });
     canvas.addEventListener("pointerup", (event) => this.end(event, true));
     canvas.addEventListener("pointercancel", (event) => this.end(event, false));
     canvas.addEventListener("lostpointercapture", (event) => this.end(event, false));
@@ -44,10 +53,14 @@ export class Board {
         this.state.arena.width_squares !== state.arena.width_squares ||
         this.state.arena.height_squares !== state.arena.height_squares) {
       this.clearRuler();
+      this.rangeTokens = [];
+      this.hoverPoint = null;
       this.pan = {x: 0, y: 0};
       this.zoom = 1;
     }
     this.state = state;
+    if (!state.tokens.some(({id}) => id === this.rangeTokens[0])) this.rangeTokens = [];
+    else if (!state.tokens.some(({id}) => id === this.rangeTokens[1])) this.rangeTokens.length = 1;
     this.selected = selected;
     this.selectedTerrain = selectedTerrain;
     // Assets are served by their registered IDs. Undo can register an earlier asset again.
@@ -95,11 +108,12 @@ export class Board {
     this.draw();
   }
 
-  setRulerMode(enabled) {
+  setMeasureMode(mode) {
     if (this.pointer && this.pointer.kind !== "ruler") return false;
-    this.rulerMode = enabled;
-    this.canvas.classList.toggle("measuring", enabled);
-    if (!enabled) this.clearRuler();
+    this.measureMode = mode;
+    this.rangeTokens = [];
+    this.canvas.classList.toggle("measuring", Boolean(mode));
+    this.clearRuler();
     return true;
   }
 
@@ -126,14 +140,35 @@ export class Board {
     }
     const ctx = this.context;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const arena = this.state.arena;
+    const [source, target] = this.rangeTokens.map((id) => this.state.tokens.find((token) => token.id === id));
+    const hovered = this.hoverPoint && !this.pointer && this.measureMode !== "ruler"
+      ? this.tokenAt(this.hoverPoint, view) : null;
+    this.hoveredToken = hovered?.id ?? null;
+    const reachToken = !this.pointer ? source ?? hovered : null;
+    const showReach = reachToken && reachToken.kind !== "object";
     renderBoard(ctx, this.state, view, {
       image: (id) => this.image(id), grid: this.grid, tokens: this.orderedTokens(),
-      selected: this.selected ?? null, selectedTerrain: this.selectedTerrain ?? null,
+      selected: source?.id ?? this.selected ?? null, selectedTerrain: this.selectedTerrain ?? null,
       dragPosition: (kind, id) => this.dragPosition(kind, id),
+      drawOverlay: showReach ? () => drawReach(ctx, reachToken, arena, view) : undefined,
     });
-    const measurement = measurePath(this.ruler, this.state.arena.feet_per_square);
-    drawRuler(ctx, measurement, view);
-    this.measured(measurement, this.ruler.length > 0);
+    if (showReach) {
+      const position = {x: view.left + reachToken.x * view.unit,
+        y: view.top + (reachToken.y - reachToken.footprint.h / 2) * view.unit};
+      const distance = formatDistance(reachToken.reach_ft ?? DEFAULT_REACH_FT);
+      drawMeasurementLabel(ctx, distance + " reach", position, view, "#8ce2c3");
+    }
+    if (this.measureMode === "range") {
+      const measurement = target ? measureRange(source, target, arena) : null;
+      if (measurement) drawRuler(ctx, measurement, view);
+      const within = measurement && source.kind !== "object" ? rangeIsWithinReach(source, measurement, arena) : null;
+      this.rangeMeasured(measurement, within, Boolean(source));
+    } else {
+      const measurement = measurePath(this.ruler, arena.feet_per_square);
+      drawRuler(ctx, measurement, view);
+      this.measured(measurement, this.ruler.length > 0);
+    }
   }
 
   orderedTokens() {
@@ -152,10 +187,14 @@ export class Board {
     return this.pointer?.kind === kind && this.pointer.target.id === id ? this.pointer.position : null;
   }
 
-  targetAt(start, view) {
-    const token = this.orderedTokens().reverse().find((item) =>
+  tokenAt(start, view) {
+    return this.orderedTokens().findLast((item) =>
       Math.abs(start.x - (view.left + item.x * view.unit)) <= Math.max(8, item.footprint.w * view.unit / 2) &&
       Math.abs(start.y - (view.top + item.y * view.unit)) <= Math.max(8, item.footprint.h * view.unit / 2));
+  }
+
+  targetAt(start, view) {
+    const token = this.tokenAt(start, view);
     if (token) return {kind: "token", target: token};
     const worldX = (start.x - view.left) / view.unit;
     const worldY = (start.y - view.top) / view.unit;
@@ -172,7 +211,7 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
-    if (this.rulerMode && !event.altKey) {
+    if (this.measureMode === "ruler" && !event.altKey) {
       const point = rulerPoint(start, view);
       if (!point) return;
       const base = event.shiftKey && this.ruler.length ? this.ruler : [point];
@@ -182,16 +221,32 @@ export class Board {
       this.draw();
       return;
     }
+    if (this.measureMode === "range" && !event.altKey) {
+      const token = this.tokenAt(start, view);
+      if (!token) this.rangeTokens = [];
+      else if (this.rangeTokens.length === 1 && this.rangeTokens[0] !== token.id) this.rangeTokens.push(token.id);
+      else this.rangeTokens = [token.id];
+      this.draw();
+      return;
+    }
     const {kind, target} = event.altKey ? {} : this.targetAt(start, view);
     if (target) this.select(kind, target.id);
     this.pointer = {id: event.pointerId, start, pan: {...this.pan}, kind, target, view,
       revision: this.state.revision, position: null};
     this.canvas.setPointerCapture(event.pointerId);
+    if (this.hoveredToken) this.draw();
   }
 
   drag(event) {
     const pointer = this.pointer;
-    if (!pointer || pointer.id !== event.pointerId) return;
+    if (!pointer) {
+      if (!this.state || this.measureMode === "ruler" || event.pointerType === "touch") return;
+      this.hoverPoint = this.point(event);
+      const hovered = this.tokenAt(this.hoverPoint, this.view())?.id ?? null;
+      if (hovered !== this.hoveredToken) this.draw();
+      return;
+    }
+    if (pointer.id !== event.pointerId) return;
     if (pointer.kind === "ruler") {
       this.ruler = [...pointer.base, rulerPoint(this.point(event), pointer.view, true)];
       this.draw();
@@ -232,6 +287,7 @@ export class Board {
       return;
     }
     this.canvas.classList.remove("dragging");
+    this.hoverPoint = commit && event.pointerType !== "touch" ? this.point(event) : null;
     if (!commit && !pointer.target) this.pan = pointer.pan;
     const {position, target, kind, revision} = pointer;
     if (commit && position && (position.x !== target.x || position.y !== target.y)) {

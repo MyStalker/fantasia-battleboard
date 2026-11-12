@@ -25,6 +25,7 @@ STATIC = {
     "/editor.js": ("editor.js", "text/javascript; charset=utf-8"),
     "/board.js": ("board.js", "text/javascript; charset=utf-8"),
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),
+    "/reach.js": ("reach.js", "text/javascript; charset=utf-8"),
     "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
 }
