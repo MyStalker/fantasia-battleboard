@@ -59,10 +59,12 @@ def apply_operation(state, operation, path):
             schema.fields(operation, path, {"type", "token_id", "position"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
             position = operation["position"]
-            schema.fields(position, f"{path}.position", {"x", "y", "z_ft"}, {"support"})
+            schema.fields(position, f"{path}.position", {"x", "y", "z_ft"}, {"support", "footprint"})
             token.update(x=position["x"], y=position["y"], absolute_z_ft=position["z_ft"])
             if "support" in position:
                 token["support"] = position["support"]
+            if "footprint" in position:
+                token["footprint"] = position["footprint"]
             schema.validate_token(token, f"{path}.position", arena, None)
         case "add_token":
             schema.fields(operation, path, {"type", "token"})

@@ -1,0 +1,206 @@
+"""Run the offline DM editor on the Windows or local machine's loopback interface."""
+
+import argparse
+import json
+import secrets
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from .engine import EncounterEngine, RevisionConflict
+from .images import Artwork, MAX_BYTES
+from .schema import ValidationError, fields, new_encounter
+from .storage import SaveConflict, SaveError, reject_constant, unique_object
+
+
+WEB = Path(__file__).with_name("web")
+STATIC = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/editor.css": ("editor.css", "text/css; charset=utf-8"),
+    "/editor.js": ("editor.js", "text/javascript; charset=utf-8"),
+    "/board.js": ("board.js", "text/javascript; charset=utf-8"),
+}
+MAX_JSON = 256 * 1024
+
+
+def demo_encounter():
+    state = new_encounter(18, 13)
+    state["terrain"] = [
+        {"id": "balcony", "x": 10, "y": 2, "width": 5, "height": 4, "elevation_ft": 20},
+        {"id": "lower-yard", "x": 2, "y": 8, "width": 5, "height": 3, "elevation_ft": -5},
+    ]
+    for token_id, name, x, y, z, support, hp, ac in (
+        ("scout", "Scout", 5.5, 6.5, 0, "ground", 18, 15),
+        ("sentinel", "Sentinel", 12.5, 3.5, 20, "terrain", 24, 17),
+        ("wyvern", "Wyvern", 10.5, 9.5, 30, "air", 34, 16),
+    ):
+        state["tokens"].append({
+            "id": token_id, "name": name, "x": x, "y": y, "absolute_z_ft": z, "support": support,
+            "footprint": {"w": 1, "h": 1}, "hp": {"current": hp, "max": hp}, "ac": ac,
+        })
+    return state
+
+
+class RequestError(ValueError):
+    def __init__(self, status, message):
+        self.status = status
+        super().__init__(message)
+
+
+class EditorServer(ThreadingHTTPServer):
+    def __init__(self, port, engine, save_path):
+        super().__init__(("127.0.0.1", port), EditorHandler)
+        self.engine = engine
+        self.artwork = Artwork(save_path.with_name(save_path.name + ".assets"))
+        self.session_key = secrets.token_urlsafe(24)
+        self.authority = f"127.0.0.1:{self.server_port}"
+        self.url = f"http://{self.authority}"
+
+
+class EditorHandler(BaseHTTPRequestHandler):
+    def setup(self):
+        self.request.settimeout(15)
+        super().setup()
+
+    def log_message(self, format, *args):
+        pass
+
+    def reply(self, status, raw, mime):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self'; style-src 'self'; "
+                         "img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; "
+                         "base-uri 'none'; form-action 'none'")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def send_json(self, status, value):
+        self.reply(status, json.dumps(value, allow_nan=False).encode(), "application/json")
+
+    def read_body(self, mime, maximum):
+        if self.headers.get("Content-Type") != mime or self.headers.get("Transfer-Encoding"):
+            raise RequestError(415, f"Expected {mime}")
+        length = self.headers.get("Content-Length", "")
+        if not length.isascii() or not length.isdecimal() or len(length) > 10:
+            raise RequestError(400, "Expected a valid content length")
+        if not 1 <= int(length) <= maximum:
+            raise RequestError(413, "Request exceeds the allowed size")
+        raw = self.rfile.read(int(length))
+        if len(raw) != int(length):
+            raise RequestError(400, "Request ended before the full body arrived")
+        return raw
+
+    def read_json(self):
+        raw = self.read_body("application/json", MAX_JSON)
+        try:
+            return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                              parse_constant=reject_constant)
+        except (ValueError, RecursionError) as error:
+            raise RequestError(400, "Invalid JSON request") from error
+
+    def do_GET(self):
+        self.dispatch(self.get)
+
+    def do_POST(self):
+        self.dispatch(self.post)
+
+    def dispatch(self, action):
+        try:
+            if self.headers.get_all("Host") != [self.server.authority]:
+                raise RequestError(403, "Use the editor's printed localhost address")
+            action(urlsplit(self.path))
+        except RequestError as error:
+            self.send_json(error.status, {"error": str(error)})
+        except RevisionConflict as error:
+            self.send_json(409, {"error": str(error), "state": self.server.engine.snapshot()})
+        except SaveConflict as error:
+            self.send_json(409, {"error": f"{error}. Reopen the editor if another process changed the save."})
+        except ValidationError as error:
+            self.send_json(422, {"error": str(error)})
+        except SaveError as error:
+            self.send_json(500, {"error": str(error)})
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        except OSError:
+            self.send_json(500, {"error": "The editor could not access a local file"})
+
+    def get(self, url):
+        if url.path in STATIC:
+            name, mime = STATIC[url.path]
+            self.reply(200, (WEB / name).read_bytes(), mime)
+        elif url.path == "/api/state":
+            self.send_json(200, {"state": self.server.engine.snapshot(), "key": self.server.session_key})
+        elif url.path == "/api/art":
+            asset_id = parse_qs(url.query).get("id", [""])[0]
+            asset = self.server.engine.snapshot()["assets"].get(asset_id)
+            try:
+                if asset is None:
+                    raise FileNotFoundError(asset_id)
+                raw = self.server.artwork.load(asset["filename"])
+            except (FileNotFoundError, ValidationError) as error:
+                raise RequestError(404, "Artwork is unavailable") from error
+            self.reply(200, raw, "image/png")
+        else:
+            raise RequestError(404, "Page not found")
+
+    def post(self, url):
+        if (self.headers.get_all("Origin") != [self.server.url]
+                or not secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
+                                               self.server.session_key.encode())):
+            raise RequestError(403, "Open the editor directly to edit the board")
+        engine = self.server.engine
+        if url.path == "/api/commands":
+            state = engine.submit(self.read_json())
+        elif url.path in ("/api/undo", "/api/redo"):
+            body = self.read_json()
+            fields(body, "history command", {"encounter_id", "expected_revision"})
+            if body["encounter_id"] != engine.snapshot()["encounter_id"]:
+                raise ValidationError("The board has changed")
+            edit = engine.undo if url.path.endswith("/undo") else engine.redo
+            state = edit(expected_revision=body["expected_revision"])
+        elif url.path == "/api/art":
+            kind = parse_qs(url.query).get("kind", [""])[0]
+            if kind not in ("background", "portrait"):
+                raise RequestError(400, "Choose a background or portrait")
+            asset_id, asset = self.server.artwork.save(self.read_body("image/png", MAX_BYTES), kind)
+            self.send_json(201, {"id": asset_id, "asset": asset})
+            return
+        else:
+            raise RequestError(404, "Page not found")
+        self.send_json(200, {"state": state})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--file", type=Path, help="JSON encounter file to open or create")
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
+    parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
+    args = parser.parse_args()
+    path = (args.file or Path("local-data", "demo.json" if args.demo else "encounter.json")).resolve()
+    try:
+        if path.exists():
+            engine = EncounterEngine.open(path)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            state = demo_encounter() if args.demo else new_encounter(18, 13)
+            engine = EncounterEngine.create(path, state)
+        with EditorServer(args.port, engine, path) as server:
+            print(f"Battleboard is ready at {server.url}", flush=True)
+            if args.open:
+                webbrowser.open(server.url)
+            server.serve_forever()
+    except KeyboardInterrupt:
+        return
+    except (SaveError, ValidationError, OSError, OverflowError) as error:
+        parser.exit(1, f"Battleboard could not start: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

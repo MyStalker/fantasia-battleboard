@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — Encounter state engine
+## Unreleased — Offline manual editor
+
+- Added a localhost browser editor and sample encounter with autosave, undo, and redo.
+- Added draggable tokens and editing for positions, altitude, footprint, HP, AC, arena dimensions, grid scale, and terrain elevations.
+- Added local map and portrait uploads and non-destructive portrait cropping.
+
+## Encounter state engine
 
 - Added the version 1 encounter schema, stable token and asset IDs, logical XY coordinates, absolute altitude, and terrain elevation.
 - Added revision-checked command batches, non-mutating previews, undo/redo, and bounded history.

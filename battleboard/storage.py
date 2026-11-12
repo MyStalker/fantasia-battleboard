@@ -102,7 +102,7 @@ def encode(session):
 def replace_file(path, raw):
     temporary = None
     try:
-        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.",
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".battleboard-",
                                          suffix=".tmp", delete=False) as handle:
             temporary = Path(handle.name)
             handle.write(raw)
