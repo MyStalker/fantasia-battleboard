@@ -3,15 +3,19 @@
 import argparse
 import http.client
 import json
+import os
+import shutil
+import subprocess
 import sys
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
 from .images import MAX_BYTES, MAX_DIMENSION, validate_png
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
 from .schema import ValidationError
-from .storage import reject_constant, unique_object
+from .storage import SaveError, reject_constant, replace_file, unique_object
 
 
 def request(port, key, method, route, payload=None, *, png=None):
@@ -66,6 +70,50 @@ def read_portrait(path):
     return output.getvalue()
 
 
+def export_player_png(args, key):
+    board = request(args.port, key, "GET", "/bridge/state")
+    node = shutil.which("node")
+    if node is None:
+        raise ValueError("Player PNG export needs Node.js 22.4 or newer")
+    chrome = args.chrome or shutil.which("chrome") or shutil.which("google-chrome")
+    if chrome is None and os.name == "nt":
+        drive = Path(os.environ.get("SYSTEMDRIVE", "C:") + "/")
+        roots = (os.environ.get("PROGRAMFILES") or drive / "Program Files",
+                 os.environ.get("PROGRAMFILES(X86)") or drive / "Program Files (x86)",
+                 os.environ.get("LOCALAPPDATA"))
+        for root in filter(None, roots):
+            candidate = Path(root) / "Google" / "Chrome" / "Application" / "chrome.exe"
+            if candidate.is_file():
+                chrome = candidate
+                break
+    if chrome is None:
+        raise ValueError("Install Chrome or provide its executable path with --chrome")
+    output = args.output.resolve()
+    if output.suffix.lower() != ".png":
+        raise ValueError("Choose a .png output path")
+    editor_port = args.editor_port if args.editor_port is not None else args.port - 1
+    if not 1 <= editor_port <= 65535:
+        raise ValueError("Choose a valid editor port")
+    helper = Path(__file__).with_name("export_player_png.cjs")
+    with TemporaryDirectory(prefix="battleboard-export-") as directory:
+        try:
+            run = subprocess.run(
+                [node, str(helper), str(chrome), directory, str(editor_port),
+                 board["encounter_id"], str(board["revision"])],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except subprocess.TimeoutExpired as error:
+            raise ValueError("Timed out exporting the player PNG") from error
+        if run.returncode:
+            raise ValueError(run.stderr.strip() or "Chrome could not export the player PNG")
+        rendered = json.loads(run.stdout)
+        png = (Path(directory) / "player.png").read_bytes()
+        replace_file(output, png)
+    return {"file": str(output), "encounter_id": board["encounter_id"], "revision": board["revision"],
+            "width": rendered["width"], "height": rendered["height"], "bytes": len(png)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=DEFAULT_BRIDGE_PORT)
@@ -85,6 +133,10 @@ def main():
     stage.add_argument("file", type=Path)
     status = commands.add_parser("status", help="Check a previously queued proposal")
     status.add_argument("request_id", type=UUID)
+    export = commands.add_parser("export-player-png", help="Save the current player preview as a PNG")
+    export.add_argument("output", type=Path, help="PNG output path")
+    export.add_argument("--editor-port", type=int, help="Editor HTTP port, defaults to the bridge port minus one")
+    export.add_argument("--chrome", type=Path, help="Path to the Chrome executable")
     args = parser.parse_args()
 
     try:
@@ -95,6 +147,8 @@ def main():
             result = request(args.port, key, "GET", f"/bridge/proposals/{args.request_id}")
         elif args.action == "stage-portrait":
             result = request(args.port, key, "POST", "/bridge/portraits", png=read_portrait(args.file))
+        elif args.action == "export-player-png":
+            result = export_player_png(args, key)
         elif args.action == "propose-edits":
             raw = args.file.read_bytes() if args.file else sys.stdin.buffer.read()
             payload = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,
@@ -111,7 +165,7 @@ def main():
                 "token_id": args.token,
                 "position": {"x": args.x, "y": args.y},
             })
-    except (ValueError, OSError, http.client.HTTPException) as error:
+    except (ValueError, OSError, http.client.HTTPException, SaveError) as error:
         parser.exit(1, f"Battleboard bridge: {error}\n")
     print(json.dumps(result, indent=2))
 

@@ -28,6 +28,18 @@ py -3.10 -m battleboard.bridge_client status $proposal.request_id
 
 Use the encounter UUID, revision, and token ID returned by `read`. Coordinates are absolute token-center positions in squares. The client defaults to port 8767 and `local-data/move.bridge-key`. Pass `--port` or `--key-file` before the subcommand to match another launch.
 
+### Export the player PNG
+
+```powershell
+py -3.10 -m battleboard.bridge_client export-player-png local-data/battleboard-player.png
+```
+
+This saves the current player-visible board using the same renderer and default grid setting as Player preview. The command requires Node.js 22.4 or newer and Chrome. It detects standard Chrome installations on Windows. Use `--chrome` to specify another Chrome executable.
+
+The editor port defaults to the bridge port minus one. If your ports are not consecutive, pass `--editor-port` after `export-player-png`. The command verifies that both listeners refer to the same encounter and revision, then prints the saved path and image dimensions. PNG creation is local and leaves the encounter unchanged.
+
+### Propose token edits
+
 For multiple edits in a single proposal, pass JSON to `propose-edits` through stdin or use `propose-edits --file proposal.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
 
 ```powershell
