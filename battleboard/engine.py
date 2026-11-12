@@ -6,7 +6,7 @@ from threading import RLock
 from . import schema
 from .operations import apply_operation, validate_envelope
 from .schema import ValidationError
-from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_request_ids
+from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_digest
 
 
 class RevisionConflict(ValidationError):
@@ -62,6 +62,14 @@ class EncounterEngine:
         with self._lock:
             return deepcopy(self._session["state"])
 
+    def editor_view(self, after_revision=None):
+        with self._lock:
+            current = self._session["state"]
+            if after_revision == current["revision"]:
+                return {"unchanged": True}
+            return {"state": deepcopy(current), "undo_count": len(self._session["undo"]),
+                    "redo_count": len(self._session["redo"])}
+
     def history(self):
         with self._lock:
             return deepcopy(self._session["history"])
@@ -73,12 +81,11 @@ class EncounterEngine:
             raise RevisionConflict(expected_revision, current["revision"])
         return current
 
-    def submit(self, command, *, bridge_request_ids=()):
+    def submit(self, command, *, bridge_digest=None):
         """Apply or preview a single batch. A preview returns the proposed state."""
         validate_envelope(command)
-        if bridge_request_ids:
-            bridge_request_ids = list(bridge_request_ids)
-            validate_bridge_request_ids(bridge_request_ids, "bridge_request_ids")
+        if bridge_digest is not None:
+            validate_bridge_digest(bridge_digest, "bridge_digest")
         with self._lock:
             current = self._current_at(command["expected_revision"])
             if command["encounter_id"] != current["encounter_id"]:
@@ -94,29 +101,37 @@ class EncounterEngine:
                 return candidate
             undo = (self._session["undo"] + [current])[-UNDO_LIMIT:]
             event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}
-            if bridge_request_ids:
-                event["bridge_request_ids"] = bridge_request_ids
+            if bridge_digest is not None:
+                event["bridge_digest"] = bridge_digest
             return self._commit(candidate, undo, [], event)
 
-    def undo(self, *, expected_revision):
-        return self._restore(expected_revision, "undo", "redo")
+    def undo(self, *, expected_revision, steps=1):
+        return self._restore(expected_revision, "undo", "redo", steps)
 
-    def redo(self, *, expected_revision):
-        return self._restore(expected_revision, "redo", "undo")
+    def redo(self, *, expected_revision, steps=1):
+        return self._restore(expected_revision, "redo", "undo", steps)
 
-    def _restore(self, expected_revision, source, destination):
+    def _restore(self, expected_revision, source, destination, steps):
+        schema.integer(steps, "steps", 1, UNDO_LIMIT)
         with self._lock:
             current = self._current_at(expected_revision)
             stack = self._session[source]
             if not stack:
                 raise ValidationError(f"No operation to {source}")
-            candidate = {**stack[-1], "revision": current["revision"] + 1}
+            if steps > len(stack):
+                raise ValidationError(f"Only {len(stack)} changes are available to {source}")
+            target_index = len(stack) - steps
+            candidate = {**stack[target_index], "revision": current["revision"] + 1}
             schema.revision(candidate["revision"])
+            opposite = self._session[destination] + [current] + list(reversed(stack[target_index + 1:]))
             stacks = {
-                source: stack[:-1],
-                destination: (self._session[destination] + [current])[-UNDO_LIMIT:],
+                source: stack[:target_index],
+                destination: opposite[-UNDO_LIMIT:],
             }
-            return self._commit(candidate, stacks["undo"], stacks["redo"], {"type": source})
+            event = {"type": source}
+            if steps > 1:
+                event["steps"] = steps
+            return self._commit(candidate, stacks["undo"], stacks["redo"], event)
 
     def _commit(self, state, undo, redo, event):
         entry = {**event, "revision": state["revision"]}

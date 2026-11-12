@@ -12,7 +12,7 @@
 
 ## Current checkpoint
 
-The offline editor runs on localhost and drives the revisioned Python encounter engine. The opt-in bridge lets ChatGPT Work read token details and queue token edits, including moves, creation, renaming, deletion, HP, AC, altitude, footprint, portraits, and visibility. The DM can approve one proposal or accept all compatible proposals as one undoable change. The player preview and download use the same PNG from the allowlisted player snapshot.
+The offline editor runs on localhost and drives the revisioned Python encounter engine. The opt-in bridge applies ChatGPT Work token edits immediately, including moves, creation, renaming, deletion, HP, AC, altitude, footprint, portraits, and visibility. A batch is one saved change, and Undo history can restore multiple saved changes in one operation. The player preview and download use the same PNG from the allowlisted player snapshot.
 
 Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handling. The [state engine guide](docs/STATE_ENGINE.md) documents the engine commands and recovery.
 
@@ -32,6 +32,6 @@ Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handlin
 
 The six-part demo walkthrough passed, and PR [#11](https://github.com/MyStalker/fantasia-battleboard/pull/11) added the local player PNG command. The [remote MCP adapter](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) passed its stdio and local approval tests.
 
-The [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge) hosted smoke test passed on Windows through Secure MCP Tunnel and the Fantasia Battleboard plugin in web ChatGPT Chat mode. The remote read returned Scout at (5.5, 6.5) on revision 0. A one-square move to (6.5, 6.5) remained pending until approval through the local editor endpoint. The save and remote board read both confirmed the new position, and the remote proposal receipt reported applied at revision 1. The plugin is scoped to the demo encounter and exposes board reads, horizontal move proposals, and receipts.
+The original [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge) hosted smoke test passed on Windows through Secure MCP Tunnel and the Fantasia Battleboard plugin in web ChatGPT Chat mode. It exercised a remote read, move proposal, local approval, and applied receipt. The approval queue was subsequently removed. The current adapter is scoped to the configured encounter and exposes board reads, immediate horizontal moves, and receipts. Restart the editor and tunnel client and refresh the plugin tools to load the direct-move version.
 
 Next is [Milestone 5](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules), beginning with the movement ruler. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).

@@ -8,7 +8,7 @@
 | 1. State engine | Implemented and tested | Versioned schema, validation, operations, JSON persistence, asset references | Unit tests for movement, rollback, revisions, serialization |
 | 2. Manual editor | Implemented and tested | Map backgrounds, zoom/pan, portrait tokens, crop, drag, HP/AC/altitude | End-to-end UI + persistence checks |
 | 3. PNG projection | Implemented and tested | DM/player visibility rules, player preview, sanitized PNG export | Negative secret-leak and image fidelity tests |
-| 4. Connected bridge | Local and remote demo round trips verified | Restricted API, authentication, DM review, bulk approval, remote connector | Verified local and remote ChatGPT round trips |
+| 4. Connected bridge | Local and remote demo round trips verified | Restricted API, authentication, direct edits, undo history, remote connector | Verified local and remote ChatGPT round trips |
 | 5. Tactics | Approved goal, not implemented | Movement/range/reach/AoE, PF1e diagonals, 3D side view, initiative and durations | Pathfinder fixtures and edge-case tests |
 | 6. Hardening | Approved goal, not implemented | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
 
