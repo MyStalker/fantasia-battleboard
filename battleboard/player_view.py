@@ -60,10 +60,14 @@ def player_view(state, load_art):
             "x": token["x"], "y": token["y"],
             "footprint": {axis: token["footprint"][axis] for axis in ("w", "h")},
         }
-        if is_public(token, "name"):
+        object_token = token.get("kind") == "object"
+        hide_name = object_token and token.get("hide_name", False)
+        if not hide_name and is_public(token, "name"):
             public_token["name"] = token["name"]
-        if token.get("kind") == "object":
+        if object_token:
             public_token["kind"] = "object"
+            if hide_name:
+                public_token["hide_name"] = True
         else:
             if "ac" in token and is_public(token, "ac"):
                 public_token["ac"] = token["ac"]

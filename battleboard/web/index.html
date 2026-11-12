@@ -49,6 +49,7 @@
         <form id="token-form" hidden>
           <label>Name<input name="name" required maxlength="160"></label>
           <label>Token type<select name="kind"><option value="character">Character</option><option value="object">Object</option></select></label>
+          <label id="object-hide-name" class="toggle" hidden><input name="hide_name" type="checkbox"> Hide name on maps</label>
           <fieldset><legend>Position</legend>
             <div class="three">
               <label>X · sq<input name="x" type="number" step="any" required></label>

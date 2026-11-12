@@ -137,16 +137,19 @@ function approveAsset(assetId, asset = state.assets[assetId]) {
 
 function updateTokenShareFields() {
   const visible = tokenSharing.elements.token.checked;
-  const object = currentToken()?.kind === "object";
+  const token = currentToken();
+  const object = token?.kind === "object";
   for (const field of tokenShareFields) {
     const hidden = object && tokenStatShareFields.includes(field);
-    tokenSharing.elements[field].disabled = !visible || hidden;
+    tokenSharing.elements[field].disabled = !visible || hidden || (field === "name" && object && token.hide_name);
     if (tokenStatShareFields.includes(field)) element("share-token-" + field).hidden = hidden;
   }
 }
 
 function updateTokenKind() {
   const object = tokenForm.elements.kind.value === "object";
+  element("object-hide-name").hidden = !object;
+  tokenForm.elements.hide_name.disabled = !object;
   for (const id of ["token-altitude", "token-support", "token-combat"]) element(id).hidden = object;
   for (const field of ["z", "support", "hp", "max", "ac"]) tokenForm.elements[field].disabled = object;
   renderPortrait();
@@ -208,6 +211,7 @@ function render() {
     assign(tokenForm, {name: token.name, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
       w: token.footprint.w, h: token.footprint.h, support: token.support,
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac});
+    tokenForm.elements.hide_name.checked = token.hide_name === true;
     cropForm.hidden = !token.portrait_asset_id;
     assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
       y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
@@ -281,7 +285,8 @@ tokenForm.addEventListener("submit", (event) => {
   if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
     position};
-  const properties = {name, kind, ...(!object && {hp: {current: hp, max}, ac})};
+  const properties = object ? {name, kind, hide_name: tokenForm.elements.hide_name.checked}
+    : {name, kind, hp: {current: hp, max}, ac};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 

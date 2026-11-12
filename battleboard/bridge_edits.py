@@ -9,7 +9,8 @@ from .player_view import is_public
 
 VISIBILITY_FIELDS = ("token", "name", "portrait", "hp", "ac", "altitude")
 POSITION_FIELDS = {"x", "y", "absolute_z_ft", "support", "footprint"}
-EDIT_FIELDS = POSITION_FIELDS | {"name", "kind", "hp", "ac", "visibility", "portrait_asset_id", "portrait_crop"}
+EDIT_FIELDS = POSITION_FIELDS | {"name", "kind", "hide_name", "hp", "ac", "visibility",
+                                 "portrait_asset_id", "portrait_crop"}
 STAT_FIELDS = {"hp", "ac", "absolute_z_ft", "support"}
 STAT_VISIBILITY = {"hp", "ac", "altitude"}
 HIDDEN_REVIEW_FIELDS = STAT_FIELDS | {f"visibility.{field}" for field in STAT_VISIBILITY}
@@ -23,6 +24,7 @@ def token_view(state, token):
         **{field: token[field] for field in ("id", "name", "x", "y", "footprint")},
         "kind": kind,
         **({field: token.get(field) for field in STAT_FIELDS} if kind == "character" else {}),
+        **({"hide_name": token.get("hide_name", False)} if kind == "object" else {}),
         "portrait_asset_id": portrait_id,
         "portrait_crop": token.get("portrait_crop"),
         "visibility": {field: token.get("visibility", {}).get(field) for field in VISIBILITY_FIELDS
@@ -78,7 +80,10 @@ def apply_token_fields(token, changes, state, staged, path):
     changes = dict(changes)
     visibility = changes.pop("visibility", {})
     schema.visibility({"visibility": visibility}, path, VISIBILITY_FIELDS)
-    if changes.get("kind", token.get("kind")) == "object" and (
+    object_token = changes.get("kind", token.get("kind")) == "object"
+    if "hide_name" in changes and not object_token:
+        raise schema.ValidationError(f"{path}.hide_name: only object tokens can hide their names on maps")
+    if object_token and (
         STAT_FIELDS & changes.keys() or STAT_VISIBILITY & visibility.keys()
     ):
         raise schema.ValidationError(f"{path}: object tokens do not use combat stats, altitude, or support")

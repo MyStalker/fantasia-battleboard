@@ -26,21 +26,24 @@ TOKEN_ARGUMENTS = {
 }
 MOVE_ARGUMENTS = {**TOKEN_ARGUMENTS, "x": COORDINATE, "y": COORDINATE}
 KIND_ARGUMENTS = {**TOKEN_ARGUMENTS, "kind": {"type": "string", "enum": list(schema.TOKEN_KINDS)}}
+HIDE_NAME = {"type": "boolean", "description": "Hide the object's name on both the DM and player maps."}
+OBJECT_NAME_ARGUMENTS = {**TOKEN_ARGUMENTS, "hide_name": HIDE_NAME}
 OBJECT_ARGUMENTS = {
     **EDIT_ARGUMENTS,
     "token_id": {"type": "string", "description": "A new token ID. Use a fresh UUID."},
     "name": {"type": "string", "minLength": 1, "maxLength": 160},
     "x": COORDINATE,
     "y": COORDINATE,
+    "hide_name": HIDE_NAME,
 }
 
 
-def tool(name, description, properties, *, read_only):
+def tool(name, description, properties, *, read_only, optional=()):
     return {
         "name": name,
         "description": description,
         "inputSchema": {
-            "type": "object", "properties": properties, "required": list(properties),
+            "type": "object", "properties": properties, "required": [key for key in properties if key not in optional],
             "additionalProperties": False,
         },
         "annotations": {
@@ -59,7 +62,11 @@ TOOLS = [
          "(rectangular portrait with stats hidden). Use the latest revision and exact token ID from read_board.",
          KIND_ARGUMENTS, read_only=False),
     tool("place_object", "Place a named one-square Object token. X and Y are absolute token-center coordinates "
-         "in squares. Use the latest revision from read_board.", OBJECT_ARGUMENTS, read_only=False),
+         "in squares. Use the latest revision from read_board.", OBJECT_ARGUMENTS,
+         read_only=False, optional=("hide_name",)),
+    tool("set_object_name_hidden", "Hide or show an existing object's name on the maps. "
+         "The editor and tool still use the name to identify the object. Use the latest revision from read_board.",
+         OBJECT_NAME_ARGUMENTS, read_only=False),
     tool("edit_status", "Check the receipt of an applied Battleboard edit by its request UUID.",
          {"request_id": UUID_SCHEMA}, read_only=True),
 ]
@@ -81,7 +88,7 @@ class RemoteBridge:
         if name == "read_board":
             schema.fields(arguments, "arguments", set())
             state = self.board()
-            fields = ("id", "name", "kind", "x", "y", "absolute_z_ft", "footprint")
+            fields = ("id", "name", "kind", "hide_name", "x", "y", "absolute_z_ft", "footprint")
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
                 "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
@@ -99,15 +106,17 @@ class RemoteBridge:
                 "position": {axis: arguments[axis] for axis in ("x", "y")},
             })
             return public_receipt(receipt)
-        if name in ("set_token_kind", "place_object"):
-            placing = name == "place_object"
-            schema.fields(arguments, "arguments", (OBJECT_ARGUMENTS if placing else KIND_ARGUMENTS).keys())
-            token_id = arguments["token_id"]
-            if placing:
-                token = {field: arguments[field] for field in ("name", "x", "y")}
-                operation = {"type": "add_token", "token": {**token, "id": token_id, "kind": "object"}}
+        if name in ("set_token_kind", "place_object", "set_object_name_hidden"):
+            if name == "place_object":
+                schema.fields(arguments, "arguments", OBJECT_ARGUMENTS.keys() - {"hide_name"}, {"hide_name"})
+                token = {field: arguments[field] for field in ("name", "x", "y", "hide_name") if field in arguments}
+                operation = {"type": "add_token", "token": {**token, "id": arguments["token_id"], "kind": "object"}}
             else:
-                operation = {"type": "update_token", "token_id": token_id, "changes": {"kind": arguments["kind"]}}
+                required = KIND_ARGUMENTS if name == "set_token_kind" else OBJECT_NAME_ARGUMENTS
+                schema.fields(arguments, "arguments", required.keys())
+                field = "kind" if name == "set_token_kind" else "hide_name"
+                operation = {"type": "update_token", "token_id": arguments["token_id"],
+                             "changes": {field: arguments[field]}}
             receipt = request(self.port, self.key, "POST", "/bridge/edits", {
                 "encounter_id": self.encounter,
                 **{field: arguments[field] for field in EDIT_ARGUMENTS},
@@ -127,10 +136,16 @@ def public_receipt(receipt):
     fields = ("request_id", "status", "expected_revision", "applied_revision", "token_id", "token_name", "from", "to")
     result = {field: receipt[field] for field in fields if field in receipt}
     changes = receipt.get("changes", [])
-    if len(changes) == 1 and "kind" in changes[0]["fields"]:
+    if len(changes) == 1:
         change = changes[0]
-        result.update(token_id=change["token_id"], token_name=change["token_name"],
-                      kind=change["fields"]["kind"]["after"])
+        kind = change["fields"].get("kind", {}).get("after")
+        hide_name = change["fields"].get("hide_name", {}).get("after")
+        if kind is not None or hide_name is not None:
+            result.update(token_id=change["token_id"], token_name=change["token_name"])
+            if kind is not None:
+                result["kind"] = kind
+            if hide_name is not None:
+                result["hide_name"] = hide_name
     return result
 
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Object name visibility
+
+- Added a per-object name toggle for the DM map and player PNG, available in the editor and both ChatGPT bridges.
+
 ## Unreleased - Object tokens and circle placement
 
 - Added rectangular Object tokens with stats hidden in the DM editor, ChatGPT bridge views, and player PNG. Characters keep round portraits by default.
