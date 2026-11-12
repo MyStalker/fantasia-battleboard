@@ -1,0 +1,79 @@
+# Encounter State Engine
+
+Run the suite from the repository root with Python 3.10 or newer.
+
+```powershell
+py -3.10 -m unittest discover -s tests -v
+```
+
+The engine uses the Python standard library. The synthetic [encounter fixture](../tests/encounter.json) exercises ground, elevated terrain, and flight. It includes asset references for validation without requiring image files.
+
+## Python entry points
+
+- `new_encounter(width_squares, height_squares, feet_per_square=5)` returns a validated blank state with a new UUID.
+- `EncounterEngine(state)` starts an in-memory session. `EncounterEngine.create(path, state)` creates a new durable session in an existing directory. `EncounterEngine.open(path)` reloads it.
+- `snapshot()` and `history()` return independent DM copies.
+- `submit(command)` accepts the [bridge envelope](BRIDGE_PROTOCOL.md#envelope) with a request ID, encounter UUID, expected revision, 1–100 ordered operations, and optional `preview_only`. A preview returns the proposed next state and leaves state, disk, and history untouched.
+- `undo(expected_revision=...)` and `redo(expected_revision=...)` each restore one committed batch as a new revision. A new batch clears redo.
+
+```python
+from pathlib import Path
+
+from battleboard.engine import EncounterEngine
+from battleboard.schema import new_encounter
+
+state = new_encounter(20, 14)
+engine = EncounterEngine.create(Path("local-data") / "arena.json", state)
+engine.submit({
+    "request_id": "place-ally",
+    "encounter_id": state["encounter_id"],
+    "expected_revision": 0,
+    "operations": [{
+        "type": "add_token",
+        "token": {
+            "id": "ally", "name": "Ally", "x": 3.5, "y": 5.5,
+            "absolute_z_ft": 0, "footprint": {"w": 1, "h": 1},
+        },
+    }],
+})
+```
+
+Create the ignored `local-data` directory before running the example.
+
+## Version 1 state
+
+| Field | Contract |
+|---|---|
+| `schema_version`, `encounter_id`, `revision` | Version 1, canonical UUID, and a nonnegative JavaScript-safe integer. |
+| `arena` | Width and height from 1 to 10,000 whole squares. Scale from 0.001 to 10,000 feet per square. Optional background asset ID or null. |
+| `tokens` | At most 1,000 tokens with unique IDs. X/Y are the footprint center in squares from the upper-left. The entire positive footprint fits within the arena. Absolute Z is a signed distance in feet from the arena datum, bounded to ±100,000 feet. Fractional positions, footprints, and altitude are supported. |
+| `terrain` | At most 1,000 rectangles with unique IDs, a top-left corner in squares, and an absolute elevation in feet. Rectangles fit within the arena. |
+| `assets` | At most 1,000 records keyed by ID. Each record has a kind (`portrait` or `background`) and a portable filename. Asset references must resolve to the correct kind. |
+| `combat` | Round and active token ID. Both fields can be null. An active token must exist and requires a positive round number. |
+
+Token `support` may be `ground`, `terrain`, `air`, or null. It is an explicit description of physical support. The engine stores altitude and terrain geometry for later tactical calculations. Optional token properties include portrait reference, HP, AC, initiative, conditions, and visibility. HP and AC can be unknown. Current HP can be negative. Missing visibility classifications are DM-only by policy. The engine returns DM state for trusted consumers and leaves public projection to Milestone 3.
+
+Non-encounter IDs are case-sensitive, 1–128 ASCII characters, and use letters, digits, periods, underscores, and hyphens. IDs begin with a letter or digit. Callers assign fresh token IDs on addition. Unknown fields and unsupported schema or save versions produce explicit errors. Version 1 is the first persisted format.
+
+## Commands
+
+| Operation | Payload fields beyond `type` |
+|---|---|
+| `add_token` | `token` record with its own stable ID. |
+| `move_token` | `token_id` and `position` with `x`, `y`, `z_ft`, and optional `support`. |
+| `remove_token` | `token_id`. |
+| `set_token_properties` | `token_id` and `properties` with name, footprint, or optional token fields. HP, AC, initiative, and condition changes also require `dm_confirmed: true` on the operation. |
+| `set_arena` | `changes` with updated arena fields. Background and scale changes preserve token coordinates. |
+| `put_asset`, `remove_asset` | `asset_id` and, for put, a complete `asset` record. |
+| `put_terrain`, `remove_terrain` | A complete `terrain` record for put or a `terrain_id` for removal. |
+| `set_combat` | Complete `combat` record and `dm_confirmed: true`. |
+
+Operations use the arena dimensions in effect at their position in the batch. The full resulting state, including its asset and active-token references, must validate before the batch commits. A successful batch advances the revision once. The confirmation field records a trusted caller's confirmation. Authentication and verification of remote DM approval belong to the future API.
+
+## Save and recovery
+
+Each durable commit writes the current encounter, undo/redo stacks, and audit history in one versioned JSON document. The engine retains up to 30 batches for undo and 100 history entries. It checks the existing document under an OS file lock, saves the previous valid document to a sibling `.bak`, then flushes and atomically replaces the primary from a temporary file in the same directory. Concurrent or stale durable sessions fail with a save conflict. A failed save leaves the in-memory revision and undo stacks at the last committed state.
+
+If the primary is missing or corrupt, `EncounterEngine.recover(path)` explicitly restores the backup, when available. Recovery advances the backup revision by two to skip a potentially lost primary revision and records a recovery event. A readable save with an unsupported version is preserved. Restarting after process interruption and handling corrupt JSON are covered by tests. Power-loss behavior is unverified.
+
+The next integration target is the local manual editor. HTTP transport, bridge authentication and request deduplication, Pathfinder calculations, asset file decoding, and player PNG projection are later milestones.

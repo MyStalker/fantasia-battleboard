@@ -2,7 +2,7 @@
 
 A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based, player-safe PNG snapshots shared with a mobile player.
 
-**Status:** Approved architecture, documentation foundation. Application and ChatGPT bridge are NOT implemented.
+**Status:** The encounter state engine is implemented and tested. The manual editor is the next milestone.
 
 ## Foundations
 - Browser battlefield editor, configurable maps, portrait tokens, HP/AC, terrain, flight and altitude.
@@ -12,7 +12,11 @@ A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. B
 - Offline manual operation without a connected AI.
 - GitHub feature branches, acceptance criteria, ADRs, and verified handoff notes.
 
-Start with [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), and [docs/FEATURE_SPEC.md](docs/FEATURE_SPEC.md). See [HANDOFF.md](HANDOFF.md) for the verified development checkpoint.
+Start with [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), and [docs/FEATURE_SPEC.md](docs/FEATURE_SPEC.md). See [HANDOFF.md](HANDOFF.md) for the latest development checkpoint.
+
+## State engine
+
+Use Python 3.10 or newer. From the repository root, run `py -3.10 -m unittest discover -s tests -v` on Windows. The [state engine guide](docs/STATE_ENGINE.md) documents the Python API, commands, and recovery procedure.
 
 ## Repository separation
 This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this private repository.
@@ -25,5 +29,3 @@ ChatGPT is authorized to merge Battleboard pull requests after verification. Rou
 3. Before merging, create and verify `backup/pr-<number>-before-merge` at the current base and `backup/pr-<number>-reviewed-head` at the verified head. Keep these branches fixed. If either commit moves before the merge, repeat the checks and use new backup names for the new commits.
 4. Merge through GitHub with the verified head SHA and honor repository protections. Confirm the PR is merged and its resulting commit is on `main`. Create and verify `backup/pr-<number>-after-merge` at the resulting commit and report the PR, commit, and backup branches.
 5. If a merged change needs to be undone, open a revert PR and apply the same checks. Preserve the backup branches and shared history.
-
-No application installation command is provided yet because there is no application.

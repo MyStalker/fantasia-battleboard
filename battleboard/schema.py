@@ -1,0 +1,241 @@
+"""Validation for version 1 of the authoritative encounter state."""
+
+import re
+from uuid import UUID, uuid4
+
+
+class ValidationError(ValueError):
+    """A field or operation failed validation."""
+
+
+class UnsupportedVersion(ValidationError):
+    """A document uses a version this engine cannot interpret."""
+
+
+SCHEMA_VERSION = 1
+MAX_REVISION = 2**53 - 1
+MAX_SQUARES = 10_000
+MAX_ELEVATION = 100_000
+ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+FILENAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,126}[A-Za-z0-9]")
+WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
+}
+
+ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
+ARENA_OPTIONAL = {"background_asset_id", "visibility"}
+TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
+TOKEN_OPTIONAL = {"portrait_asset_id", "hp", "ac", "conditions", "initiative", "support", "visibility"}
+
+
+def fields(value, path, required, optional=()):
+    if not isinstance(value, dict):
+        raise ValidationError(f"{path}: expected an object")
+    missing = required - value.keys()
+    if missing:
+        raise ValidationError(f"{path}: missing field {min(missing)!r}")
+    extra = value.keys() - required - set(optional)
+    if extra:
+        raise ValidationError(f"{path}: unknown field {min(map(repr, extra))}")
+
+
+def text(value, path, maximum=160):
+    if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+        raise ValidationError(f"{path}: expected nonblank text of at most {maximum} characters")
+    if any(0xD800 <= ord(character) <= 0xDFFF for character in value):
+        raise ValidationError(f"{path}: invalid Unicode")
+
+
+def identifier(value, path):
+    if not isinstance(value, str) or not ID_PATTERN.fullmatch(value):
+        raise ValidationError(f"{path}: invalid ID")
+
+
+def encounter_id(value, path):
+    identifier(value, path)
+    try:
+        valid = str(UUID(value)) == value
+    except ValueError:
+        valid = False
+    if not valid:
+        raise ValidationError(f"{path}: expected a canonical UUID")
+
+
+def integer(value, path, minimum, maximum):
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ValidationError(f"{path}: expected an integer between {minimum} and {maximum}")
+
+
+def number(value, path, minimum, maximum):
+    if type(value) not in (int, float) or not minimum <= value <= maximum:
+        raise ValidationError(f"{path}: expected a finite number between {minimum} and {maximum}")
+
+
+def revision(value, path="revision"):
+    integer(value, path, 0, MAX_REVISION)
+
+
+def version(value, path, supported):
+    if type(value) is not int or value < 1:
+        raise ValidationError(f"{path}: expected a positive integer")
+    if value != supported:
+        raise UnsupportedVersion(f"{path}: version {value} is unsupported (expected {supported})")
+
+
+def items(value, path, maximum):
+    if not isinstance(value, list) or len(value) > maximum:
+        raise ValidationError(f"{path}: expected a list of at most {maximum} items")
+    return enumerate(value)
+
+
+def visibility(record, path, allowed):
+    if "visibility" in record:
+        classifications = record["visibility"]
+        fields(classifications, f"{path}.visibility", set(), allowed)
+        for key, audience in classifications.items():
+            if audience not in ("dm", "player"):
+                raise ValidationError(f"{path}.visibility.{key}: expected 'dm' or 'player'")
+
+
+def validate_asset(asset, path):
+    fields(asset, path, {"kind", "filename"}, {"visibility"})
+    if asset["kind"] not in ("portrait", "background"):
+        raise ValidationError(f"{path}.kind: expected 'portrait' or 'background'")
+    name = asset["filename"]
+    if (
+        not isinstance(name, str)
+        or not FILENAME_PATTERN.fullmatch(name)
+        or name.split(".")[0].rstrip().upper() in WINDOWS_DEVICES
+    ):
+        raise ValidationError(f"{path}.filename: expected a portable filename")
+    visibility(asset, path, {"asset"})
+
+
+def asset_reference(asset_id, assets, kind, path):
+    if asset_id is None:
+        return
+    identifier(asset_id, path)
+    if assets is not None and (asset_id not in assets or assets[asset_id]["kind"] != kind):
+        raise ValidationError(f"{path}: unknown {kind} asset {asset_id!r}")
+
+
+def validate_token(token, path, arena, assets):
+    fields(token, path, TOKEN_REQUIRED, TOKEN_OPTIONAL)
+    identifier(token["id"], f"{path}.id")
+    text(token["name"], f"{path}.name")
+    width, height = arena["width_squares"], arena["height_squares"]
+    footprint = token["footprint"]
+    fields(footprint, f"{path}.footprint", {"w", "h"})
+    number(footprint["w"], f"{path}.footprint.w", 0.001, width)
+    number(footprint["h"], f"{path}.footprint.h", 0.001, height)
+    half_width, half_height = footprint["w"] / 2, footprint["h"] / 2
+    number(token["x"], f"{path}.x", half_width, width - half_width)
+    number(token["y"], f"{path}.y", half_height, height - half_height)
+    number(token["absolute_z_ft"], f"{path}.absolute_z_ft", -MAX_ELEVATION, MAX_ELEVATION)
+    if token.get("support") not in (None, "ground", "terrain", "air"):
+        raise ValidationError(f"{path}.support: expected 'ground', 'terrain', 'air' or null")
+    asset_reference(token.get("portrait_asset_id"), assets, "portrait", f"{path}.portrait_asset_id")
+
+    if "hp" in token:
+        hp = token["hp"]
+        fields(hp, f"{path}.hp", {"current", "max"})
+        if hp["max"] is not None:
+            integer(hp["max"], f"{path}.hp.max", 0, 1_000_000)
+        if hp["current"] is not None:
+            maximum = hp["max"] if hp["max"] is not None else 1_000_000
+            integer(hp["current"], f"{path}.hp.current", -1_000_000, maximum)
+    for field in ("ac", "initiative"):
+        if token.get(field) is not None:
+            integer(token[field], f"{path}.{field}", -1_000_000, 1_000_000)
+    for index, condition in items(token.get("conditions", []), f"{path}.conditions", 100):
+        text(condition, f"{path}.conditions[{index}]")
+    visibility(token, path, {"token", "name", "portrait", "hp", "ac", "conditions", "initiative"})
+
+
+def validate_terrain(region, path, arena):
+    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility"})
+    identifier(region["id"], f"{path}.id")
+    number(region["width"], f"{path}.width", 0.001, arena["width_squares"])
+    number(region["height"], f"{path}.height", 0.001, arena["height_squares"])
+    number(region["x"], f"{path}.x", 0, arena["width_squares"] - region["width"])
+    number(region["y"], f"{path}.y", 0, arena["height_squares"] - region["height"])
+    number(region["elevation_ft"], f"{path}.elevation_ft", -MAX_ELEVATION, MAX_ELEVATION)
+    visibility(region, path, {"terrain"})
+
+
+def validate_arena(arena, assets):
+    fields(arena, "arena", ARENA_REQUIRED, ARENA_OPTIONAL)
+    for dimension in ("width_squares", "height_squares"):
+        integer(arena[dimension], f"arena.{dimension}", 1, MAX_SQUARES)
+    number(arena["feet_per_square"], "arena.feet_per_square", 0.001, MAX_SQUARES)
+    visibility(arena, "arena", {"background"})
+    asset_reference(arena.get("background_asset_id"), assets, "background", "arena.background_asset_id")
+
+
+def validate_combat(combat, token_ids):
+    fields(combat, "combat", {"round", "turn_token_id"})
+    if combat["round"] is not None:
+        integer(combat["round"], "combat.round", 1, MAX_REVISION)
+    turn = combat["turn_token_id"]
+    if turn is not None:
+        identifier(turn, "combat.turn_token_id")
+        if token_ids is not None and turn not in token_ids:
+            raise ValidationError(f"combat.turn_token_id: unknown token {turn!r}")
+        if combat["round"] is None:
+            raise ValidationError("combat.round: required when a turn is active")
+
+
+def validate_state(state):
+    if isinstance(state, dict) and "schema_version" in state:
+        version(state["schema_version"], "schema_version", SCHEMA_VERSION)
+    fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
+                            "assets", "terrain", "tokens", "combat"})
+    encounter_id(state["encounter_id"], "encounter_id")
+    revision(state["revision"])
+
+    assets = state["assets"]
+    if not isinstance(assets, dict) or len(assets) > 1_000:
+        raise ValidationError("assets: expected an object with at most 1000 assets")
+    for asset_id, asset in assets.items():
+        identifier(asset_id, "assets key")
+        validate_asset(asset, f"assets.{asset_id}")
+    arena = state["arena"]
+    validate_arena(arena, assets)
+
+    terrain_ids = set()
+    for index, region in items(state["terrain"], "terrain", 1_000):
+        path = f"terrain[{index}]"
+        validate_terrain(region, path, arena)
+        if region["id"] in terrain_ids:
+            raise ValidationError(f"{path}.id: duplicate terrain ID")
+        terrain_ids.add(region["id"])
+
+    token_ids = set()
+    for index, token in items(state["tokens"], "tokens", 1_000):
+        path = f"tokens[{index}]"
+        validate_token(token, path, arena, assets)
+        if token["id"] in token_ids:
+            raise ValidationError(f"{path}.id: duplicate token ID")
+        token_ids.add(token["id"])
+
+    validate_combat(state["combat"], token_ids)
+
+
+def new_encounter(width_squares, height_squares, *, feet_per_square=5):
+    """Create a validated blank encounter with a new UUID."""
+    state = {
+        "schema_version": SCHEMA_VERSION,
+        "encounter_id": str(uuid4()),
+        "revision": 0,
+        "arena": {
+            "width_squares": width_squares,
+            "height_squares": height_squares,
+            "feet_per_square": feet_per_square,
+        },
+        "assets": {},
+        "terrain": [],
+        "tokens": [],
+        "combat": {"round": None, "turn_token_id": None},
+    }
+    validate_state(state)
+    return state

@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased — Documentation foundation (prepared 2026-11-11)
+## Unreleased — Encounter state engine
 
-- Recorded user-approved Battleboard architecture v0.1.
-- Defined persistent feature scope, high-level bridge command protocol, PF1E rules boundaries, and acceptance criteria.
-- Drafted ADRs for local-first architecture, spatial model, player-safe exports, bridge authorization, and persistence/history.
-- Established branch, verification, and handoff policies.
+- Added the version 1 encounter schema, stable token and asset IDs, logical XY coordinates, absolute altitude, and terrain elevation.
+- Added revision-checked command batches, non-mutating previews, undo/redo, and bounded history.
+- Added atomic JSON saves, previous-save backup, and explicit recovery for missing or corrupt primary saves.
+- Added a synthetic encounter fixture and regression tests for the Milestone 1 acceptance criteria.
 
-**Important:** These documents have been prepared locally only. GitHub commit and application implementation are still pending.
+## Documentation foundation — November 11, 2026
+
+- Recorded the approved Battleboard architecture, ADRs, roadmap, bridge contract, and PF1E rules boundaries.
+- Established verified GitHub merges and fixed backup branches.

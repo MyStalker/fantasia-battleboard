@@ -1,0 +1,123 @@
+"""Allowlisted state changes used by the encounter engine."""
+
+from . import schema
+from .schema import ValidationError
+
+
+MAX_OPERATIONS = 100
+GAME_FIELDS = {"hp", "ac", "conditions", "initiative"}
+
+
+def validate_envelope(command):
+    schema.fields(command, "command", {"request_id", "encounter_id", "expected_revision", "operations"},
+                  {"preview_only"})
+    schema.identifier(command["request_id"], "command.request_id")
+    schema.encounter_id(command["encounter_id"], "command.encounter_id")
+    schema.revision(command["expected_revision"], "command.expected_revision")
+    schema.items(command["operations"], "command.operations", MAX_OPERATIONS)
+    if not command["operations"]:
+        raise ValidationError("command.operations: expected at least one operation")
+    if type(command.get("preview_only", False)) is not bool:
+        raise ValidationError("command.preview_only: expected a boolean")
+
+
+def find_record(records, record_id):
+    return next((item for item in records if item["id"] == record_id), None)
+
+
+def require_record(records, record_id, kind, path):
+    schema.identifier(record_id, path)
+    item = find_record(records, record_id)
+    if item is None:
+        raise ValidationError(f"{path}: unknown {kind} {record_id!r}")
+    return item
+
+
+def confirmation(operation, path, *, required):
+    confirmed = operation.get("dm_confirmed", False)
+    if type(confirmed) is not bool or (required and not confirmed):
+        raise ValidationError(f"{path}.dm_confirmed: game-state changes require explicit DM confirmation")
+
+
+def nonempty_changes(changes, path, allowed):
+    schema.fields(changes, path, set(), allowed)
+    if not changes:
+        raise ValidationError(f"{path}: expected at least one field")
+
+
+def apply_operation(state, operation, path):
+    if not isinstance(operation, dict):
+        raise ValidationError(f"{path}: expected an object")
+    kind = operation.get("type")
+    arena = state["arena"]
+    tokens = state["tokens"]
+    terrain = state["terrain"]
+    assets = state["assets"]
+
+    match kind:
+        case "move_token":
+            schema.fields(operation, path, {"type", "token_id", "position"})
+            token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
+            position = operation["position"]
+            schema.fields(position, f"{path}.position", {"x", "y", "z_ft"}, {"support"})
+            token.update(x=position["x"], y=position["y"], absolute_z_ft=position["z_ft"])
+            if "support" in position:
+                token["support"] = position["support"]
+            schema.validate_token(token, f"{path}.position", arena, None)
+        case "add_token":
+            schema.fields(operation, path, {"type", "token"})
+            token = operation["token"]
+            schema.validate_token(token, f"{path}.token", arena, None)
+            if find_record(tokens, token["id"]) is not None:
+                raise ValidationError(f"{path}.token.id: duplicate token ID")
+            tokens.append(token)
+        case "remove_token":
+            schema.fields(operation, path, {"type", "token_id"})
+            tokens.remove(require_record(tokens, operation["token_id"], "token", f"{path}.token_id"))
+        case "set_token_properties":
+            schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
+            token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
+            properties = operation["properties"]
+            nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
+            confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            token.update(properties)
+            schema.validate_token(token, f"{path}.properties", arena, None)
+        case "set_arena":
+            schema.fields(operation, path, {"type", "changes"})
+            changes = operation["changes"]
+            nonempty_changes(changes, f"{path}.changes", schema.ARENA_REQUIRED | schema.ARENA_OPTIONAL)
+            arena.update(changes)
+            schema.validate_arena(arena, None)
+        case "put_asset":
+            schema.fields(operation, path, {"type", "asset_id", "asset"})
+            asset_id = operation["asset_id"]
+            schema.identifier(asset_id, f"{path}.asset_id")
+            schema.validate_asset(operation["asset"], f"{path}.asset")
+            assets[asset_id] = operation["asset"]
+        case "remove_asset":
+            schema.fields(operation, path, {"type", "asset_id"})
+            asset_id = operation["asset_id"]
+            schema.identifier(asset_id, f"{path}.asset_id")
+            if asset_id not in assets:
+                raise ValidationError(f"{path}.asset_id: unknown asset {asset_id!r}")
+            del assets[asset_id]
+        case "put_terrain":
+            schema.fields(operation, path, {"type", "terrain"})
+            region = operation["terrain"]
+            schema.validate_terrain(region, f"{path}.terrain", arena)
+            existing = find_record(terrain, region["id"])
+            if existing is None:
+                terrain.append(region)
+            else:
+                terrain[terrain.index(existing)] = region
+        case "remove_terrain":
+            schema.fields(operation, path, {"type", "terrain_id"})
+            terrain.remove(require_record(terrain, operation["terrain_id"], "terrain", f"{path}.terrain_id"))
+        case "set_combat":
+            schema.fields(operation, path, {"type", "combat"}, {"dm_confirmed"})
+            confirmation(operation, path, required=True)
+            schema.validate_combat(operation["combat"], None)
+            state["combat"] = operation["combat"]
+        case _:
+            raise ValidationError(f"{path}.type: unknown operation")
+    return kind
