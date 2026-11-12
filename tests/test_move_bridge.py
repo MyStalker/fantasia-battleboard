@@ -115,7 +115,8 @@ class MoveBridgeTests(unittest.TestCase):
             {"id": 5, **proposal},
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
-        self.assertEqual({"read_board", "apply_move", "set_token_kind", "place_object", "edit_status"},
+        self.assertEqual({"read_board", "apply_move", "set_token_kind", "place_object",
+                          "set_object_name_hidden", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
@@ -212,16 +213,45 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertTrue(replies[7]["result"]["isError"])
         self.assertEqual(2, data[5]["revision"])
         tokens = {token["id"]: token for token in data[5]["tokens"]}
-        self.assertEqual({"id", "name", "kind", "x", "y", "footprint"}, tokens["wyvern"].keys())
+        self.assertEqual({"id", "name", "kind", "hide_name", "x", "y", "footprint"}, tokens["wyvern"].keys())
+        self.assertFalse(tokens["wyvern"]["hide_name"])
         self.assertEqual((17.5, 12.5), (tokens["boulder"]["x"], tokens["boulder"]["y"]))
         local = self.call(self.client, "GET", "/bridge/edits/" + convert["request_id"], self.auth)[1]
-        self.assertEqual({"kind": {"before": "character", "after": "object"}}, local["changes"][0]["fields"])
+        self.assertEqual({"kind": {"before": "character", "after": "object"},
+                          "hide_name": {"before": None, "after": False}}, local["changes"][0]["fields"])
         self.assertEqual(422, self.apply(self.edits(update("wyvern", ac=12)))[0])
         restored = self.edits(update("wyvern", kind="character"))
         self.assertEqual(200, self.apply(restored)[0])
         wyvern = self.engine.snapshot()["tokens"][2]
         self.assertEqual(self.state["tokens"][2]["hp"], wyvern["hp"])
         self.assertEqual(self.state["tokens"][2]["absolute_z_ft"], wyvern["absolute_z_ft"])
+
+    def test_remote_object_name_can_be_hidden_at_placement_and_shown_again(self):
+        def call(message_id, tool, **arguments):
+            return {"id": message_id, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+
+        place = {"request_id": str(uuid4()), "expected_revision": 0, "token_id": "boulder",
+                 "name": "Boulder", "x": 17.5, "y": 12.5, "hide_name": True}
+        show = {"request_id": str(uuid4()), "expected_revision": 1, "token_id": "boulder", "hide_name": False}
+        replies = self.remote_messages([
+            call(2, "place_object", **place),
+            call(3, "read_board"),
+            call(4, "set_object_name_hidden", **{**show, "token_id": "scout"}),
+            call(5, "set_object_name_hidden", **{**show, "hide_name": "false"}),
+            call(6, "set_object_name_hidden", **show),
+            call(7, "set_object_name_hidden", **show),
+            call(8, "edit_status", request_id=show["request_id"]),
+        ])
+        self.assertTrue(replies[2]["result"]["structuredContent"]["hide_name"])
+        self.assertTrue(replies[4]["result"]["isError"])
+        self.assertTrue(replies[5]["result"]["isError"])
+        boulder = replies[3]["result"]["structuredContent"]["tokens"][-1]
+        self.assertEqual(("Boulder", True), (boulder["name"], boulder["hide_name"]))
+        shown = replies[6]["result"]["structuredContent"]
+        self.assertEqual((2, "boulder", False), (shown["applied_revision"], shown["token_id"], shown["hide_name"]))
+        self.assertEqual(shown, replies[7]["result"]["structuredContent"])
+        self.assertEqual(shown, replies[8]["result"]["structuredContent"])
+        self.assertEqual("Boulder", self.player()["tokens"][-1]["name"])
 
     def test_move_commits_once_and_remains_undoable_after_restart(self):
         with ThreadPoolExecutor(max_workers=2) as pool:

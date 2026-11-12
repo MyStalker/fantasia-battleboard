@@ -93,6 +93,8 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (x + w / 2 < 0 || x - w / 2 > viewWidth || y + h / 2 < 0 || y - h / 2 > viewHeight) return;
   ctx.save();
   const object = token.kind === "object";
+  const hideName = object && token.hide_name === true;
+  const name = hideName ? null : token.name;
   tokenOutline(ctx, token.kind, x, y, w, h);
   ctx.fillStyle = !object && token.support === "air" ? "#575179" : "#1a3038";
   ctx.fill();
@@ -100,12 +102,12 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   const portrait = image(token.portrait_asset_id);
   if (portrait) {
     drawPortrait(ctx, portrait, token.portrait_crop, x - w / 2, y - h / 2, w, h);
-  } else {
+  } else if (!hideName) {
     ctx.fillStyle = "#f0f7f6";
     ctx.font = `650 ${clamp(Math.min(w, h) * .45, 9 * labelScale, 24)}px Segoe UI, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(token.name ? Array.from(token.name.trim())[0].toUpperCase() : "?", x, y);
+    ctx.fillText(name ? Array.from(name.trim())[0].toUpperCase() : "?", x, y);
   }
   ctx.restore();
   ctx.strokeStyle = token.id === selected ? "#9ff5d6" : "#b3c8ce";
@@ -113,7 +115,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   ctx.stroke();
   if (unit < 14 && token.id !== selected) return;
   const labelY = y + h / 2 + 4;
-  if (token.name) drawLabel(ctx, token.name, x, labelY, "center", 166, viewWidth, labelScale);
+  if (name) drawLabel(ctx, name, x, labelY, "center", 166, viewWidth, labelScale);
   if (object) return;
   const stats = [];
   if (token.hp?.current != null || token.hp?.max != null) {
@@ -122,7 +124,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (token.ac != null) stats.push(`AC ${token.ac}`);
   if (token.absolute_z_ft != null && (token.absolute_z_ft !== 0 || token.support === "air")) stats.push(`${token.absolute_z_ft} ft`);
   if (stats.length) {
-    drawLabel(ctx, stats.join(" · "), x, labelY + (token.name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
+    drawLabel(ctx, stats.join(" · "), x, labelY + (name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }
 }
 

@@ -221,6 +221,21 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(token["hp"], reopened.snapshot()["tokens"][2]["hp"])
         self.assertEqual(token, reopened.undo(expected_revision=1)["tokens"][2])
 
+    def test_hidden_object_name_overrides_player_visibility_and_undo_restores_it(self):
+        self.apply({"type": "set_token_properties", "token_id": "scout", "properties": {
+            "kind": "object", "visibility": {"token": "player", "name": "player"},
+        }})
+        self.apply({"type": "set_token_properties", "token_id": "scout", "properties": {"hide_name": True}})
+        _, view = self.preview(2)
+        public = view["tokens"][0]
+        self.assertTrue(public["hide_name"])
+        self.assertNotIn("name", public)
+        reopened = EncounterEngine.open(self.path)
+        token = reopened.snapshot()["tokens"][0]
+        self.assertEqual(("Scout", "player", True), (token["name"], token["visibility"]["name"], token["hide_name"]))
+        restored = reopened.undo(expected_revision=2)
+        self.assertEqual("Scout", player_view(restored, lambda _: None)["tokens"][0]["name"])
+
     def test_preview_art_needs_both_approvals_and_replacements_reset_visibility(self):
         background, put_background = self.register("background", png(b"abc"))
         portrait, put_portrait = self.register("portrait", png(b"def"))
