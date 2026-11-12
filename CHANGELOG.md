@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased — Local move bridge
+## Unreleased - Local token bridge
+
+- Added token creation, renaming, deletion, stat and altitude changes, footprint changes, portrait staging, and visibility edits to local bridge proposals.
+- Added before-and-after proposal review and an Accept all proposals action that saves compatible proposals as one undoable edit.
+
+## Local move bridge
 
 - Added an opt-in localhost listener for reading token positions and proposing one horizontal move.
 - Added DM review in the editor, revision checks, duplicate request handling, and applied move receipts.

@@ -8,7 +8,7 @@ A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. B
 - Browser battlefield editor, configurable maps, portrait tokens, HP/AC, terrain, flight and altitude.
 - Authoritative versioned encounter state, independent of rendering.
 - DM/player projection separation: exports fail closed for unclassified information.
-- Restricted authenticated command API for a future connected ChatGPT bridge.
+- Restricted authenticated command API for local ChatGPT Work token proposals.
 - Offline manual operation without a connected AI.
 - GitHub feature branches, acceptance criteria, ADRs, and verified handoff notes.
 
@@ -26,7 +26,7 @@ The editor runs locally and saves after each committed edit. See the [manual edi
 
 Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download the exact PNG you can share with a player.
 
-Use the [local move bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-move-bridge) to queue a single token move from ChatGPT Work for approval in the DM editor.
+Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to queue token edits from ChatGPT Work for approval in the DM editor.
 
 ## State engine
 

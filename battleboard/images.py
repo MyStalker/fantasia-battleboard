@@ -61,17 +61,21 @@ def validate_png(raw):
         raise ValidationError("PNG scanlines do not match the image header")
 
 
+def describe_png(raw, kind):
+    validate_png(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    return f"{kind}-{digest}", {"kind": kind, "filename": f"{digest}.png"}
+
+
 class Artwork:
     def __init__(self, directory):
         self.directory = directory
 
     def save(self, raw, kind):
-        validate_png(raw)
-        digest = hashlib.sha256(raw).hexdigest()
-        filename = f"{digest}.png"
+        asset_id, asset = describe_png(raw, kind)
         self.directory.mkdir(exist_ok=True)
-        replace_file(self.directory / filename, raw)
-        return f"{kind}-{digest}", {"kind": kind, "filename": filename}
+        replace_file(self.directory / asset["filename"], raw)
+        return asset_id, asset
 
     def load(self, filename):
         path = (self.directory / filename).resolve()

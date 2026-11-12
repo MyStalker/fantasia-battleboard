@@ -7,17 +7,17 @@
 **Manual editor:** PR [#4](https://github.com/MyStalker/fantasia-battleboard/pull/4) merged.  
 **Manual editor follow-ups:** PRs [#5](https://github.com/MyStalker/fantasia-battleboard/pull/5) and [#6](https://github.com/MyStalker/fantasia-battleboard/pull/6) merged.  
 **Player export:** PRs [#7](https://github.com/MyStalker/fantasia-battleboard/pull/7) and [#8](https://github.com/MyStalker/fantasia-battleboard/pull/8) merged.  
-**Local move bridge branch:** `feat/local-move-bridge`
+**Local move bridge:** PR [#9](https://github.com/MyStalker/fantasia-battleboard/pull/9) merged.
 
 ## Current checkpoint
 
-The offline editor runs on localhost and drives the revisioned Python encounter engine. The opt-in move listener lets ChatGPT Work read token positions and queue a horizontal move. The DM reviews it in the editor. The player preview and download use the same PNG from the allowlisted player snapshot.
+The offline editor runs on localhost and drives the revisioned Python encounter engine. The opt-in bridge lets ChatGPT Work read token details and queue token edits, including moves, creation, renaming, deletion, HP, AC, altitude, footprint, portraits, and visibility. The DM can approve one proposal or accept all compatible proposals as one undoable change. The player preview and download use the same PNG from the allowlisted player snapshot.
 
 Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handling. The [state engine guide](docs/STATE_ENGINE.md) documents the engine commands and recovery.
 
 ## Verified on Windows
 
-- `py -3.10 -m unittest discover -s tests` and `python -m unittest discover -s tests` passed all 42 tests on Python 3.10.11 and 3.15.2. The updated browser module passed the Node syntax check.
+- All 47 tests passed on Python 3.10.11 and 3.15.2. Chrome showed all six edit types and a staged, cropped JPEG portrait. Accept all proposals committed 13 proposals at one revision. Undo, redo, and reload preserved the expected token state.
 - ChatGPT Work used `battleboard.bridge_client` to read a synthetic encounter at revision 0 and propose Scout's move from (5.5, 6.5) to (7.5, 6.5). Approval in the browser applied the move at revision 1. A repeated proposal returned the same receipt and the saved state and audit event matched the result.
 - HTTP tests verified distinct listener routes and credentials, disabled-by-default startup, field rejection, expired and stale proposals, concurrent approval, undo, and applied receipt recovery.
 - Browser checks verified the default empty map, anonymous tokens, individual stat reveals, hidden and visible artwork, terrain filtering, and a moved token. Reviewed labels at a 390px viewport. The preview and download linked to the same PNG. The downloaded sample was 1260 × 1047 with only IHDR, IDAT, and IEND chunks.
@@ -29,6 +29,6 @@ Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handlin
 
 ## Next milestone
 
-The [local move bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-move-bridge) is usable from ChatGPT Work. The remote custom MCP connection and batch moves remain pending for [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge).
+The [local token bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) is ready for a six-part walkthrough on a demo encounter. The remote custom MCP connection remains pending for [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge).
 
 Use Chat High for bridge access decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).
