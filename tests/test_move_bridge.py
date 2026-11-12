@@ -1,4 +1,4 @@
-"""Integration tests for the distinct token proposal and DM approval listeners."""
+"""Integration tests for the distinct bridge and DM editor listeners."""
 
 import http.client
 import json
@@ -73,22 +73,13 @@ class MoveBridgeTests(unittest.TestCase):
         finally:
             connection.close()
 
-    def propose(self, payload=None):
-        return self.call(self.client, "POST", "/bridge/proposals", self.auth, self.move if payload is None else payload)
-
-    def review(self, decision="approve", request_id=None):
-        return self.call(self.editor, "POST", "/api/bridge-review", self.dm, {
-            "request_id": request_id or self.move["request_id"], "decision": decision,
-        })
+    def apply(self, payload=None):
+        return self.call(self.client, "POST", "/bridge/edits", self.auth, self.move if payload is None else payload)
 
     def edits(self, *operations):
         state = self.engine.snapshot()
         return {"request_id": str(uuid4()), "encounter_id": state["encounter_id"],
                 "expected_revision": state["revision"], "operations": list(operations)}
-
-    def review_all(self, ids, headers=None):
-        return self.call(self.editor, "POST", "/api/bridge-review-all",
-                         self.dm if headers is None else headers, {"request_ids": ids})
 
     def stage(self, raw, headers=None):
         return self.call(self.client, "POST", "/bridge/portraits",
@@ -113,10 +104,10 @@ class MoveBridgeTests(unittest.TestCase):
         )
         return {message["id"]: message for message in map(json.loads, result.stdout.splitlines())}
 
-    def test_remote_mcp_moves_require_local_approval_and_are_idempotent(self):
+    def test_remote_mcp_moves_apply_immediately_and_are_idempotent(self):
         args = {field: self.move[field] for field in ("request_id", "expected_revision", "token_id")}
         args.update(self.move["position"])
-        proposal = {"method": "tools/call", "params": {"name": "propose_move", "arguments": args}}
+        proposal = {"method": "tools/call", "params": {"name": "apply_move", "arguments": args}}
         results = self.remote_messages([
             {"id": 2, "method": "tools/list"},
             {"id": 3, "method": "tools/call", "params": {"name": "read_board"}},
@@ -124,39 +115,37 @@ class MoveBridgeTests(unittest.TestCase):
             {"id": 5, **proposal},
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
-        self.assertEqual({"read_board", "propose_move", "proposal_status"},
+        self.assertEqual({"read_board", "apply_move", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
         self.assertEqual({"id", "name", "x", "y", "absolute_z_ft", "footprint"}, read["tokens"][0].keys())
         receipt = results[4]["result"]["structuredContent"]
-        self.assertEqual("pending", receipt["status"])
+        self.assertEqual(("applied", 1), (receipt["status"], receipt["applied_revision"]))
         self.assertEqual(receipt, results[5]["result"]["structuredContent"])
-        self.assertEqual(self.state, self.engine.snapshot())
-        self.assertEqual(200, self.review()[0])
+        self.assertEqual(1, self.engine.snapshot()["revision"])
         replies = self.remote_messages([
             {"id": 2, "method": "tools/call", "params": {
-                "name": "proposal_status", "arguments": {"request_id": self.move["request_id"]},
+                "name": "edit_status", "arguments": {"request_id": self.move["request_id"]},
             }},
             {"id": 3, "method": "tools/call", "params": {
-                "name": "propose_move", "arguments": {**args, "request_id": str(uuid4()), "x": 13.5},
+                "name": "apply_move", "arguments": {**args, "request_id": str(uuid4()), "x": 13.5},
             }},
             {"id": 4, "method": "tools/call", "params": {
-                "name": "propose_move", "arguments": {**args, "approval": True},
+                "name": "apply_move", "arguments": {**args, "approval": True},
             }},
         ])
         status = replies[2]["result"]["structuredContent"]
         self.assertEqual(("applied", 1), (status["status"], status["applied_revision"]))
         self.assertTrue(replies[3]["result"]["isError"])
         self.assertTrue(replies[4]["result"]["isError"])
-        self.assertEqual([], self.bridge.pending())
         self.assertEqual(12.5, EncounterEngine.open(self.path).snapshot()["tokens"][2]["x"])
 
-    def test_remote_mcp_cannot_read_another_encounter_or_approve(self):
+    def test_remote_mcp_cannot_read_or_edit_another_encounter(self):
         results = self.remote_messages([
             {"id": 2, "method": "tools/call", "params": {"name": "read_board"}},
-            {"id": 3, "method": "tools/call", "params": {"name": "approve_move"}},
-            {"id": 4, "method": "tools/call", "params": {"name": "propose_move", "arguments": {
+            {"id": 3, "method": "tools/call", "params": {"name": "propose_move"}},
+            {"id": 4, "method": "tools/call", "params": {"name": "apply_move", "arguments": {
                 "request_id": self.move["request_id"], "expected_revision": 0, "token_id": "wyvern",
                 "x": 12.5, "y": 9.5,
             }}},
@@ -165,7 +154,6 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertNotIn("structuredContent", results[2]["result"])
         self.assertEqual(-32602, results[3]["error"]["code"])
         self.assertTrue(results[4]["result"]["isError"])
-        self.assertEqual([], self.bridge.pending())
         self.assertEqual(self.state, self.engine.snapshot())
 
     def test_bridge_disabled_without_opt_in(self):
@@ -184,9 +172,12 @@ class MoveBridgeTests(unittest.TestCase):
             self.assertEqual(404, self.call(self.client, "GET", path, self.auth)[0])
         for path in ("/api/commands", "/api/bridge-review", "/api/bridge-review-all", "/bridge/apply"):
             self.assertEqual(404, self.call(self.client, "POST", path, self.auth, self.move)[0])
-        self.assertEqual(403, self.call(self.editor, "GET", "/api/bridge-review", self.auth)[0])
-        self.assertEqual(403, self.call(self.editor, "POST", "/api/bridge-review",
+        self.assertEqual(404, self.call(self.editor, "GET", "/api/bridge-review", self.dm)[0])
+        self.assertEqual(403, self.call(self.editor, "POST", "/api/undo",
                                        {**self.auth, "Origin": self.editor.url}, self.move)[0])
+        self.assertEqual(403, self.call(self.client, "POST", "/bridge/edits", self.dm, self.move)[0])
+        self.assertEqual(410, self.call(self.client, "POST", "/bridge/proposals", self.auth, self.move)[0])
+        self.assertEqual(self.state, self.engine.snapshot())
         code, view = self.call(self.client, "GET", "/bridge/state", self.auth)
         self.assertEqual(200, code)
         self.assertEqual({"encounter_id", "revision", "arena", "tokens"}, view.keys())
@@ -195,63 +186,56 @@ class MoveBridgeTests(unittest.TestCase):
                          view["tokens"][0].keys())
         self.assertEqual({"current": 18, "max": 18}, view["tokens"][0]["hp"])
 
-    def test_preview_approval_and_retry_apply_once_and_are_undoable(self):
-        code, proposal = self.propose()
-        self.assertEqual(200, code)
-        self.assertEqual(("pending", {"x": 10.5, "y": 9.5}, {"x": 12.5, "y": 9.5}),
-                         (proposal["status"], proposal["from"], proposal["to"]))
-        self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
-        self.assertEqual((200, proposal), self.propose())
-        self.assertEqual(409, self.propose({**self.move, "position": {"x": 13.5, "y": 9.5}})[0])
-
+    def test_move_commits_once_and_remains_undoable_after_restart(self):
         with ThreadPoolExecutor(max_workers=2) as pool:
-            reviews = list(pool.map(lambda _: self.review(), range(2)))
-        self.assertTrue(all(code == 200 and result["proposal"]["applied_revision"] == 1
-                            for code, result in reviews))
-        status_path = f'/bridge/proposals/{self.move["request_id"]}'
+            results = list(pool.map(lambda _: self.apply(), range(2)))
+        self.assertEqual(results[0], results[1])
+        code, receipt = results[0]
+        self.assertEqual(200, code)
+        self.assertEqual(("applied", 1, {"x": 10.5, "y": 9.5}, {"x": 12.5, "y": 9.5}),
+                         (receipt["status"], receipt["applied_revision"], receipt["from"], receipt["to"]))
+        code, unchanged = self.call(self.editor, "GET", "/api/state?after_revision=1", self.dm)
+        self.assertEqual(200, code)
+        self.assertTrue(unchanged["unchanged"])
+        self.assertNotIn("state", unchanged)
+        _, fresh = self.call(self.editor, "GET", "/api/state?after_revision=1")
+        self.assertEqual(1, fresh["state"]["revision"])
+        status_path = f'/bridge/edits/{self.move["request_id"]}'
         self.assertEqual("applied", self.call(self.client, "GET", status_path, self.auth)[1]["status"])
-        self.assertEqual("applied", self.propose()[1]["status"])
+        self.assertEqual((200, receipt), self.apply())
+        self.assertEqual(409, self.apply({**self.move, "position": {"x": 13.5, "y": 9.5}})[0])
         reopened = EncounterEngine.open(self.path)
         token = reopened.snapshot()["tokens"][2]
         self.assertEqual((12.5, 9.5, 30), (token["x"], token["y"], token["absolute_z_ft"]))
         self.assertEqual(1, reopened.snapshot()["revision"])
         restarted = MoveBridge(reopened)
         self.assertEqual(1, restarted.status(self.move["request_id"])["applied_revision"])
+        self.assertEqual(1, restarted.apply(self.move)["applied_revision"])
         with self.assertRaises(BridgeError) as error:
-            restarted.propose({**self.move, "expected_revision": 1, "position": {"x": 14.5, "y": 9.5}})
+            restarted.apply({**self.move, "expected_revision": 1, "position": {"x": 14.5, "y": 9.5}})
         self.assertEqual(409, error.exception.status)
         self.assertEqual(self.state["tokens"], reopened.undo(expected_revision=1)["tokens"])
 
-    def test_reject_and_stale_moves_do_not_mutate_the_board(self):
-        self.assertEqual(200, self.propose()[0])
-        self.assertEqual("rejected", self.review("reject")[1]["proposal"]["status"])
-        self.assertEqual("rejected", self.review()[1]["proposal"]["status"])
-        self.assertEqual(self.state, self.engine.snapshot())
-        self.move["request_id"] = str(uuid4())
-        self.assertEqual(200, self.propose()[0])
+    def test_stale_edits_do_not_mutate_the_board(self):
         self.engine.submit({"encounter_id": self.state["encounter_id"], "expected_revision": 0,
                             "request_id": str(uuid4()), "operations": [
                                 {"type": "set_token_properties", "token_id": "scout", "properties": {"name": "Scout II"}},
                             ]})
         before = self.engine.snapshot()
-        self.assertEqual("stale", self.review()[1]["proposal"]["status"])
+        self.assertEqual(409, self.apply()[0])
         self.assertEqual(before, self.engine.snapshot())
 
-    def test_invalid_proposals_and_expired_approval(self):
+    def test_invalid_edits_leave_the_board_unchanged(self):
         for update in ({"token_id": "missing"}, {"position": {"x": 18, "y": 9}},
                        {"position": {"x": 10, "y": 9, "z_ft": 100}}, {"hp": 99},
                        {"operations": []}, {"position": {"x": 10.5, "y": 9.5}}):
             with self.subTest(update=update):
-                self.assertEqual(422, self.propose({**self.move, **update})[0])
-        self.assertEqual(400, self.propose({**self.move, "position": {"x": float("nan"), "y": 9}})[0])
-        self.assertEqual(409, self.propose({**self.move, "expected_revision": 9})[0])
-        with patch("battleboard.move_bridge.monotonic", return_value=100):
-            self.assertEqual(200, self.propose()[0])
-        with patch("battleboard.move_bridge.monotonic", return_value=701):
-            self.assertEqual("expired", self.review()[1]["proposal"]["status"])
+                self.assertEqual(422, self.apply({**self.move, **update})[0])
+        self.assertEqual(400, self.apply({**self.move, "position": {"x": float("nan"), "y": 9}})[0])
+        self.assertEqual(409, self.apply({**self.move, "expected_revision": 9})[0])
         self.assertEqual(self.state, self.engine.snapshot())
 
-    def test_six_edit_types_preview_apply_project_and_undo_as_one(self):
+    def test_six_edit_types_apply_project_and_undo_as_one(self):
         initial = self.engine.submit({
             "encounter_id": self.state["encounter_id"], "expected_revision": 0, "request_id": str(uuid4()),
             "operations": [
@@ -262,11 +246,13 @@ class MoveBridgeTests(unittest.TestCase):
         })
         self.assertEqual("Wyvern", self.player()["tokens"][0]["name"])
         raw = png(b"\x13\x45\x67")
-        self.assertEqual(403, self.stage(raw, {})[0])
+        self.assertEqual(403, self.stage(b"", {})[0])
         self.assertEqual(422, self.stage(b"invalid")[0])
         asset_id = self.stage(raw)[1]["portrait_asset_id"]
-        art_path = f"/api/bridge-portrait?id={asset_id}"
+        art_path = f"/api/art?id={asset_id}"
         self.assertEqual(404, self.call(self.editor, "GET", art_path, self.dm)[0])
+        self.assertEqual(initial, self.engine.snapshot())
+        self.assertFalse(self.artwork.directory.exists())
 
         payload = self.edits(
             add("test-scout"),
@@ -277,21 +263,16 @@ class MoveBridgeTests(unittest.TestCase):
             update("scout", portrait_asset_id=asset_id, visibility={"token": "player", "portrait": "player"}),
             update("wyvern", visibility={"token": "dm"}),
         )
-        code, proposal = self.propose(payload)
-        self.assertEqual(200, code, proposal)
-        self.assertEqual(initial, self.engine.snapshot())
-        self.assertFalse(self.artwork.directory.exists())
-        changes = {row["token_id"]: row for row in proposal["changes"]}
+        code, receipt = self.apply(payload)
+        self.assertEqual(200, code, receipt)
+        self.assertEqual("applied", receipt["status"])
+        changes = {row["token_id"]: row for row in receipt["changes"]}
         self.assertEqual("Scout Reinforcement", changes["test-scout"]["token_name"])
         self.assertEqual({"before": True, "after": None}, changes["sentinel"]["fields"]["active_turn"])
         self.assertEqual({"before": {"current": 18, "max": 18}, "after": {"current": 8, "max": 18}},
                          changes["scout"]["fields"]["hp"])
-        self.assertEqual(403, self.call(self.editor, "GET", art_path, self.auth)[0])
         self.assertEqual((200, raw), self.call(self.editor, "GET", art_path, self.dm))
 
-        code, result = self.review(request_id=proposal["request_id"])
-        self.assertEqual(200, code, result)
-        self.assertEqual("applied", result["proposal"]["status"])
         reopened = EncounterEngine.open(self.path)
         current = reopened.snapshot()
         self.assertEqual(2, current["revision"])
@@ -312,55 +293,62 @@ class MoveBridgeTests(unittest.TestCase):
         for field in ("tokens", "assets", "combat"):
             self.assertEqual(current[field], redone[field])
 
-    def test_bulk_accepts_thirteen_reviewed_proposals_once_and_recovers_receipts(self):
-        payloads = [self.edits(add(f"extra-{index}", index + .5, 12.5)) for index in range(11)]
-        payloads.extend([self.edits(update("scout", name="Trail Scout")),
-                         self.edits(update("scout", hp_delta=-3))])
-        for payload in payloads:
-            code, result = self.propose(payload)
-            self.assertEqual(200, code, result)
-        ids = [payload["request_id"] for payload in payloads]
-        self.assertEqual(403, self.review_all(ids, {**self.auth, "Origin": self.editor.url})[0])
-        self.assertEqual(409, self.review_all(ids[:-1])[0])
-        self.assertEqual(self.state, self.engine.snapshot())
+    def test_failed_apply_leaves_no_receipt_and_can_be_retried(self):
+        payload = self.edits(update("scout", hp_delta=-3))
         with patch.object(self.engine._store, "commit", side_effect=SaveError("simulated write failure")):
-            self.assertEqual(500, self.review_all(ids)[0])
-        self.assertEqual(13, len(self.bridge.pending()))
+            self.assertEqual(500, self.apply(payload)[0])
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
-
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            results = list(pool.map(lambda _: self.review_all(ids), range(2)))
-        for code, result in results:
-            self.assertEqual(200, code, result)
-            self.assertEqual({(request_id, 1, "applied") for request_id in ids},
-                             {(item["request_id"], item["applied_revision"], item["status"])
-                              for item in result["proposals"]})
-        reopened = EncounterEngine.open(self.path)
-        self.assertEqual(1, reopened.snapshot()["revision"])
-        self.assertEqual(14, len(reopened.snapshot()["tokens"]))
-        scout = reopened.snapshot()["tokens"][0]
-        self.assertEqual(("Trail Scout", 15), (scout["name"], scout["hp"]["current"]))
-        self.assertEqual(ids, reopened.history()[-1]["bridge_request_ids"])
-        restarted = MoveBridge(reopened)
-        self.assertTrue(all(restarted.status(request_id)["status"] == "applied" for request_id in ids))
-        self.assertEqual(13, len(restarted.review_all(ids)))
-        self.assertEqual(self.state["tokens"], reopened.undo(expected_revision=1)["tokens"])
-
-    def test_bulk_conflicts_keep_all_proposals_pending(self):
-        first = self.edits(update("scout", hp_delta=-3))
-        second = self.edits(update("scout", hp_delta=-4))
-        self.assertEqual(200, self.propose(first)[0])
-        self.assertEqual(200, self.propose(second)[0])
-        code, error = self.review_all([first["request_id"], second["request_id"]])
-        self.assertEqual(409, code, error)
-        self.assertIn("reviewed result", error["error"])
-        self.assertEqual(2, len(self.bridge.pending()))
-        self.assertEqual(self.state, self.engine.snapshot())
-        self.assertEqual("rejected", self.review("reject", second["request_id"])[1]["proposal"]["status"])
-        self.assertEqual(200, self.review_all([first["request_id"]])[0])
+        path = f'/bridge/edits/{payload["request_id"]}'
+        self.assertEqual(404, self.call(self.client, "GET", path, self.auth)[0])
+        self.assertEqual(200, self.apply(payload)[0])
         self.assertEqual(15, self.engine.snapshot()["tokens"][0]["hp"]["current"])
 
-    def test_invalid_batch_never_queues_or_applies_partial_changes(self):
+    def test_multiple_undo_steps_restore_mixed_edits_in_one_save(self):
+        self.assertEqual(200, self.apply()[0])
+        manual = {"encounter_id": self.state["encounter_id"], "expected_revision": 1,
+                  "request_id": str(uuid4()), "operations": [
+                      {"type": "set_token_properties", "token_id": "scout", "properties": {"name": "Trail Scout"}},
+                  ]}
+        self.assertEqual(200, self.call(self.editor, "POST", "/api/commands", self.dm, manual)[0])
+        self.assertEqual(200, self.apply(self.edits(update("scout", hp_delta=-3)))[0])
+        last = self.engine.snapshot()
+        edit = {"encounter_id": self.state["encounter_id"], "expected_revision": 3, "steps": 3}
+        with patch.object(self.engine._store, "commit", side_effect=SaveError("simulated write failure")):
+            self.assertEqual(500, self.call(self.editor, "POST", "/api/undo", self.dm, edit)[0])
+        self.assertEqual(last, self.engine.snapshot())
+        self.assertEqual(422, self.call(self.editor, "POST", "/api/undo", self.dm, {**edit, "steps": 4})[0])
+        self.assertEqual(422, self.call(self.editor, "POST", "/api/undo", self.dm, {**edit, "steps": True})[0])
+        self.assertEqual(409, self.call(self.editor, "POST", "/api/undo", self.dm,
+                                       {**edit, "expected_revision": 2})[0])
+
+        code, result = self.call(self.editor, "POST", "/api/undo", self.dm, edit)
+        self.assertEqual(200, code)
+        self.assertEqual((4, 0, 3), (result["state"]["revision"], result["undo_count"], result["redo_count"]))
+        self.assertEqual(self.state["tokens"], result["state"]["tokens"])
+        reopened = EncounterEngine.open(self.path)
+        self.assertEqual({"revision": 4, "type": "undo", "steps": 3}, reopened.history()[-1])
+        first = reopened.redo(expected_revision=4)
+        self.assertEqual(("Scout", 18, 12.5),
+                         (first["tokens"][0]["name"], first["tokens"][0]["hp"]["current"], first["tokens"][2]["x"]))
+        second = reopened.redo(expected_revision=5)
+        self.assertEqual(("Trail Scout", 18), (second["tokens"][0]["name"], second["tokens"][0]["hp"]["current"]))
+        self.assertEqual(last["tokens"], reopened.redo(expected_revision=6)["tokens"])
+
+    def test_legacy_bulk_receipt_survives_reopen(self):
+        self.assertEqual(200, self.apply()[0])
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        old_ids = [str(uuid4()), str(uuid4())]
+        history = saved["history"][-1]
+        history["request_id"] = f"bridge-bulk-{uuid4()}"
+        history["bridge_request_ids"] = old_ids
+        del history["bridge_digest"]
+        self.path.write_text(json.dumps(saved), encoding="utf-8")
+        reopened = MoveBridge(EncounterEngine.open(self.path))
+        for request_id in old_ids:
+            self.assertEqual({"request_id": request_id, "status": "applied", "applied_revision": 1},
+                             reopened.status(request_id))
+
+    def test_invalid_batch_never_applies_partial_changes(self):
         invalid_edits = [
             update("scout", hp={"max": 5}),
             update("scout", portrait_asset_id="../../arbitrary.png"),
@@ -373,31 +361,26 @@ class MoveBridgeTests(unittest.TestCase):
         ]
         for invalid in invalid_edits:
             with self.subTest(operation=invalid):
-                self.assertEqual(422, self.propose(self.edits(add("test-scout"), invalid))[0])
-        self.assertEqual([], self.bridge.pending())
+                self.assertEqual(422, self.apply(self.edits(add("test-scout"), invalid))[0])
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
     def test_portrait_replacement_keeps_existing_privacy_and_can_be_revealed(self):
         first = self.stage(png(b"\xa0\x10\x55"))[1]["portrait_asset_id"]
         second = self.stage(png(b"\x10\xa0\x55"))[1]["portrait_asset_id"]
         first_upload = self.edits(update("scout", portrait_asset_id=first, visibility={"token": "player"}))
-        self.assertEqual(200, self.propose(first_upload)[0])
-        self.assertEqual(200, self.review(request_id=first_upload["request_id"])[0])
+        self.assertEqual(200, self.apply(first_upload)[0])
         self.assertEqual(1, len(self.player()["assets"]))
 
         private = self.edits(update("scout", visibility={"portrait": "dm"}))
-        self.assertEqual(200, self.propose(private)[0])
-        self.assertEqual(200, self.review(request_id=private["request_id"])[0])
+        self.assertEqual(200, self.apply(private)[0])
 
         replace = self.edits(update("scout", portrait_asset_id=second, portrait_crop={"x": .7, "y": .3, "zoom": 2}))
-        code, proposal = self.propose(replace)
+        code, proposal = self.apply(replace)
         self.assertEqual(200, code, proposal)
         self.assertEqual(first, proposal["changes"][0]["fields"]["portrait"]["before"]["id"])
-        self.assertEqual(200, self.review(request_id=replace["request_id"])[0])
         self.assertEqual({}, self.player()["assets"])
         reveal = self.edits(update("scout", visibility={"portrait": "player"}))
-        self.assertEqual(200, self.propose(reveal)[0])
-        self.assertEqual(200, self.review(request_id=reveal["request_id"])[0])
+        self.assertEqual(200, self.apply(reveal)[0])
         player = self.player()
         self.assertEqual({"x": .7, "y": .3, "zoom": 2}, player["tokens"][0]["portrait_crop"])
         self.assertEqual(1, len(player["assets"]))

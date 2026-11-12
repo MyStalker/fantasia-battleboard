@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - Direct bridge edits and undo history
+
+- Apply authenticated bridge edits in one save and return an applied receipt. Remote ChatGPT uses `apply_move` for immediate moves.
+- Added Undo history to roll back several saved changes at once, with single-step Undo and Redo retained.
+
 ## Unreleased - Local token bridge
 
 - Added token creation, renaming, deletion, stat and altitude changes, footprint changes, portrait staging, and visibility edits to local bridge proposals.

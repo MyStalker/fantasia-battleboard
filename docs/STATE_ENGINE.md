@@ -14,7 +14,7 @@ The engine uses the Python standard library. The synthetic [encounter fixture](.
 - `EncounterEngine(state)` starts an in-memory session. `EncounterEngine.create(path, state)` creates a new durable session in an existing directory. `EncounterEngine.open(path)` reloads it.
 - `snapshot()` and `history()` return independent DM copies.
 - `submit(command)` accepts the [bridge envelope](BRIDGE_PROTOCOL.md#envelope) with a request ID, encounter UUID, expected revision, 1–100 ordered operations, and optional `preview_only`. A preview returns the proposed next state and leaves state, disk, and history untouched.
-- `undo(expected_revision=...)` and `redo(expected_revision=...)` each restore one committed batch as a new revision. A new batch clears redo.
+- `undo(expected_revision=..., steps=1)` and `redo(expected_revision=..., steps=1)` restore the requested number of available batches in one new revision. A new batch clears redo.
 
 ```python
 from pathlib import Path
@@ -68,7 +68,7 @@ Non-encounter IDs are case-sensitive, 1–128 ASCII characters, and use letters,
 | `put_terrain`, `remove_terrain` | A complete `terrain` record for put or a `terrain_id` for removal. |
 | `set_combat` | Complete `combat` record and `dm_confirmed: true`. |
 
-Operations use the arena dimensions in effect at their position in the batch. The full resulting state, including its asset and active-token references, must validate before the batch commits. A successful batch advances the revision once. The confirmation field records a trusted caller's confirmation. Authentication and verification of remote DM approval belong to the future API.
+Operations use the arena dimensions in effect at their position in the batch. The full resulting state, including its asset and active-token references, must validate before the batch commits. A successful batch advances the revision once. The confirmation field records a trusted caller's confirmation. The authenticated bridge validates its allowlisted edits before submitting them to the engine.
 
 ## Save and recovery
 

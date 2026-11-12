@@ -9,9 +9,16 @@ const terrainForm = element("terrain-form");
 const cropForm = element("crop-form");
 const tokenSharing = element("token-sharing-form");
 const playerDialog = element("player-dialog");
-const bridgeDialog = element("bridge-dialog");
+const historyDialog = element("history-dialog");
+const historySteps = element("history-steps");
+const historyStatus = element("history-status");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
 let state, key, selectedToken, selectedTerrain, busy = false;
+let undoCount = 0, redoCount = 0, draft = false, syncing = false;
+
+for (const form of [tokenForm, arenaForm, terrainForm, cropForm, tokenSharing]) {
+  form.addEventListener("input", () => { draft = true; });
+}
 
 const board = new Board(element("board"), {
   select: (kind, id) => (kind === "token" ? selectToken(id) : selectRegion(id)),
@@ -41,12 +48,18 @@ async function request(path, body, contentType = "application/json") {
   const data = await response.json();
   if (!response.ok) {
     if (data.state) {
-      state = data.state;
+      acceptEditorView(data);
       render();
     }
     throw new Error(data.error || "The editor could not complete the request.");
   }
   return data;
+}
+
+function acceptEditorView(view) {
+  state = view.state;
+  undoCount = view.undo_count;
+  redoCount = view.redo_count;
 }
 
 async function edit(action) {
@@ -66,7 +79,7 @@ async function commit(operations, message, expectedRevision, after) {
     encounter_id: state.encounter_id, request_id: crypto.randomUUID(), expected_revision: expectedRevision,
     operations,
   });
-  state = result.state;
+  acceptEditorView(result);
   if (after) after();
   render();
   status(message);
@@ -158,6 +171,7 @@ function renderPortrait() {
 }
 
 function render() {
+  draft = false;
   const {arena, terrain, tokens, revision} = state;
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
@@ -165,6 +179,9 @@ function render() {
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
+  element("undo").disabled = !undoCount;
+  element("redo").disabled = !redoCount;
+  element("open-history").disabled = !undoCount;
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("empty-tokens").hidden = Boolean(token);
   tokenForm.hidden = element("portrait-tools").hidden = !token;
@@ -381,17 +398,48 @@ for (const kind of ["portrait", "background"]) {
   });
 }
 
-for (const action of ["undo", "redo"]) {
-  element(action).addEventListener("click", () => edit(async () => {
-    const result = await request("/api/" + action,
-      {encounter_id: state.encounter_id, expected_revision: state.revision});
-    state = result.state;
-    render();
-    status(action === "undo" ? "Change undone" : "Change redone");
+function populateHistorySteps() {
+  const selected = Number(historySteps.value) || 1;
+  historySteps.replaceChildren(...Array.from({length: undoCount}, (_, index) => {
+    const count = index + 1;
+    return new Option(`Last ${count} ${count === 1 ? "change" : "changes"}`, count);
   }));
+  historySteps.value = Math.min(selected, undoCount);
+  element("undo-selected").disabled = !undoCount;
 }
+
+async function restoreHistory(action, steps) {
+  try {
+    const result = await request("/api/" + action,
+      {encounter_id: state.encounter_id, expected_revision: state.revision, steps});
+    acceptEditorView(result);
+    render();
+    historyDialog.close();
+    status(action === "redo" ? "Change redone" : steps === 1 ? "Change undone" : `${steps} changes undone`);
+  } catch (error) {
+    if (!historyDialog.open) throw error;
+    populateHistorySteps();
+    historyStatus.textContent = error.message;
+  }
+}
+
+for (const action of ["undo", "redo"]) {
+  element(action).addEventListener("click", () => edit(() => restoreHistory(action, 1)));
+}
+element("open-history").addEventListener("click", () => {
+  if (busy || !undoCount) return;
+  historySteps.value = "";
+  populateHistorySteps();
+  historyStatus.textContent = "";
+  historyDialog.showModal();
+});
+element("close-history").addEventListener("click", () => historyDialog.close());
+element("history-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  edit(() => restoreHistory("undo", Number(historySteps.value)));
+});
 document.addEventListener("keydown", (event) => {
-  if (playerDialog.open || bridgeDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
+  if (playerDialog.open || historyDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
       event.altKey || event.shiftKey || event.metaKey) return;
   const field = event.target;
   if (field instanceof HTMLElement && (field.isContentEditable ||
@@ -456,187 +504,42 @@ playerDialog.addEventListener("close", () => {
   playerDownload.removeAttribute("href");
 });
 
-const bridgeList = element("bridge-proposals");
-const bridgeStatus = element("bridge-status");
-const acceptAllBridge = element("accept-all-bridge");
-const refreshBridge = element("refresh-bridge");
-let displayedProposals = [];
-
-const bridgeFields = {
-  name: "Name", x: "X", y: "Y", absolute_z_ft: "Altitude (ft)", support: "Support",
-  footprint: "Width × depth", hp: "HP (current / max)", ac: "AC", portrait: "Portrait",
-  "visibility.token": "Token visibility", "visibility.name": "Name visibility",
-  "visibility.portrait": "Portrait visibility", "visibility.hp": "HP visibility",
-  "visibility.ac": "AC visibility", "visibility.altitude": "Altitude visibility",
-  player_portrait: "Portrait in player view", active_turn: "Active turn",
-};
-
-function bridgeValue(field, value) {
-  if (field.startsWith("visibility.")) {
-    return value === "player" ? "Player" : value === "dm" ? "DM only" : "Hidden by default";
-  }
-  if (value === null) return "—";
-  if (field === "footprint") return `${value.w} × ${value.h}`;
-  if (field === "hp") return `${value.current ?? "—"} / ${value.max ?? "—"}`;
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  return String(value);
+function canSync() {
+  return state && !document.hidden && !busy && !draft && !board.pointer &&
+    !historyDialog.open && !playerDialog.open &&
+    !document.activeElement?.matches("form :is(input, select, textarea)");
 }
 
-function showBridgePortrait(parent, label, portrait) {
-  const figure = document.createElement("figure");
-  const caption = document.createElement("figcaption");
-  caption.textContent = portrait ? label : `${label} · No portrait`;
-  figure.append(caption);
-  parent.append(figure);
-  if (!portrait) return;
-
-  fetch("/api/bridge-portrait?id=" + encodeURIComponent(portrait.id), {headers: {"X-Battleboard-Key": key}})
-    .then((response) => {
-      if (!response.ok) throw new Error("Portrait preview unavailable");
-      return response.blob();
-    })
-    .then(createImageBitmap)
-    .then((image) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 128;
-      canvas.setAttribute("aria-label", label + " portrait");
-      try {
-        drawPortrait(canvas.getContext("2d"), image, portrait.crop, 0, 0, canvas.width, canvas.height);
-        figure.prepend(canvas);
-      } finally {
-        image.close();
-      }
-    })
-    .catch(() => { caption.textContent += " · Preview unavailable"; });
-}
-
-function renderBridgeChange(change) {
-  const section = document.createElement("div");
-  section.className = "bridge-change";
-  const name = document.createElement("strong");
-  const verb = {create: "Create", delete: "Delete", update: "Edit"}[change.action];
-  name.textContent = `${verb} ${change.token_name}`;
-  name.title = change.token_id;
-  if (state.tokens.some((token) => token.id !== change.token_id && token.name === change.token_name)) {
-    name.textContent += ` (${change.token_id})`;
-  }
-  const details = document.createElement("ul");
-  for (const [field, label] of Object.entries(bridgeFields)) {
-    const values = change.fields[field];
-    if (!values || field === "portrait" || (field === "name" && change.action !== "update")) continue;
-    const before = bridgeValue(field, values.before);
-    const after = bridgeValue(field, values.after);
-    const item = document.createElement("li");
-    const value = change.action === "create" ? after : change.action === "delete" ? before : `${before} → ${after}`;
-    item.textContent = `${label} · ${value}`;
-    details.append(item);
-  }
-  section.append(name, details);
-  if (change.fields.portrait) {
-    const portraits = document.createElement("div");
-    portraits.className = "bridge-portraits";
-    if (change.action !== "create") showBridgePortrait(portraits, "Before", change.fields.portrait.before);
-    if (change.action !== "delete") showBridgePortrait(portraits, "After", change.fields.portrait.after);
-    section.append(portraits);
-  }
-  return section;
-}
-
-function setBridgeControls() {
-  refreshBridge.disabled = busy;
-  acceptAllBridge.disabled = busy || displayedProposals.length === 0;
-  for (const button of bridgeList.querySelectorAll("button")) button.disabled = busy;
-}
-
-async function loadBridgeProposals() {
-  const {proposals} = await request("/api/bridge-review");
-  displayedProposals = proposals;
-  bridgeList.replaceChildren();
-  if (!proposals.length) {
-    const empty = document.createElement("p");
-    empty.textContent = "No proposals awaiting review.";
-    bridgeList.append(empty);
-  }
-  for (const proposal of proposals) {
-    const card = document.createElement("section");
-    card.className = "bridge-proposal";
-    card.append(...proposal.changes.map(renderBridgeChange));
-    const actions = document.createElement("div");
-    actions.className = "row";
-    for (const [decision, label] of [["approve", "Approve proposal"], ["reject", "Reject proposal"]]) {
-      const button = document.createElement("button");
-      button.textContent = label;
-      if (decision === "approve") button.className = "primary";
-      button.addEventListener("click", () => reviewBridge("/api/bridge-review", {
-        request_id: proposal.request_id, decision,
-      }));
-      actions.append(button);
-    }
-    card.append(actions);
-    bridgeList.append(card);
-  }
-  setBridgeControls();
-}
-
-async function withBridgeControls(action) {
-  if (busy) return;
-  busy = true;
-  setBridgeControls();
+async function syncBoard() {
+  if (syncing || !canSync()) return;
+  syncing = true;
+  const revision = state.revision;
   try {
-    await action();
-  } catch (error) {
-    bridgeStatus.textContent = error.message;
+    const latest = await request("/api/state?after_revision=" + revision);
+    if (!canSync() || state.revision !== revision) return;
+    key = latest.key;
+    if (latest.state) {
+      acceptEditorView(latest);
+      render();
+      status("Board updated");
+    }
+  } catch {
+    // Keep the current board visible and retry when the editor is available.
   } finally {
-    busy = false;
-    setBridgeControls();
+    syncing = false;
   }
 }
-
-function refreshBridgeProposals() {
-  return withBridgeControls(async () => {
-    bridgeStatus.textContent = "";
-    await loadBridgeProposals();
-  });
-}
-
-function reviewBridge(path, body) {
-  return withBridgeControls(async () => {
-    try {
-      const result = await request(path, body);
-      state = result.state;
-      render();
-      const outcomes = {applied: "Proposal applied.", rejected: "Proposal rejected.",
-        stale: "The board changed. Ask for a fresh proposal.", expired: "This proposal expired. Ask for a fresh one."};
-      bridgeStatus.textContent = result.proposals
-        ? `Applied ${result.proposals.length} proposal${result.proposals.length === 1 ? "" : "s"}.`
-        : outcomes[result.proposal.status];
-    } catch (error) {
-      await loadBridgeProposals();
-      throw error;
-    }
-    await loadBridgeProposals();
-  });
-}
-
-element("open-bridge").addEventListener("click", () => {
-  if (busy || bridgeDialog.open) return;
-  displayedProposals = [];
-  bridgeList.replaceChildren();
-  bridgeDialog.showModal();
-  refreshBridgeProposals();
-});
-refreshBridge.addEventListener("click", refreshBridgeProposals);
-acceptAllBridge.addEventListener("click", () => reviewBridge("/api/bridge-review-all", {
-  request_ids: displayedProposals.map((proposal) => proposal.request_id),
-}));
-element("close-bridge").addEventListener("click", () => bridgeDialog.close());
 
 try {
   const bootstrap = await request("/api/state");
-  ({state, key} = bootstrap);
-  element("open-bridge").hidden = !bootstrap.bridge_enabled;
+  key = bootstrap.key;
+  acceptEditorView(bootstrap);
   render();
   status("Encounter ready");
+  if (bootstrap.bridge_enabled) {
+    setInterval(syncBoard, 1500);
+    document.addEventListener("visibilitychange", syncBoard);
+  }
 } catch (error) {
   status(error.message, true);
 }

@@ -1,6 +1,6 @@
 # ChatGPT Bridge Protocol
 
-The opt-in local bridge reads token details and queues token edits for DM approval. The remote MCP adapter supports a narrower movement workflow through OpenAI Secure MCP Tunnel.
+The opt-in local bridge reads token details and applies token edits immediately. The remote MCP adapter supports direct moves through OpenAI Secure MCP Tunnel.
 
 <a id="use-the-local-move-bridge"></a>
 
@@ -14,16 +14,14 @@ py -3.10 -m battleboard.editor --demo --file local-data/bridge-edits-demo.json -
 
 This starts the DM editor on port 8766 and the bridge listener on port 8767. The editor creates the key file if needed. Keep it in the local ignored directory. The bridge stays off when the editor starts without `--bridge-key-file`. The same launch flags can be used with another encounter file.
 
-In ChatGPT Work on the same computer, ask to move Scout two squares east or describe a group of token edits. Work reads the board and queues a proposal through the local client. Open **Bridge proposals** in the DM editor and review the before-and-after values and portrait previews. Choose **Approve proposal** or **Reject proposal**. Use **Refresh proposals** if the panel was already open when a request arrived.
-
-**Accept all proposals** applies up to 16 reviewed proposals in a single save and undo step. It requires the displayed proposal list to match the pending queue. If edits conflict or change the reviewed result, the editor reports the conflict. Reject a conflicting proposal or request one combined proposal with the intended final values.
+In ChatGPT Work on the same computer, ask to move Scout two squares east or describe a group of token edits. Work reads the board and applies the edits through the local client. The editor refreshes to show saved edits when no form draft, drag, or dialog is active. Use **Undo** for one saved change or **Undo history** to restore several changes at once.
 
 ### Local client
 
 ```powershell
 $board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
-$proposal = py -3.10 -m battleboard.bridge_client propose --encounter $board.encounter_id --revision $board.revision --token scout --x 7.5 --y 6.5 | ConvertFrom-Json
-py -3.10 -m battleboard.bridge_client status $proposal.request_id
+$edit = py -3.10 -m battleboard.bridge_client move --encounter $board.encounter_id --revision $board.revision --token scout --x 7.5 --y 6.5 | ConvertFrom-Json
+py -3.10 -m battleboard.bridge_client status $edit.request_id
 ```
 
 Use the encounter UUID, revision, and token ID returned by `read`. Coordinates are absolute token-center positions in squares. The client defaults to port 8767 and `local-data/move.bridge-key`. Pass `--port` or `--key-file` before the subcommand to match another launch.
@@ -38,9 +36,9 @@ This saves the current player-visible board using the same renderer and default 
 
 The editor port defaults to the bridge port minus one. If your ports are not consecutive, pass `--editor-port` after `export-player-png`. The command verifies that both listeners refer to the same encounter and revision, then prints the saved path and image dimensions. PNG creation is local and leaves the encounter unchanged.
 
-### Propose token edits
+### Apply token edits
 
-For multiple edits in a single proposal, pass JSON to `propose-edits` through stdin or use `propose-edits --file proposal.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
+For multiple edits in one saved change, pass JSON to `apply-edits` through stdin or use `apply-edits --file edits.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
 
 ```powershell
 $board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
@@ -53,7 +51,7 @@ $board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
         @{ type = 'update_token'; token_id = 'wyvern'; changes = @{ visibility = @{ token = 'dm' } } }
         @{ type = 'add_token'; token = @{ id = 'scout-reinforcement'; name = 'New Scout'; x = 17.5; y = 12.5 } }
     )
-} | ConvertTo-Json -Depth 8 | py -3.10 -m battleboard.bridge_client propose-edits
+} | ConvertTo-Json -Depth 8 | py -3.10 -m battleboard.bridge_client apply-edits
 ```
 
 | Operation | Fields |
@@ -68,10 +66,10 @@ Run `py -3.10 -m battleboard.bridge_client stage-portrait "path\to\portrait.png"
 
 ### Local boundary
 
-- The bridge listens on 127.0.0.1 and accepts authenticated token reads, portrait staging, token proposals, and status checks. The DM editor has a separate listener for approval and rejection.
-- A proposal uses the current encounter and revision and can contain up to 24 token edits. A committed edit makes outstanding proposals stale. Unreviewed proposals and unused staged portraits expire after 10 minutes. The queue and staging end when the editor stops.
-- Retrying the same proposal with the same request UUID returns its receipt while retained. Reusing an ID with a different payload is rejected. Applied receipts can also be recovered from the bounded save history after restart.
-- Approval commits a validated batch as one undoable edit. If accepting every proposal would exceed the engine's 100-operation limit, submit smaller batches for approval.
+- The bridge listens on 127.0.0.1 and accepts authenticated token reads, portrait staging, direct token edits, and receipt checks.
+- An edit uses the current encounter and revision and can contain up to 24 token operations. Each valid batch commits as one undoable change. Unused staged portraits expire after 10 minutes.
+- Retrying an identical edit with the same request UUID returns its applied receipt while retained. Reusing an ID with a different payload is rejected. The bounded save history retains the applied revision across restarts.
+- Old proposal writes are rejected so a client with outdated tool instructions cannot apply a move by mistake. Earlier applied receipts can still be read.
 - This listener is for the trusted local desktop. Keep the DM listener local and separate from any future connector. A remote connection requires its own integration and verification.
 
 ## Connect from remote ChatGPT
@@ -103,16 +101,18 @@ try {
 
 In [ChatGPT Plugins](https://chatgpt.com/plugins), add a custom MCP server named **Fantasia Battleboard**. Select **Tunnel**, choose the dedicated tunnel, and select **No authentication** for the stdio adapter. Access to the hosted tunnel is controlled by its OpenAI organization and workspace associations. Keep the editor and tunnel-client running while you test. See the [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) for current permissions and setup.
 
-1. In a new chat with the plugin selected, ask it to read the demo board using `read_board`.
-2. Ask it to propose moving Scout one square right. Confirm the result is **pending** and verify the coordinates under **Bridge proposals** in the local editor.
-3. Approve the proposal in the editor. Ask ChatGPT to verify the resulting receipt with `proposal_status`.
+For an existing plugin, restart the editor and tunnel client, then refresh the plugin's tools before testing.
 
-The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, position, altitude, footprint, and board dimensions to the configured DM connection. It can queue one horizontal move and read its receipt. Approval, other edits, artwork, PNG export, arbitrary file access, and shell execution stay outside the remote tool list.
+1. In a new chat with the plugin selected, ask it to read the demo board using `read_board`.
+2. Ask it to move Scout one square right with `apply_move`. The result should be **applied**, and the local editor should show the new position. ChatGPT may prompt for its own tool approval.
+3. Ask ChatGPT to verify the resulting receipt with `edit_status`. Use **Undo** in the editor to restore the previous position.
+
+The adapter binds each process to the explicit encounter UUID passed at startup and calls only the authenticated loopback bridge. It exposes token IDs, names, position, altitude, footprint, and board dimensions to the configured DM connection. The remote tools apply one horizontal move and read its receipt. Other edits, artwork, PNG export, arbitrary file access, and shell execution stay outside the remote tool list.
 
 ## Future connected capabilities
 
 ### Trust boundaries
-ChatGPT is an untrusted command proposer, not an authoritative Pathfinder referee. The DM remains in control. Local backend is the only state writer. Manual UI and bridge operations pass through identical validation. External network access is disabled by default: localhost binding and explicit, authenticated opt-in only.
+The DM remains the Pathfinder referee. The local backend is the only state writer. Manual UI and bridge operations pass through engine validation. External network access requires an authenticated opt-in connection to a specific encounter.
 
 ### Model
 Each encounter has a UUID, schema_version and monotonically increasing revision. Each token has an immutable ID. Operations reference IDs, never display-name guesses. Commands include expected_revision; conflicting/stale edits are rejected instead of silently overwriting local changes. All applied changes are audit logged and reversible.
@@ -143,7 +143,7 @@ Export: preview_player_png, export_player_png.
 Use allow-listed operations, field-level authorization, schema checks, bounds/finite-number validation, maximum batch size, strict request ID deduplication, and an audit log. Player damage/healing and rule resolution require confirmed DM input; never infer dice results.
 
 ### Authorization and security
-Require authenticated transport to a restricted endpoint. Protect credentials via OS user-level secret storage or ignored local environment file. Never store tokens in repository, URLs, exported PNG, or application logs. Keep filesystem reads restricted to approved encounter asset directories. Use explicit user approval for privileged changes. Limit request size and defend against arbitrary path traversal.
+Require authenticated transport to a restricted endpoint. Protect credentials via OS user-level secret storage or ignored local environment file. Never store credentials in repository files, URLs, exported PNGs, or application logs. Keep filesystem reads restricted to approved encounter asset directories. Limit request size and defend against arbitrary path traversal.
 
 An external ChatGPT connector/tunnel requires separate security review and end-to-end verification. Existing Mystaria gateway does not establish Battleboard access.
 

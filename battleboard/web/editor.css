@@ -85,27 +85,21 @@ button.danger { color: #ffc4b8; }
 .status { margin-top: auto; padding: 10px 18px; min-height: 38px; border-top: 1px solid var(--line); font-size: 13px; color: var(--accent); }
 .status.error { color: #ffc4b8; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
-#player-dialog, #bridge-dialog {
+#player-dialog, #history-dialog {
   width: min(100% - 24px, 525px); max-height: calc(100dvh - 24px);
   padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
 #player-dialog::backdrop { background: #10191d; }
-#bridge-dialog::backdrop { background: #10191dcc; }
+#history-dialog::backdrop { background: #10191dcc; }
 .player-header, .player-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .player-actions { justify-content: flex-end; }
 .player-actions a { padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; }
 #player-image { display: block; max-width: 100%; max-height: max(160px, calc(100dvh - 160px)); margin: 12px auto; object-fit: contain; }
 #player-status:not(:empty) { margin: 12px 0; }
-#bridge-proposals { display: grid; gap: 8px; }
-.bridge-proposal { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-.bridge-change { margin: 4px 0 12px; overflow-wrap: anywhere; }
-.bridge-change ul { margin: 4px 0; padding-inline-start: 20px; }
-.bridge-portraits { display: flex; gap: 12px; margin: 6px 0; }
-.bridge-portraits figure { margin: 0; }
-.bridge-portraits canvas { display: block; width: 64px; height: 64px; border-radius: 6px; }
-.bridge-portraits figcaption { font-size: 12px; }
-.bridge-actions { position: sticky; bottom: 0; flex-wrap: wrap; padding: 8px 0 0; background: var(--surface); }
-#bridge-status:not(:empty) { margin: 12px 0; }
+#history-dialog { width: min(100% - 24px, 360px); }
+#history-form { margin-top: 14px; }
+#history-status { color: #ffc4b8; }
+#history-status:empty { display: none; }
 @media (max-width: 730px) {
   main { height: auto; grid-template-columns: 1fr; grid-template-rows: minmax(360px, 57dvh) auto; }
   .top { padding-inline: 14px; }

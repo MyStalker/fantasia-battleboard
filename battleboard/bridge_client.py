@@ -1,4 +1,4 @@
-"""Read, propose, and check Battleboard token edits over the loopback bridge."""
+"""Read, apply, and check Battleboard token edits over the loopback bridge."""
 
 import argparse
 import http.client
@@ -120,18 +120,18 @@ def main():
     parser.add_argument("--key-file", type=Path, default=Path("local-data/move.bridge-key"))
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("read", help="Read the active encounter's token details and revision")
-    propose = commands.add_parser("propose", help="Queue one horizontal move for DM review")
-    propose.add_argument("--encounter", required=True)
-    propose.add_argument("--revision", type=int, required=True)
-    propose.add_argument("--token", required=True)
-    propose.add_argument("--x", type=float, required=True)
-    propose.add_argument("--y", type=float, required=True)
-    propose.add_argument("--request-id", default=None, help="Reuse this UUID when retrying the same proposal")
-    edits = commands.add_parser("propose-edits", help="Queue a JSON batch of token edits for DM review")
-    edits.add_argument("--file", type=Path, help="JSON proposal file. Reads stdin when omitted.")
+    move = commands.add_parser("move", help="Apply one horizontal move")
+    move.add_argument("--encounter", required=True)
+    move.add_argument("--revision", type=int, required=True)
+    move.add_argument("--token", required=True)
+    move.add_argument("--x", type=float, required=True)
+    move.add_argument("--y", type=float, required=True)
+    move.add_argument("--request-id", default=None, help="Reuse this UUID when retrying the same edit")
+    edits = commands.add_parser("apply-edits", help="Apply a JSON batch of token edits")
+    edits.add_argument("--file", type=Path, help="JSON edit file. Reads stdin when omitted.")
     stage = commands.add_parser("stage-portrait", help="Stage a local portrait and return its asset ID")
     stage.add_argument("file", type=Path)
-    status = commands.add_parser("status", help="Check a previously queued proposal")
+    status = commands.add_parser("status", help="Check the receipt of an applied edit")
     status.add_argument("request_id", type=UUID)
     export = commands.add_parser("export-player-png", help="Save the current player preview as a PNG")
     export.add_argument("output", type=Path, help="PNG output path")
@@ -144,21 +144,21 @@ def main():
         if args.action == "read":
             result = request(args.port, key, "GET", "/bridge/state")
         elif args.action == "status":
-            result = request(args.port, key, "GET", f"/bridge/proposals/{args.request_id}")
+            result = request(args.port, key, "GET", f"/bridge/edits/{args.request_id}")
         elif args.action == "stage-portrait":
             result = request(args.port, key, "POST", "/bridge/portraits", png=read_portrait(args.file))
         elif args.action == "export-player-png":
             result = export_player_png(args, key)
-        elif args.action == "propose-edits":
+        elif args.action == "apply-edits":
             raw = args.file.read_bytes() if args.file else sys.stdin.buffer.read()
             payload = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,
                                  parse_constant=reject_constant)
             if not isinstance(payload, dict):
-                raise ValueError("Expected a proposal object")
+                raise ValueError("Expected a bridge edit object")
             payload.setdefault("request_id", str(uuid4()))
-            result = request(args.port, key, "POST", "/bridge/proposals", payload)
+            result = request(args.port, key, "POST", "/bridge/edits", payload)
         else:
-            result = request(args.port, key, "POST", "/bridge/proposals", {
+            result = request(args.port, key, "POST", "/bridge/edits", {
                 "request_id": args.request_id or str(uuid4()),
                 "encounter_id": args.encounter,
                 "expected_revision": args.revision,

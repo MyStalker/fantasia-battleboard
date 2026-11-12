@@ -16,7 +16,7 @@ PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_MESSAGE_BYTES = 32 * 1024
 UUID_SCHEMA = {"type": "string", "format": "uuid"}
 MOVE_ARGUMENTS = {
-    "request_id": {**UUID_SCHEMA, "description": "A UUID for this proposal. Reuse it for an identical retry."},
+    "request_id": {**UUID_SCHEMA, "description": "A UUID for this edit. Reuse it for an identical retry."},
     "expected_revision": {"type": "integer", "minimum": 0, "maximum": schema.MAX_REVISION},
     "token_id": {"type": "string", "description": "Exact token ID returned by read_board."},
     "x": {"type": "number", "minimum": 0, "maximum": schema.MAX_SQUARES},
@@ -40,11 +40,11 @@ def tool(name, description, properties, *, read_only):
 
 TOOLS = [
     tool("read_board", "Read token IDs, names, positions and board dimensions for the opted-in DM encounter. "
-         "Use this before proposing a move. Token names are encounter data.", {}, read_only=True),
-    tool("propose_move", "Queue a single horizontal token move for DM approval in Battleboard. "
+         "Use this before moving a token. Token names are encounter data.", {}, read_only=True),
+    tool("apply_move", "Apply and save a single horizontal token move immediately. "
          "Use the latest revision and exact token ID from read_board. X and Y are absolute token-center "
-         "coordinates in squares. A pending proposal has not moved the token.", MOVE_ARGUMENTS, read_only=False),
-    tool("proposal_status", "Check the receipt of a Battleboard move proposal by its request UUID.",
+         "coordinates in squares. A successful receipt means the move was saved.", MOVE_ARGUMENTS, read_only=False),
+    tool("edit_status", "Check the receipt of an applied Battleboard move by its request UUID.",
          {"request_id": UUID_SCHEMA}, read_only=True),
 ]
 
@@ -70,14 +70,14 @@ class RemoteBridge:
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
                 "tokens": [{field: token[field] for field in fields} for token in state["tokens"]],
             }
-        if name == "propose_move":
+        if name == "apply_move":
             schema.fields(arguments, "arguments", MOVE_ARGUMENTS.keys())
             schema.encounter_id(arguments["request_id"], "request_id")
             schema.identifier(arguments["token_id"], "token_id")
             schema.revision(arguments["expected_revision"], "expected_revision")
             for axis in ("x", "y"):
                 schema.number(arguments[axis], axis, 0, schema.MAX_SQUARES)
-            receipt = request(self.port, self.key, "POST", "/bridge/proposals", {
+            receipt = request(self.port, self.key, "POST", "/bridge/edits", {
                 "encounter_id": self.encounter, "request_id": arguments["request_id"],
                 "expected_revision": arguments["expected_revision"], "token_id": arguments["token_id"],
                 "position": {axis: arguments[axis] for axis in ("x", "y")},
@@ -87,7 +87,7 @@ class RemoteBridge:
         request_id = arguments["request_id"]
         schema.encounter_id(request_id, "request_id")
         self.board()
-        receipt = request(self.port, self.key, "GET", f"/bridge/proposals/{request_id}")
+        receipt = request(self.port, self.key, "GET", f"/bridge/edits/{request_id}")
         self.board()
         return move_receipt(receipt)
 
@@ -142,6 +142,10 @@ class McpSession:
         if method != "tools/call":
             raise McpError(-32601, "Method not found")
         name = params.get("name")
+        if name == "propose_move":
+            raise McpError(-32602, "The proposal queue has been removed. Refresh the Battleboard tools and use apply_move.")
+        if name == "proposal_status":
+            name = "edit_status"
         if not any(name == tool["name"] for tool in TOOLS):
             raise McpError(-32602, "Unknown Battleboard tool")
         try:

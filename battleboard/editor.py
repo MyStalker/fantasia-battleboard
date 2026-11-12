@@ -161,6 +161,8 @@ class BridgeHandler(LocalHandler):
         bridge = self.server.bridge
         if url.path == "/bridge/state":
             self.send_json(200, bridge.read())
+        elif url.path.startswith("/bridge/edits/"):
+            self.send_json(200, bridge.status(url.path.removeprefix("/bridge/edits/")))
         elif url.path.startswith("/bridge/proposals/"):
             self.send_json(200, bridge.status(url.path.removeprefix("/bridge/proposals/")))
         else:
@@ -168,8 +170,10 @@ class BridgeHandler(LocalHandler):
 
     def post(self, url):
         self.authorize()
-        if url.path == "/bridge/proposals":
-            self.send_json(200, self.server.bridge.propose(self.read_json(32 * 1024)))
+        if url.path == "/bridge/edits":
+            self.send_json(200, self.server.bridge.apply(self.read_json(32 * 1024)))
+        elif url.path == "/bridge/proposals":
+            raise RequestError(410, "The proposal queue has been removed. Update your bridge client to apply edits.")
         elif url.path == "/bridge/portraits":
             self.send_json(200, self.server.bridge.stage_portrait(self.read_body("image/png", MAX_BYTES)))
         else:
@@ -178,7 +182,7 @@ class BridgeHandler(LocalHandler):
 
 class EditorHandler(LocalHandler):
     def revision_error(self, error):
-        return {"error": str(error), "state": self.server.engine.snapshot()}
+        return {"error": str(error), **self.server.engine.editor_view()}
 
     def has_editor_key(self):
         return secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
@@ -189,17 +193,17 @@ class EditorHandler(LocalHandler):
             name, mime = STATIC[url.path]
             self.reply(200, (WEB / name).read_bytes(), mime)
         elif url.path == "/api/state":
-            self.send_json(200, {"state": self.server.engine.snapshot(), "key": self.server.session_key,
-                                 "bridge_enabled": self.server.bridge is not None})
-        elif url.path == "/api/bridge-review" and self.server.bridge:
-            if not self.has_editor_key():
-                raise RequestError(403, "Open the DM editor to review proposals")
-            self.send_json(200, {"proposals": self.server.bridge.pending()})
-        elif url.path == "/api/bridge-portrait" and self.server.bridge:
-            if not self.has_editor_key():
-                raise RequestError(403, "Open the DM editor to review portraits")
-            asset_id = parse_qs(url.query).get("id", [""])[0]
-            self.reply(200, self.server.bridge.preview_portrait(asset_id), "image/png")
+            after = parse_qs(url.query, keep_blank_values=True).get("after_revision")
+            after_revision = None
+            if after is not None:
+                if len(after) != 1 or len(after[0]) > 16 or not after[0].isascii() or not after[0].isdecimal():
+                    raise ValidationError("after_revision: expected a revision number")
+                after_revision = int(after[0])
+                revision(after_revision, "after_revision")
+                if not self.has_editor_key():
+                    after_revision = None
+            self.send_json(200, {**self.server.engine.editor_view(after_revision),
+                                 "key": self.server.session_key, "bridge_enabled": self.server.bridge is not None})
         elif url.path == "/api/art":
             asset_id = parse_qs(url.query).get("id", [""])[0]
             asset = self.server.engine.snapshot()["assets"].get(asset_id)
@@ -218,19 +222,11 @@ class EditorHandler(LocalHandler):
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.server.engine
         if url.path == "/api/commands":
-            state = engine.submit(self.read_json())
-        elif url.path == "/api/bridge-review" and self.server.bridge:
-            body = self.read_json(4096)
-            fields(body, "proposal review", {"request_id", "decision"})
-            receipt = self.server.bridge.review(body["request_id"], body["decision"])
-            self.send_json(200, {"proposal": receipt, "state": engine.snapshot()})
-            return
-        elif url.path == "/api/bridge-review-all" and self.server.bridge:
-            body = self.read_json(4096)
-            fields(body, "bulk review", {"request_ids"})
-            receipts = self.server.bridge.review_all(body["request_ids"])
-            self.send_json(200, {"proposals": receipts, "state": engine.snapshot()})
-            return
+            body = self.read_json()
+            state = engine.submit(body)
+            if body.get("preview_only"):
+                self.send_json(200, {"state": state})
+                return
         elif url.path == "/api/player-preview":
             body = self.read_json()
             fields(body, "player preview", {"encounter_id", "expected_revision"})
@@ -245,11 +241,11 @@ class EditorHandler(LocalHandler):
             return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()
-            fields(body, "history command", {"encounter_id", "expected_revision"})
+            fields(body, "history command", {"encounter_id", "expected_revision"}, {"steps"})
             if body["encounter_id"] != engine.snapshot()["encounter_id"]:
                 raise ValidationError("The board has changed")
             edit = engine.undo if url.path.endswith("/undo") else engine.redo
-            state = edit(expected_revision=body["expected_revision"])
+            edit(expected_revision=body["expected_revision"], steps=body.get("steps", 1))
         elif url.path == "/api/art":
             kind = parse_qs(url.query).get("kind", [""])[0]
             if kind not in ("background", "portrait"):
@@ -259,7 +255,7 @@ class EditorHandler(LocalHandler):
             return
         else:
             raise RequestError(404, "Page not found")
-        self.send_json(200, {"state": state})
+        self.send_json(200, engine.editor_view())
 
 
 def main():

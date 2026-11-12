@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,6 +14,7 @@ SAVE_VERSION = 1
 UNDO_LIMIT = 30
 HISTORY_LIMIT = 100
 MAX_BRIDGE_REQUEST_IDS = 16
+BRIDGE_DIGEST_PATTERN = re.compile(r"[0-9a-f]{64}")
 
 
 class SaveError(RuntimeError):
@@ -33,6 +35,10 @@ def validate_bridge_request_ids(request_ids, path):
     if len(request_ids) < 2 or len(set(request_ids)) != len(request_ids):
         raise schema.ValidationError(f"{path}: expected at least two distinct proposal IDs")
 
+def validate_bridge_digest(digest, path):
+    if not isinstance(digest, str) or not BRIDGE_DIGEST_PATTERN.fullmatch(digest):
+        raise schema.ValidationError(f"{path}: expected a SHA-256 digest")
+
 
 def validate_session(session):
     if isinstance(session, dict) and "save_version" in session:
@@ -49,7 +55,8 @@ def validate_session(session):
     previous = None
     for index, entry in schema.items(session["history"], "history", HISTORY_LIMIT):
         path = f"history[{index}]"
-        schema.fields(entry, path, {"type", "revision"}, {"request_id", "operations", "bridge_request_ids"})
+        schema.fields(entry, path, {"type", "revision"},
+                      {"request_id", "operations", "bridge_request_ids", "bridge_digest", "steps"})
         kind = entry["type"]
         if kind not in ("batch", "undo", "redo", "recover"):
             raise schema.ValidationError(f"{path}.type: unknown history event")
@@ -59,15 +66,22 @@ def validate_session(session):
             raise schema.ValidationError(f"{path}.revision: invalid history sequence")
         previous = entry["revision"]
         if kind == "batch":
-            schema.fields(entry, path, {"type", "revision", "request_id", "operations"}, {"bridge_request_ids"})
+            schema.fields(entry, path, {"type", "revision", "request_id", "operations"},
+                          {"bridge_request_ids", "bridge_digest"})
             schema.identifier(entry["request_id"], f"{path}.request_id")
             if "bridge_request_ids" in entry:
                 validate_bridge_request_ids(entry["bridge_request_ids"], f"{path}.bridge_request_ids")
+            if "bridge_digest" in entry:
+                validate_bridge_digest(entry["bridge_digest"], f"{path}.bridge_digest")
             operations = schema.items(entry["operations"], f"{path}.operations", 100)
             if not entry["operations"]:
                 raise schema.ValidationError(f"{path}.operations: expected at least one operation")
             for index, operation in operations:
                 schema.identifier(operation, f"{path}.operations[{index}]")
+        elif kind in ("undo", "redo"):
+            schema.fields(entry, path, {"type", "revision"}, {"steps"})
+            if "steps" in entry:
+                schema.integer(entry["steps"], f"{path}.steps", 1, UNDO_LIMIT)
         else:
             schema.fields(entry, path, {"type", "revision"})
     if previous is not None and previous != state["revision"]:
