@@ -1,18 +1,22 @@
 # ChatGPT Bridge Protocol
 
-**Status:** The opt-in local move bridge is implemented and verified from ChatGPT Work through its local client. A remote custom MCP connection is still pending.
+The opt-in local bridge reads token details and queues token edits for DM approval. A remote custom MCP connection is still pending.
 
-## Use the local move bridge
+<a id="use-the-local-move-bridge"></a>
 
-From the Battleboard repository folder, start a synthetic encounter in PowerShell.
+## Use the local bridge
+
+From the Battleboard repository folder, start a synthetic encounter in PowerShell. Restart an older editor process to load the updated bridge.
 
 ```powershell
-py -3.10 -m battleboard.editor --demo --file local-data/bridge-demo.json --port 8766 --bridge-key-file local-data/move.bridge-key --open
+py -3.10 -m battleboard.editor --demo --file local-data/bridge-edits-demo.json --port 8766 --bridge-key-file local-data/move.bridge-key --open
 ```
 
-This starts the DM editor on port 8766 and the move listener on port 8767. The editor creates the key file if needed. Keep it in the local ignored directory. The bridge stays off when the editor starts without `--bridge-key-file`. The same launch flags can be used with another encounter file.
+This starts the DM editor on port 8766 and the bridge listener on port 8767. The editor creates the key file if needed. Keep it in the local ignored directory. The bridge stays off when the editor starts without `--bridge-key-file`. The same launch flags can be used with another encounter file.
 
-In ChatGPT Work on the same computer, ask to move Scout two squares east. Work reads the board and queues the move through the local client. Open **Bridge moves** in the DM editor, review the token and coordinates, and choose **Approve move** or **Reject move**. Refresh the proposal list if you opened it before a request arrived.
+In ChatGPT Work on the same computer, ask to move Scout two squares east or describe a group of token edits. Work reads the board and queues a proposal through the local client. Open **Bridge proposals** in the DM editor and review the before-and-after values and portrait previews. Choose **Approve proposal** or **Reject proposal**. Use **Refresh proposals** if the panel was already open when a request arrived.
+
+**Accept all proposals** applies up to 16 reviewed proposals in a single save and undo step. It requires the displayed proposal list to match the pending queue. If edits conflict or change the reviewed result, the editor reports the conflict. Reject a conflicting proposal or request one combined proposal with the intended final values.
 
 ### Local client
 
@@ -24,12 +28,38 @@ py -3.10 -m battleboard.bridge_client status $proposal.request_id
 
 Use the encounter UUID, revision, and token ID returned by `read`. Coordinates are absolute token-center positions in squares. The client defaults to port 8767 and `local-data/move.bridge-key`. Pass `--port` or `--key-file` before the subcommand to match another launch.
 
+For multiple edits in a single proposal, pass JSON to `propose-edits` through stdin or use `propose-edits --file proposal.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
+
+```powershell
+$board = py -3.10 -m battleboard.bridge_client read | ConvertFrom-Json
+@{
+    request_id = [guid]::NewGuid().ToString()
+    encounter_id = $board.encounter_id
+    expected_revision = $board.revision
+    operations = @(
+        @{ type = 'update_token'; token_id = 'scout'; changes = @{ hp_delta = -10 } }
+        @{ type = 'update_token'; token_id = 'wyvern'; changes = @{ visibility = @{ token = 'dm' } } }
+        @{ type = 'add_token'; token = @{ id = 'scout-reinforcement'; name = 'New Scout'; x = 17.5; y = 12.5 } }
+    )
+} | ConvertTo-Json -Depth 8 | py -3.10 -m battleboard.bridge_client propose-edits
+```
+
+| Operation | Fields |
+| --- | --- |
+| `add_token` | `token` with a unique `id`, `name`, `x`, and `y`. Optional token fields are the same as for updates except `hp_delta`. New tokens default to a 1 × 1 ground footprint at altitude 0 and player visibility enabled. |
+| `update_token` | `token_id` and `changes` with any of `name`, `x`, `y`, `absolute_z_ft`, `support`, `hp`, `hp_delta`, `ac`, `footprint`, `visibility`, `portrait_asset_id`, and `portrait_crop`. |
+| `remove_token` | `token_id`. Removing the active token clears the active turn marker. |
+
+Altitude is in feet. Use `support` of `ground`, `terrain`, `air`, or `null` when changing how a token is supported. HP uses `current` and `max`. An update can set either or both, or use `hp_delta` against the current value. Footprint uses `w` (width) and `h` (depth) in squares. Visibility accepts `player` or `dm` for any of `token`, `name`, `portrait`, `hp`, `ac`, and `altitude`.
+
+Run `py -3.10 -m battleboard.bridge_client stage-portrait "path\to\portrait.png"` to upload a local file. Use the returned `portrait_asset_id` in an add or update operation. You can also reuse a portrait ID returned by `read`, clear it with `null`, or set a crop with `x` and `y` from 0 to 1 and `zoom` from 1 to 4. Replacement artwork inherits the previous portrait visibility by default. Explicit `visibility.portrait` can reveal or hide it. The CLI accepts normalized RGB/RGBA PNG directly and converts other PNG, JPEG, WebP, or GIF files when Pillow is installed.
+
 ### Local boundary
 
-- The bridge listens on 127.0.0.1 and accepts only authenticated reads, single horizontal move proposals, and status checks. Reads include arena dimensions, token IDs, names, positions, altitudes, and footprints. The DM editor has a separate listener for approval and rejection.
-- A proposal uses the current encounter and revision. A committed edit makes outstanding proposals stale. Unreviewed moves expire after 10 minutes and pending proposals end when the editor stops.
+- The bridge listens on 127.0.0.1 and accepts authenticated token reads, portrait staging, token proposals, and status checks. The DM editor has a separate listener for approval and rejection.
+- A proposal uses the current encounter and revision and can contain up to 24 token edits. A committed edit makes outstanding proposals stale. Unreviewed proposals and unused staged portraits expire after 10 minutes. The queue and staging end when the editor stops.
 - Retrying the same proposal with the same request UUID returns its receipt while retained. Reusing an ID with a different payload is rejected. Applied receipts can also be recovered from the bounded save history after restart.
-- Approval applies one validated move as an undoable edit. It preserves the token's altitude. A local client needs no editor session credential to queue or check a proposal.
+- Approval commits a validated batch as one undoable edit. If accepting every proposal would exceed the engine's 100-operation limit, submit smaller batches for approval.
 - This listener is for the trusted local desktop. Keep the DM listener local and separate from any future connector. A remote connection requires its own integration and verification.
 
 ## Future connected capabilities

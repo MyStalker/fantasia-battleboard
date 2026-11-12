@@ -12,6 +12,7 @@ from . import schema
 SAVE_VERSION = 1
 UNDO_LIMIT = 30
 HISTORY_LIMIT = 100
+MAX_BRIDGE_REQUEST_IDS = 16
 
 
 class SaveError(RuntimeError):
@@ -24,6 +25,13 @@ class SaveConflict(SaveError):
 
 class SaveFormatError(SaveError):
     """A save has invalid JSON or an invalid document shape."""
+
+
+def validate_bridge_request_ids(request_ids, path):
+    for index, request_id in schema.items(request_ids, path, MAX_BRIDGE_REQUEST_IDS):
+        schema.encounter_id(request_id, f"{path}[{index}]")
+    if len(request_ids) < 2 or len(set(request_ids)) != len(request_ids):
+        raise schema.ValidationError(f"{path}: expected at least two distinct proposal IDs")
 
 
 def validate_session(session):
@@ -41,7 +49,7 @@ def validate_session(session):
     previous = None
     for index, entry in schema.items(session["history"], "history", HISTORY_LIMIT):
         path = f"history[{index}]"
-        schema.fields(entry, path, {"type", "revision"}, {"request_id", "operations"})
+        schema.fields(entry, path, {"type", "revision"}, {"request_id", "operations", "bridge_request_ids"})
         kind = entry["type"]
         if kind not in ("batch", "undo", "redo", "recover"):
             raise schema.ValidationError(f"{path}.type: unknown history event")
@@ -51,8 +59,10 @@ def validate_session(session):
             raise schema.ValidationError(f"{path}.revision: invalid history sequence")
         previous = entry["revision"]
         if kind == "batch":
-            schema.fields(entry, path, {"type", "revision", "request_id", "operations"})
+            schema.fields(entry, path, {"type", "revision", "request_id", "operations"}, {"bridge_request_ids"})
             schema.identifier(entry["request_id"], f"{path}.request_id")
+            if "bridge_request_ids" in entry:
+                validate_bridge_request_ids(entry["bridge_request_ids"], f"{path}.bridge_request_ids")
             operations = schema.items(entry["operations"], f"{path}.operations", 100)
             if not entry["operations"]:
                 raise schema.ValidationError(f"{path}.operations: expected at least one operation")

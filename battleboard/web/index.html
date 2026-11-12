@@ -13,7 +13,7 @@
     <div class="history">
       <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)">Undo</button>
       <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)">Redo</button>
-      <button id="open-bridge" hidden>Bridge moves</button>
+      <button id="open-bridge" hidden>Bridge proposals</button>
       <button id="open-player" class="primary">Player preview</button>
     </div>
   </header>
@@ -151,12 +151,15 @@
   </dialog>
   <dialog id="bridge-dialog" aria-labelledby="bridge-title">
     <div class="player-header">
-      <h2 id="bridge-title">Bridge moves</h2>
+      <h2 id="bridge-title">Bridge proposals</h2>
       <button id="close-bridge" autofocus>Close</button>
     </div>
     <div id="bridge-proposals"></div>
     <p id="bridge-status" role="status"></p>
-    <div class="player-actions"><button id="refresh-bridge">Refresh proposals</button></div>
+    <div class="player-actions bridge-actions">
+      <button id="refresh-bridge">Refresh proposals</button>
+      <button id="accept-all-bridge" class="primary" disabled>Accept all proposals</button>
+    </div>
   </dialog>
 </body>
 </html>

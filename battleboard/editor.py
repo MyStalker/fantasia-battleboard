@@ -154,7 +154,7 @@ class BridgeHandler(LocalHandler):
         if (self.headers.get("Origin") is not None
                 or not secrets.compare_digest(self.headers.get("Authorization", "").encode(),
                                                self.server.authorization)):
-            raise RequestError(403, "Move bridge key required")
+            raise RequestError(403, "Battleboard bridge key required")
 
     def get(self, url):
         self.authorize()
@@ -168,9 +168,12 @@ class BridgeHandler(LocalHandler):
 
     def post(self, url):
         self.authorize()
-        if url.path != "/bridge/proposals":
+        if url.path == "/bridge/proposals":
+            self.send_json(200, self.server.bridge.propose(self.read_json(32 * 1024)))
+        elif url.path == "/bridge/portraits":
+            self.send_json(200, self.server.bridge.stage_portrait(self.read_body("image/png", MAX_BYTES)))
+        else:
             raise RequestError(404, "Unknown bridge route")
-        self.send_json(200, self.server.bridge.propose(self.read_json(4096)))
 
 
 class EditorHandler(LocalHandler):
@@ -190,8 +193,13 @@ class EditorHandler(LocalHandler):
                                  "bridge_enabled": self.server.bridge is not None})
         elif url.path == "/api/bridge-review" and self.server.bridge:
             if not self.has_editor_key():
-                raise RequestError(403, "Open the DM editor to review moves")
+                raise RequestError(403, "Open the DM editor to review proposals")
             self.send_json(200, {"proposals": self.server.bridge.pending()})
+        elif url.path == "/api/bridge-portrait" and self.server.bridge:
+            if not self.has_editor_key():
+                raise RequestError(403, "Open the DM editor to review portraits")
+            asset_id = parse_qs(url.query).get("id", [""])[0]
+            self.reply(200, self.server.bridge.preview_portrait(asset_id), "image/png")
         elif url.path == "/api/art":
             asset_id = parse_qs(url.query).get("id", [""])[0]
             asset = self.server.engine.snapshot()["assets"].get(asset_id)
@@ -213,9 +221,15 @@ class EditorHandler(LocalHandler):
             state = engine.submit(self.read_json())
         elif url.path == "/api/bridge-review" and self.server.bridge:
             body = self.read_json(4096)
-            fields(body, "move review", {"request_id", "decision"})
+            fields(body, "proposal review", {"request_id", "decision"})
             receipt = self.server.bridge.review(body["request_id"], body["decision"])
             self.send_json(200, {"proposal": receipt, "state": engine.snapshot()})
+            return
+        elif url.path == "/api/bridge-review-all" and self.server.bridge:
+            body = self.read_json(4096)
+            fields(body, "bulk review", {"request_ids"})
+            receipts = self.server.bridge.review_all(body["request_ids"])
+            self.send_json(200, {"proposals": receipts, "state": engine.snapshot()})
             return
         elif url.path == "/api/player-preview":
             body = self.read_json()
@@ -254,7 +268,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
-    parser.add_argument("--bridge-key-file", type=Path, help="Enable the local move bridge with this private key file")
+    parser.add_argument("--bridge-key-file", type=Path, help="Enable the local token bridge with this private key file")
     parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
     args = parser.parse_args()
     path = (args.file or Path("local-data", "demo.json" if args.demo else "encounter.json")).resolve()
@@ -266,16 +280,16 @@ def main():
             state = demo_encounter() if args.demo else new_encounter(18, 13)
             engine = EncounterEngine.create(path, state)
         with ExitStack() as stack:
-            bridge = MoveBridge(engine) if args.bridge_key_file else None
-            server = stack.enter_context(EditorServer(args.port, engine, path, bridge))
-            if bridge:
+            server = stack.enter_context(EditorServer(args.port, engine, path))
+            if args.bridge_key_file:
+                server.bridge = MoveBridge(engine, server.artwork)
                 bridge_key = open_bridge_key(args.bridge_key_file)
-                listener = stack.enter_context(BridgeServer(args.bridge_port, bridge, bridge_key))
-                thread = Thread(target=listener.serve_forever, name="battleboard-move-bridge", daemon=True)
+                listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key))
+                thread = Thread(target=listener.serve_forever, name="battleboard-bridge", daemon=True)
                 thread.start()
                 stack.callback(thread.join)
                 stack.callback(listener.shutdown)
-                print(f"Local move bridge is ready at http://{listener.authority}", flush=True)
+                print(f"Local token bridge is ready at http://{listener.authority}", flush=True)
             print(f"Battleboard is ready at {server.url}", flush=True)
             if args.open:
                 webbrowser.open(server.url)

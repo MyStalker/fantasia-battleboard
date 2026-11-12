@@ -6,7 +6,7 @@ from threading import RLock
 from . import schema
 from .operations import apply_operation, validate_envelope
 from .schema import ValidationError
-from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore
+from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_request_ids
 
 
 class RevisionConflict(ValidationError):
@@ -73,9 +73,12 @@ class EncounterEngine:
             raise RevisionConflict(expected_revision, current["revision"])
         return current
 
-    def submit(self, command):
+    def submit(self, command, *, bridge_request_ids=()):
         """Apply or preview a single batch. A preview returns the proposed state."""
         validate_envelope(command)
+        if bridge_request_ids:
+            bridge_request_ids = list(bridge_request_ids)
+            validate_bridge_request_ids(bridge_request_ids, "bridge_request_ids")
         with self._lock:
             current = self._current_at(command["expected_revision"])
             if command["encounter_id"] != current["encounter_id"]:
@@ -91,6 +94,8 @@ class EncounterEngine:
                 return candidate
             undo = (self._session["undo"] + [current])[-UNDO_LIMIT:]
             event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}
+            if bridge_request_ids:
+                event["bridge_request_ids"] = bridge_request_ids
             return self._commit(candidate, undo, [], event)
 
     def undo(self, *, expected_revision):

@@ -458,70 +458,177 @@ playerDialog.addEventListener("close", () => {
 
 const bridgeList = element("bridge-proposals");
 const bridgeStatus = element("bridge-status");
+const acceptAllBridge = element("accept-all-bridge");
+const refreshBridge = element("refresh-bridge");
+let displayedProposals = [];
 
-async function loadBridgeMoves() {
+const bridgeFields = {
+  name: "Name", x: "X", y: "Y", absolute_z_ft: "Altitude (ft)", support: "Support",
+  footprint: "Width × depth", hp: "HP (current / max)", ac: "AC", portrait: "Portrait",
+  "visibility.token": "Token visibility", "visibility.name": "Name visibility",
+  "visibility.portrait": "Portrait visibility", "visibility.hp": "HP visibility",
+  "visibility.ac": "AC visibility", "visibility.altitude": "Altitude visibility",
+  player_portrait: "Portrait in player view", active_turn: "Active turn",
+};
+
+function bridgeValue(field, value) {
+  if (field.startsWith("visibility.")) {
+    return value === "player" ? "Player" : value === "dm" ? "DM only" : "Hidden by default";
+  }
+  if (value === null) return "—";
+  if (field === "footprint") return `${value.w} × ${value.h}`;
+  if (field === "hp") return `${value.current ?? "—"} / ${value.max ?? "—"}`;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return String(value);
+}
+
+function showBridgePortrait(parent, label, portrait) {
+  const figure = document.createElement("figure");
+  const caption = document.createElement("figcaption");
+  caption.textContent = portrait ? label : `${label} · No portrait`;
+  figure.append(caption);
+  parent.append(figure);
+  if (!portrait) return;
+
+  fetch("/api/bridge-portrait?id=" + encodeURIComponent(portrait.id), {headers: {"X-Battleboard-Key": key}})
+    .then((response) => {
+      if (!response.ok) throw new Error("Portrait preview unavailable");
+      return response.blob();
+    })
+    .then(createImageBitmap)
+    .then((image) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 128;
+      canvas.setAttribute("aria-label", label + " portrait");
+      try {
+        drawPortrait(canvas.getContext("2d"), image, portrait.crop, 0, 0, canvas.width, canvas.height);
+        figure.prepend(canvas);
+      } finally {
+        image.close();
+      }
+    })
+    .catch(() => { caption.textContent += " · Preview unavailable"; });
+}
+
+function renderBridgeChange(change) {
+  const section = document.createElement("div");
+  section.className = "bridge-change";
+  const name = document.createElement("strong");
+  const verb = {create: "Create", delete: "Delete", update: "Edit"}[change.action];
+  name.textContent = `${verb} ${change.token_name}`;
+  name.title = change.token_id;
+  if (state.tokens.some((token) => token.id !== change.token_id && token.name === change.token_name)) {
+    name.textContent += ` (${change.token_id})`;
+  }
+  const details = document.createElement("ul");
+  for (const [field, label] of Object.entries(bridgeFields)) {
+    const values = change.fields[field];
+    if (!values || field === "portrait" || (field === "name" && change.action !== "update")) continue;
+    const before = bridgeValue(field, values.before);
+    const after = bridgeValue(field, values.after);
+    const item = document.createElement("li");
+    const value = change.action === "create" ? after : change.action === "delete" ? before : `${before} → ${after}`;
+    item.textContent = `${label} · ${value}`;
+    details.append(item);
+  }
+  section.append(name, details);
+  if (change.fields.portrait) {
+    const portraits = document.createElement("div");
+    portraits.className = "bridge-portraits";
+    if (change.action !== "create") showBridgePortrait(portraits, "Before", change.fields.portrait.before);
+    if (change.action !== "delete") showBridgePortrait(portraits, "After", change.fields.portrait.after);
+    section.append(portraits);
+  }
+  return section;
+}
+
+function setBridgeControls() {
+  refreshBridge.disabled = busy;
+  acceptAllBridge.disabled = busy || displayedProposals.length === 0;
+  for (const button of bridgeList.querySelectorAll("button")) button.disabled = busy;
+}
+
+async function loadBridgeProposals() {
   const {proposals} = await request("/api/bridge-review");
+  displayedProposals = proposals;
   bridgeList.replaceChildren();
   if (!proposals.length) {
-    bridgeList.append(document.createElement("p"));
-    bridgeList.firstChild.textContent = "No moves awaiting review.";
+    const empty = document.createElement("p");
+    empty.textContent = "No proposals awaiting review.";
+    bridgeList.append(empty);
   }
   for (const proposal of proposals) {
     const card = document.createElement("section");
     card.className = "bridge-proposal";
-    const name = document.createElement("strong");
-    name.textContent = proposal.token_name;
-    const description = document.createElement("p");
-    description.textContent = `(${proposal.from.x}, ${proposal.from.y}) → (${proposal.to.x}, ${proposal.to.y}) squares`;
+    card.append(...proposal.changes.map(renderBridgeChange));
     const actions = document.createElement("div");
     actions.className = "row";
-    for (const [decision, label] of [["approve", "Approve move"], ["reject", "Reject move"]]) {
+    for (const [decision, label] of [["approve", "Approve proposal"], ["reject", "Reject proposal"]]) {
       const button = document.createElement("button");
-      button.type = "button";
       button.textContent = label;
       if (decision === "approve") button.className = "primary";
-      button.addEventListener("click", () => reviewBridgeMove(proposal.request_id, decision));
+      button.addEventListener("click", () => reviewBridge("/api/bridge-review", {
+        request_id: proposal.request_id, decision,
+      }));
       actions.append(button);
     }
-    card.append(name, description, actions);
+    card.append(actions);
     bridgeList.append(card);
   }
+  setBridgeControls();
 }
 
-async function refreshBridgeMoves() {
-  bridgeStatus.textContent = "";
-  try {
-    await loadBridgeMoves();
-  } catch (error) {
-    bridgeStatus.textContent = error.message;
-  }
-}
-
-async function reviewBridgeMove(requestId, decision) {
+async function withBridgeControls(action) {
   if (busy) return;
   busy = true;
+  setBridgeControls();
   try {
-    const result = await request("/api/bridge-review", {request_id: requestId, decision});
-    state = result.state;
-    render();
-    const outcomes = {applied: "Move applied.", rejected: "Move rejected.",
-      stale: "The board changed. Ask for a fresh move.", expired: "This proposal expired. Ask for a fresh move."};
-    bridgeStatus.textContent = outcomes[result.proposal.status];
-    await loadBridgeMoves();
+    await action();
   } catch (error) {
     bridgeStatus.textContent = error.message;
   } finally {
     busy = false;
+    setBridgeControls();
   }
+}
+
+function refreshBridgeProposals() {
+  return withBridgeControls(async () => {
+    bridgeStatus.textContent = "";
+    await loadBridgeProposals();
+  });
+}
+
+function reviewBridge(path, body) {
+  return withBridgeControls(async () => {
+    try {
+      const result = await request(path, body);
+      state = result.state;
+      render();
+      const outcomes = {applied: "Proposal applied.", rejected: "Proposal rejected.",
+        stale: "The board changed. Ask for a fresh proposal.", expired: "This proposal expired. Ask for a fresh one."};
+      bridgeStatus.textContent = result.proposals
+        ? `Applied ${result.proposals.length} proposal${result.proposals.length === 1 ? "" : "s"}.`
+        : outcomes[result.proposal.status];
+    } catch (error) {
+      await loadBridgeProposals();
+      throw error;
+    }
+    await loadBridgeProposals();
+  });
 }
 
 element("open-bridge").addEventListener("click", () => {
   if (busy || bridgeDialog.open) return;
+  displayedProposals = [];
   bridgeList.replaceChildren();
   bridgeDialog.showModal();
-  refreshBridgeMoves();
+  refreshBridgeProposals();
 });
-element("refresh-bridge").addEventListener("click", refreshBridgeMoves);
+refreshBridge.addEventListener("click", refreshBridgeProposals);
+acceptAllBridge.addEventListener("click", () => reviewBridge("/api/bridge-review-all", {
+  request_ids: displayedProposals.map((proposal) => proposal.request_id),
+}));
 element("close-bridge").addEventListener("click", () => bridgeDialog.close());
 
 try {

@@ -98,7 +98,13 @@ button.danger { color: #ffc4b8; }
 #player-status:not(:empty) { margin: 12px 0; }
 #bridge-proposals { display: grid; gap: 8px; }
 .bridge-proposal { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
-.bridge-proposal p { margin: 4px 0 9px; }
+.bridge-change { margin: 4px 0 12px; overflow-wrap: anywhere; }
+.bridge-change ul { margin: 4px 0; padding-inline-start: 20px; }
+.bridge-portraits { display: flex; gap: 12px; margin: 6px 0; }
+.bridge-portraits figure { margin: 0; }
+.bridge-portraits canvas { display: block; width: 64px; height: 64px; border-radius: 6px; }
+.bridge-portraits figcaption { font-size: 12px; }
+.bridge-actions { position: sticky; bottom: 0; flex-wrap: wrap; padding: 8px 0 0; background: var(--surface); }
 #bridge-status:not(:empty) { margin: 12px 0; }
 @media (max-width: 730px) {
   main { height: auto; grid-template-columns: 1fr; grid-template-rows: minmax(360px, 57dvh) auto; }
