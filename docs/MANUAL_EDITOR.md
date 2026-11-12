@@ -26,12 +26,12 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Share a player map
 
-1. In **Tokens**, open **Player visibility** for each token you want to reveal. Check **Show token**, choose which details to include, and click **Save visibility**. An unnamed token without a visible portrait appears as a question mark. Altitude and flight share one control.
-2. In **Terrain**, check **Show region to players** and save the region. The exported region includes its elevation and appearance.
-3. In **Arena**, check **Show background to players** if the map artwork is safe to share. The whole image becomes visible, including any markings in the artwork. Replacing a background or portrait requires revealing the new artwork again.
+1. In **Tokens**, open **Player visibility** to choose which details to include, then click **Save visibility**. An unnamed token without a visible portrait appears as a question mark. Altitude and flight share one control.
+2. In **Terrain**, use **Show region to players** and save the region. The exported region includes its elevation and appearance.
+3. In **Arena**, use **Show background to players** to control whether the whole map image appears, including any markings in the artwork.
 4. Open **Player preview** and inspect the map. Click **Download PNG** to save the image displayed in the preview. Close and reopen the preview after making changes.
 
-Existing and new encounters default to private wherever visibility is unspecified. The preview fits the full arena and follows the Grid toggle. Large arenas can make labels too small to show at full-map scale. The downloaded file is a snapshot of what you approved when you opened the preview.
+New tokens and their details, new terrain, and first-time artwork uploads are visible by default. Existing items use their saved visibility settings. Artwork replacements and reuploads after clearing an image inherit the prior visibility choice. The preview fits the full arena and follows the Grid toggle. Large arenas can make labels too small to show at full-map scale. The downloaded file is a snapshot of what you approved when you opened the preview.
 
 ## Files and limits
 
