@@ -8,6 +8,7 @@ const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
 const arenaForm = element("arena-form");
 const terrainForm = element("terrain-form");
+const effectForm = element("effect-form");
 const cropForm = element("crop-form");
 const tokenSharing = element("token-sharing-form");
 const playerDialog = element("player-dialog");
@@ -17,6 +18,7 @@ const historyStatus = element("history-status");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
 const tokenStatShareFields = ["hp", "ac", "altitude"];
 let state, key, selectedToken, selectedTerrain, busy = false;
+let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 
 for (const form of [tokenForm, arenaForm, terrainForm, cropForm, tokenSharing]) {
@@ -33,6 +35,7 @@ const board = new Board(element("board"), {
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
   },
   artChanged: renderPortrait,
+  placeEffect: placeBurst,
   measured: (measurement, active) => {
     const output = element("ruler-distance");
     const unit = measurement.squares === 1 ? "movement square" : "movement squares";
@@ -113,6 +116,11 @@ function showPanel(name) {
     const active = button.dataset.panel === name;
     button.setAttribute("aria-pressed", active);
     element(button.dataset.panel).hidden = !active;
+  }
+  if (name !== "effects" && board.measureMode === "burst") setMeasureMode(null);
+  if (name === "effects" || board.effectOptions) {
+    board.effectOptions = name === "effects" ? effectOptions() : null;
+    board.draw();
   }
 }
 
@@ -259,6 +267,7 @@ function render() {
     terrainForm.elements.share_region.checked = classified(region, "terrain");
     updateRegionShape();
   }
+  renderEffects();
   board.update(state, selectedToken, selectedTerrain);
   renderPortrait();
 }
@@ -394,6 +403,72 @@ terrainForm.addEventListener("submit", (event) => {
 element("remove-terrain").addEventListener("click", () =>
   change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
 
+function effectOptions() {
+  const {radius_ft, highlight_tokens} = effectForm.elements;
+  if (!radius_ft.validity.valid) return null;
+  return {...(selectedEffect && {id: selectedEffect}),
+    radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked};
+}
+
+function renderEffects(reset = false) {
+  const effects = state?.effects ?? [];
+  const effect = effects.find(({id}) => id === selectedEffect);
+  if (effect || reset || selectedEffect) {
+    effectForm.elements.radius_ft.value = effect?.radius_ft ?? 20;
+    effectForm.elements.highlight_tokens.checked = effect?.highlight_tokens !== false;
+  }
+  selectedEffect = effect?.id ?? "";
+  const select = element("effect-list");
+  select.replaceChildren(new Option("New burst", ""), ...effects.map((item, index) =>
+    new Option(`Burst ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})`, item.id)));
+  select.value = selectedEffect;
+  element("remove-effect").hidden = !effect;
+  updateEffectButton();
+  board.effectOptions = element("effects").hidden ? null : effectOptions();
+}
+
+function updateEffectButton() {
+  const button = element("save-effect");
+  if (board.measureMode === "burst") button.textContent = "Cancel placement";
+  else button.textContent = selectedEffect ? "Save burst" : "Place burst";
+}
+
+function placeBurst(origin) {
+  if (!effectForm.reportValidity() || selectedEffect) return;
+  const effect = {id: crypto.randomUUID(), ...origin, ...effectOptions()};
+  return change([{type: "put_effect", effect}], "Burst placed", state.revision, () => {
+    selectedEffect = effect.id;
+    setMeasureMode(null);
+  });
+}
+
+element("effect-list").addEventListener("change", (event) => {
+  if (board.measureMode === "burst") setMeasureMode(null);
+  selectedEffect = event.target.value;
+  renderEffects(true);
+  board.draw();
+});
+effectForm.addEventListener("input", () => {
+  if (selectedEffect) draft = true;
+  board.effectOptions = effectOptions();
+  board.draw();
+});
+effectForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!state || busy) return;
+  if (selectedEffect) {
+    const effect = state.effects.find(({id}) => id === selectedEffect);
+    change([{type: "put_effect", effect: {...effect, ...effectOptions()}}], "Burst saved");
+  } else {
+    setMeasureMode(board.measureMode === "burst" ? null : "burst");
+  }
+});
+element("remove-effect").addEventListener("click", () =>
+  change([{type: "remove_effect", effect_id: selectedEffect}], "Burst removed", state.revision, () => {
+    selectedEffect = "";
+    renderEffects(true);
+  }));
+
 cropForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const {x, y, zoom} = values(cropForm, ["x", "y", "zoom"]);
@@ -508,6 +583,7 @@ document.addEventListener("keydown", (event) => {
 const measureHelp = {
   ruler: "Drag between squares. Shift-drag extends the path. Esc exits. Alt-drag pans.",
   range: "Click a source token, then a target. Esc exits. Alt-drag pans.",
+  burst: "Move to preview the burst. Click a grid intersection to place it. Esc cancels.",
 };
 
 function setMeasureMode(mode) {
@@ -517,6 +593,7 @@ function setMeasureMode(mode) {
     element(tool + "-distance").hidden = mode !== tool;
   }
   element("clear-ruler").hidden = mode !== "ruler";
+  updateEffectButton();
   element("board-help").textContent = measureHelp[mode] ??
     "Drag to move. Hover a character for reach. Alt-drag to pan.";
 }

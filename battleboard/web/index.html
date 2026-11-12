@@ -46,6 +46,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
+        <button type="button" data-panel="effects" aria-pressed="false">Effects</button>
       </nav>
       <section id="tokens" class="panel">
         <div class="section-head"><h2>Tokens</h2><div class="row">
@@ -148,6 +149,19 @@
           </div>
           <label class="toggle"><input name="share_region" type="checkbox"> Show region to players</label>
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
+        </form>
+      </section>
+      <section id="effects" class="panel" hidden>
+        <h2>Effects</h2>
+        <label class="sr-only" for="effect-list">Selected effect</label>
+        <select id="effect-list"><option value="">New burst</option></select>
+        <form id="effect-form">
+          <label>Radius · ft<input name="radius_ft" type="number" value="20" min=".001" max="200000000" step="any" required></label>
+          <label class="toggle"><input name="highlight_tokens" type="checkbox" checked> Highlight touched tokens</label>
+          <div class="row">
+            <button id="save-effect" type="submit" class="primary">Place burst</button>
+            <button id="remove-effect" type="button" class="danger" hidden>Remove burst</button>
+          </div>
         </form>
       </section>
       <div class="status" id="status" role="status" aria-live="polite"></div>

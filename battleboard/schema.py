@@ -196,6 +196,16 @@ def validate_arena(arena, assets):
     asset_reference(arena.get("background_asset_id"), assets, "background", "arena.background_asset_id")
 
 
+def validate_effect(effect, path, arena):
+    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens"})
+    identifier(effect["id"], f"{path}.id")
+    integer(effect["x"], f"{path}.x", 0, arena["width_squares"])
+    integer(effect["y"], f"{path}.y", 0, arena["height_squares"])
+    number(effect["radius_ft"], f"{path}.radius_ft", 0.001, 2 * MAX_SQUARES**2)
+    if type(effect.get("highlight_tokens", True)) is not bool:
+        raise ValidationError(f"{path}.highlight_tokens: expected a boolean")
+
+
 def validate_combat(combat, token_ids):
     fields(combat, "combat", {"round", "turn_token_id"})
     if combat["round"] is not None:
@@ -213,7 +223,7 @@ def validate_state(state):
     if isinstance(state, dict) and "schema_version" in state:
         version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"})
+                            "assets", "terrain", "tokens", "combat"}, {"effects"})
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
 
@@ -233,6 +243,14 @@ def validate_state(state):
         if region["id"] in terrain_ids:
             raise ValidationError(f"{path}.id: duplicate terrain ID")
         terrain_ids.add(region["id"])
+
+    effect_ids = set()
+    for index, effect in items(state.get("effects", []), "effects", 1_000):
+        path = f"effects[{index}]"
+        validate_effect(effect, path, arena)
+        if effect["id"] in effect_ids:
+            raise ValidationError(f"{path}.id: duplicate effect ID")
+        effect_ids.add(effect["id"])
 
     token_ids = set()
     for index, token in items(state["tokens"], "tokens", 1_000):

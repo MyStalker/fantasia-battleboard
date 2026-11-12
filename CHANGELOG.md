@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Burst effects
+
+- Added saved burst templates with live previews, editable radii, and red highlights for overlapping tokens. Each burst has its own highlight toggle, on by default.
+
 ## Unreleased - Token range and reach
 
 - Hover over a character to see its melee reach, configurable up to 50 feet.

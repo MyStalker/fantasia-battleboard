@@ -1,6 +1,7 @@
 import {renderBoard} from "./renderer.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
+import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -13,7 +14,7 @@ function placeAxis(value, delta, size, limit, center, snap) {
 }
 
 export class Board {
-  constructor(canvas, {select, move, artChanged, measured, rangeMeasured}) {
+  constructor(canvas, {select, move, artChanged, measured, rangeMeasured, placeEffect}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.select = select;
@@ -21,6 +22,8 @@ export class Board {
     this.artChanged = artChanged;
     this.measured = measured;
     this.rangeMeasured = rangeMeasured;
+    this.placeEffect = placeEffect;
+    this.effectOptions = null;
     this.ruler = [];
     this.rangeTokens = [];
     this.measureMode = null;
@@ -36,7 +39,7 @@ export class Board {
     canvas.addEventListener("pointermove", (event) => this.drag(event));
     canvas.addEventListener("pointerleave", () => {
       this.hoverPoint = null;
-      if (this.hoveredToken) this.draw();
+      if (this.hoveredToken || this.measureMode === "burst") this.draw();
     });
     canvas.addEventListener("pointerup", (event) => this.end(event, true));
     canvas.addEventListener("pointercancel", (event) => this.end(event, false));
@@ -117,6 +120,17 @@ export class Board {
     return true;
   }
 
+  effectsForView(view) {
+    const settings = this.effectOptions;
+    const effects = (this.state.effects ?? []).map((effect) =>
+      effect.id === settings?.id ? {...effect, ...settings} : effect);
+    if (this.measureMode === "burst" && !this.pointer && this.hoverPoint && settings) {
+      const origin = burstOrigin(this.hoverPoint, view);
+      if (origin) effects.push({...settings, ...origin});
+    }
+    return effects;
+  }
+
   changeZoom(factor, anchor) {
     if (!this.state) return;
     const view = this.view();
@@ -142,16 +156,34 @@ export class Board {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const arena = this.state.arena;
     const [source, target] = this.rangeTokens.map((id) => this.state.tokens.find((token) => token.id === id));
-    const hovered = this.hoverPoint && !this.pointer && this.measureMode !== "ruler"
+    const hovered = this.hoverPoint && !this.pointer && this.measureMode !== "ruler" && this.measureMode !== "burst"
       ? this.tokenAt(this.hoverPoint, view) : null;
     this.hoveredToken = hovered?.id ?? null;
     const reachToken = !this.pointer ? source ?? hovered : null;
     const showReach = reachToken && reachToken.kind !== "object";
+    const effects = this.effectsForView(view);
+    const activeEffects = effects.filter((effect) => effect.highlight_tokens !== false);
+    const highlightedTokens = new Set();
+    if (activeEffects.length) {
+      for (const token of this.state.tokens) {
+        const position = this.dragPosition("token", token.id);
+        const footprint = position ? {...token, ...position} : token;
+        if (activeEffects.some((effect) => touchesBurst(footprint, effect, arena.feet_per_square))) {
+          highlightedTokens.add(token.id);
+        }
+      }
+    }
     renderBoard(ctx, this.state, view, {
       image: (id) => this.image(id), grid: this.grid, tokens: this.orderedTokens(),
       selected: source?.id ?? this.selected ?? null, selectedTerrain: this.selectedTerrain ?? null,
       dragPosition: (kind, id) => this.dragPosition(kind, id),
-      drawOverlay: showReach ? () => drawReach(ctx, reachToken, arena, view) : undefined,
+      highlightedTokens,
+      drawOverlay: () => {
+        if (showReach) drawReach(ctx, reachToken, arena, view);
+        for (const effect of effects) {
+          drawBurst(ctx, effect, arena, view, !effect.id || effect.id === this.effectOptions?.id);
+        }
+      },
     });
     if (showReach) {
       const position = {x: view.left + reachToken.x * view.unit,
@@ -211,6 +243,11 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
+    if (this.measureMode === "burst" && !event.altKey) {
+      const origin = burstOrigin(start, view);
+      if (origin) this.placeEffect(origin);
+      return;
+    }
     if (this.measureMode === "ruler" && !event.altKey) {
       const point = rulerPoint(start, view);
       if (!point) return;
@@ -242,6 +279,10 @@ export class Board {
     if (!pointer) {
       if (!this.state || this.measureMode === "ruler" || event.pointerType === "touch") return;
       this.hoverPoint = this.point(event);
+      if (this.measureMode === "burst") {
+        this.draw();
+        return;
+      }
       const hovered = this.tokenAt(this.hoverPoint, this.view())?.id ?? null;
       if (hovered !== this.hoveredToken) this.draw();
       return;
