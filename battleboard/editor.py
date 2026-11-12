@@ -4,12 +4,15 @@ import argparse
 import json
 import secrets
 import webbrowser
+from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
+from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
 from .player_view import player_view
 from .schema import ValidationError, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
@@ -52,16 +55,25 @@ class RequestError(ValueError):
 
 
 class EditorServer(ThreadingHTTPServer):
-    def __init__(self, port, engine, save_path):
+    def __init__(self, port, engine, save_path, bridge=None):
         super().__init__(("127.0.0.1", port), EditorHandler)
         self.engine = engine
+        self.bridge = bridge
         self.artwork = Artwork(save_path.with_name(save_path.name + ".assets"))
         self.session_key = secrets.token_urlsafe(24)
         self.authority = f"127.0.0.1:{self.server_port}"
         self.url = f"http://{self.authority}"
 
 
-class EditorHandler(BaseHTTPRequestHandler):
+class BridgeServer(ThreadingHTTPServer):
+    def __init__(self, port, bridge, key):
+        super().__init__(("127.0.0.1", port), BridgeHandler)
+        self.bridge = bridge
+        self.authorization = f"Bearer {key}".encode()
+        self.authority = f"127.0.0.1:{self.server_port}"
+
+
+class LocalHandler(BaseHTTPRequestHandler):
     def setup(self):
         self.request.settimeout(15)
         super().setup()
@@ -99,8 +111,8 @@ class EditorHandler(BaseHTTPRequestHandler):
             raise RequestError(400, "Request ended before the full body arrived")
         return raw
 
-    def read_json(self):
-        raw = self.read_body("application/json", MAX_JSON)
+    def read_json(self, maximum=MAX_JSON):
+        raw = self.read_body("application/json", maximum)
         try:
             return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
                               parse_constant=reject_constant)
@@ -118,10 +130,10 @@ class EditorHandler(BaseHTTPRequestHandler):
             if self.headers.get_all("Host") != [self.server.authority]:
                 raise RequestError(403, "Use the editor's printed localhost address")
             action(urlsplit(self.path))
-        except RequestError as error:
+        except (RequestError, BridgeError) as error:
             self.send_json(error.status, {"error": str(error)})
         except RevisionConflict as error:
-            self.send_json(409, {"error": str(error), "state": self.server.engine.snapshot()})
+            self.send_json(409, self.revision_error(error))
         except SaveConflict as error:
             self.send_json(409, {"error": f"{error}. Reopen the editor if another process changed the save."})
         except ValidationError as error:
@@ -133,12 +145,53 @@ class EditorHandler(BaseHTTPRequestHandler):
         except OSError:
             self.send_json(500, {"error": "The editor could not access a local file"})
 
+    def revision_error(self, error):
+        return {"error": str(error)}
+
+
+class BridgeHandler(LocalHandler):
+    def authorize(self):
+        if (self.headers.get("Origin") is not None
+                or not secrets.compare_digest(self.headers.get("Authorization", "").encode(),
+                                               self.server.authorization)):
+            raise RequestError(403, "Move bridge key required")
+
+    def get(self, url):
+        self.authorize()
+        bridge = self.server.bridge
+        if url.path == "/bridge/state":
+            self.send_json(200, bridge.read())
+        elif url.path.startswith("/bridge/proposals/"):
+            self.send_json(200, bridge.status(url.path.removeprefix("/bridge/proposals/")))
+        else:
+            raise RequestError(404, "Unknown bridge route")
+
+    def post(self, url):
+        self.authorize()
+        if url.path != "/bridge/proposals":
+            raise RequestError(404, "Unknown bridge route")
+        self.send_json(200, self.server.bridge.propose(self.read_json(4096)))
+
+
+class EditorHandler(LocalHandler):
+    def revision_error(self, error):
+        return {"error": str(error), "state": self.server.engine.snapshot()}
+
+    def has_editor_key(self):
+        return secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
+                                      self.server.session_key.encode())
+
     def get(self, url):
         if url.path in STATIC:
             name, mime = STATIC[url.path]
             self.reply(200, (WEB / name).read_bytes(), mime)
         elif url.path == "/api/state":
-            self.send_json(200, {"state": self.server.engine.snapshot(), "key": self.server.session_key})
+            self.send_json(200, {"state": self.server.engine.snapshot(), "key": self.server.session_key,
+                                 "bridge_enabled": self.server.bridge is not None})
+        elif url.path == "/api/bridge-review" and self.server.bridge:
+            if not self.has_editor_key():
+                raise RequestError(403, "Open the DM editor to review moves")
+            self.send_json(200, {"proposals": self.server.bridge.pending()})
         elif url.path == "/api/art":
             asset_id = parse_qs(url.query).get("id", [""])[0]
             asset = self.server.engine.snapshot()["assets"].get(asset_id)
@@ -153,13 +206,17 @@ class EditorHandler(BaseHTTPRequestHandler):
             raise RequestError(404, "Page not found")
 
     def post(self, url):
-        if (self.headers.get_all("Origin") != [self.server.url]
-                or not secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
-                                               self.server.session_key.encode())):
+        if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.server.engine
         if url.path == "/api/commands":
             state = engine.submit(self.read_json())
+        elif url.path == "/api/bridge-review" and self.server.bridge:
+            body = self.read_json(4096)
+            fields(body, "move review", {"request_id", "decision"})
+            receipt = self.server.bridge.review(body["request_id"], body["decision"])
+            self.send_json(200, {"proposal": receipt, "state": engine.snapshot()})
+            return
         elif url.path == "/api/player-preview":
             body = self.read_json()
             fields(body, "player preview", {"encounter_id", "expected_revision"})
@@ -197,6 +254,8 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
+    parser.add_argument("--bridge-key-file", type=Path, help="Enable the local move bridge with this private key file")
+    parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
     args = parser.parse_args()
     path = (args.file or Path("local-data", "demo.json" if args.demo else "encounter.json")).resolve()
     try:
@@ -206,14 +265,24 @@ def main():
             path.parent.mkdir(parents=True, exist_ok=True)
             state = demo_encounter() if args.demo else new_encounter(18, 13)
             engine = EncounterEngine.create(path, state)
-        with EditorServer(args.port, engine, path) as server:
+        with ExitStack() as stack:
+            bridge = MoveBridge(engine) if args.bridge_key_file else None
+            server = stack.enter_context(EditorServer(args.port, engine, path, bridge))
+            if bridge:
+                bridge_key = open_bridge_key(args.bridge_key_file)
+                listener = stack.enter_context(BridgeServer(args.bridge_port, bridge, bridge_key))
+                thread = Thread(target=listener.serve_forever, name="battleboard-move-bridge", daemon=True)
+                thread.start()
+                stack.callback(thread.join)
+                stack.callback(listener.shutdown)
+                print(f"Local move bridge is ready at http://{listener.authority}", flush=True)
             print(f"Battleboard is ready at {server.url}", flush=True)
             if args.open:
                 webbrowser.open(server.url)
             server.serve_forever()
     except KeyboardInterrupt:
         return
-    except (SaveError, ValidationError, OSError, OverflowError) as error:
+    except (SaveError, ValueError, OSError, OverflowError) as error:
         parser.exit(1, f"Battleboard could not start: {error}\n")
 
 

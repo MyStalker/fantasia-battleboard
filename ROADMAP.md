@@ -8,13 +8,13 @@
 | 1. State engine | Implemented and tested | Versioned schema, validation, operations, JSON persistence, asset references | Unit tests for movement, rollback, revisions, serialization |
 | 2. Manual editor | Implemented and tested | Map backgrounds, zoom/pan, portrait tokens, crop, drag, HP/AC/altitude | End-to-end UI + persistence checks |
 | 3. PNG projection | Implemented and tested | DM/player visibility rules, player preview, sanitized PNG export | Negative secret-leak and image fidelity tests |
-| 4. Connected bridge | Approved goal, not implemented | Restricted API, authentication, safe remote connector, batch updates, synchronization | Verified local AND actual ChatGPT round-trip tests |
+| 4. Connected bridge | Local single-move workflow verified in ChatGPT Work | Restricted API, authentication, DM review, remote connector, batch updates | Verified local and remote ChatGPT round trips |
 | 5. Tactics | Approved goal, not implemented | Movement/range/reach/AoE, PF1e diagonals, 3D side view, initiative and durations | Pathfinder fixtures and edge-case tests |
 | 6. Hardening | Approved goal, not implemented | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
 
 ## Recommended next development step
 
-Define the connected bridge's command scope, authentication, and DM approval flow before adding a transport. Verify the restricted local command path, then verify an actual ChatGPT round trip. Use Chat High for access decisions and Work GPT-6.1 Sol High for implementation and verification.
+Verify the first move with the DM's own opt-in encounter when ready. For a remote ChatGPT app, plan a dedicated MCP adapter and test its authentication and tool access before connecting it. Use Chat High for access decisions and Work GPT-6.1 Sol High for implementation and verification.
 
 ## Branch and merge policy
 

@@ -13,6 +13,7 @@
     <div class="history">
       <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)">Undo</button>
       <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)">Redo</button>
+      <button id="open-bridge" hidden>Bridge moves</button>
       <button id="open-player" class="primary">Player preview</button>
     </div>
   </header>
@@ -147,6 +148,15 @@
     <div class="player-actions">
       <a id="download-player" class="primary" download="fantasia-battleboard.png" hidden>Download PNG</a>
     </div>
+  </dialog>
+  <dialog id="bridge-dialog" aria-labelledby="bridge-title">
+    <div class="player-header">
+      <h2 id="bridge-title">Bridge moves</h2>
+      <button id="close-bridge" autofocus>Close</button>
+    </div>
+    <div id="bridge-proposals"></div>
+    <p id="bridge-status" role="status"></p>
+    <div class="player-actions"><button id="refresh-bridge">Refresh proposals</button></div>
   </dialog>
 </body>
 </html>

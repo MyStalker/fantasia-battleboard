@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased — Player preview and export
+## Unreleased — Local move bridge
+
+- Added an opt-in localhost listener for reading token positions and proposing one horizontal move.
+- Added DM review in the editor, revision checks, duplicate request handling, and applied move receipts.
+
+## Player preview and export
 
 - Enabled player visibility by default for new editor items and token details. Artwork replacements honor the prior visibility choice.
 

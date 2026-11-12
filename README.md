@@ -26,6 +26,8 @@ The editor runs locally and saves after each committed edit. See the [manual edi
 
 Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download the exact PNG you can share with a player.
 
+Use the [local move bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-move-bridge) to queue a single token move from ChatGPT Work for approval in the DM editor.
+
 ## State engine
 
 Use Python 3.10 or newer. From the repository root, run `py -3.10 -m unittest discover -s tests -v` on Windows. The [state engine guide](docs/STATE_ENGINE.md) documents the Python API, commands, and recovery procedure.

@@ -17,6 +17,7 @@ body { margin: 0; }
 }
 .brand, .history, .row, .section-head, .view-tools { display: flex; align-items: center; gap: 8px; }
 .brand { gap: 11px; }
+.history { flex-wrap: wrap; }
 .brand span { color: var(--accent); font-size: 25px; }
 h1 { font-size: 19px; letter-spacing: -.02em; margin: 0; }
 h2 { font-size: 20px; margin: 0; }
@@ -84,16 +85,21 @@ button.danger { color: #ffc4b8; }
 .status { margin-top: auto; padding: 10px 18px; min-height: 38px; border-top: 1px solid var(--line); font-size: 13px; color: var(--accent); }
 .status.error { color: #ffc4b8; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; }
-#player-dialog {
+#player-dialog, #bridge-dialog {
   width: min(100% - 24px, 525px); max-height: calc(100dvh - 24px);
   padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
 #player-dialog::backdrop { background: #10191d; }
+#bridge-dialog::backdrop { background: #10191dcc; }
 .player-header, .player-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .player-actions { justify-content: flex-end; }
 .player-actions a { padding: 8px 12px; border-radius: 6px; text-decoration: none; font-size: 13px; }
 #player-image { display: block; max-width: 100%; max-height: max(160px, calc(100dvh - 160px)); margin: 12px auto; object-fit: contain; }
 #player-status:not(:empty) { margin: 12px 0; }
+#bridge-proposals { display: grid; gap: 8px; }
+.bridge-proposal { padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.bridge-proposal p { margin: 4px 0 9px; }
+#bridge-status:not(:empty) { margin: 12px 0; }
 @media (max-width: 730px) {
   main { height: auto; grid-template-columns: 1fr; grid-template-rows: minmax(360px, 57dvh) auto; }
   .top { padding-inline: 14px; }

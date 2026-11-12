@@ -16,3 +16,4 @@ local-data/
 secrets/
 exports/
 *.sqlite3
+*.bridge-key
