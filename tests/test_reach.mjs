@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {measureRange, rangeIsWithinReach, reachRows, tokenSquares} from "../battleboard/web/reach.js";
+
+const arena = {width_squares: 30, height_squares: 25, feet_per_square: 5};
+const token = (x, y, w = 1, h = 1, reach_ft = 5) => ({x, y, footprint: {w, h}, reach_ft});
+const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x && x <= row.right);
+
+test("range measures from the nearest squares of rectangular and overlapping footprints", () => {
+  const source = token(6, 8, 2, 4);
+  const target = token(11, 8.5, 2, 1);
+  const measurement = measureRange(source, target, arena);
+  assert.equal(measurement.feet, 20);
+  assert.deepEqual(measurement.segments[0].from, {x: 6.5, y: 8.5});
+  assert.deepEqual(measurement.segments[0].to, {x: 10.5, y: 8.5});
+  assert.equal(measureRange(target, source, arena).feet, 20);
+  assert.equal(measureRange(source, token(6.5, 8.5), arena).feet, 0);
+});
+
+test("off-grid footprints round to whole squares and stay within the map", () => {
+  assert.deepEqual(tokenSquares(token(5.49, 6.51), arena), {left: 5, right: 5, top: 6, bottom: 6});
+  assert.deepEqual(tokenSquares(token(29.3, 24.4, 1.4, 1.2), arena), {left: 28, right: 29, top: 23, bottom: 24});
+});
+
+test("natural reach includes the Paizo second-diagonal exception on a five-foot grid", () => {
+  for (const reach of [5, 10, 12, 15]) {
+    const source = token(8, 8, 2, 2, reach);
+    const target = token(10.5, 10.5);
+    const measurement = measureRange(source, target, arena);
+    assert.equal(measurement.feet, 15);
+    assert.equal(rangeIsWithinReach(source, measurement, arena), reach >= 10);
+    const rows = [...reachRows(source, arena)];
+    assert.equal(covered(rows, 10, 10), reach >= 10);
+    assert.equal(covered(rows, 9, 9), true);
+    assert.equal(covered(rows, 8, 8), false);
+  }
+});
+
+test("fifty-foot reach extends ten squares from the edge and clips to the arena", () => {
+  const source = token(6, 8, 2, 2, 50);
+  const rows = [...reachRows(source, arena)];
+  assert.equal(covered(rows, 16, 8), true);
+  assert.equal(covered(rows, 17, 8), false);
+  assert.equal(covered(rows, 0, 8), true);
+  assert.ok(rows.every(({y, left, right}) => y >= 0 && y < 25 && left >= 0 && right < 30));
+  const target = token(16.5, 8.5);
+  const distance = measureRange(source, target, arena);
+  assert.equal(distance.feet, 50);
+  assert.equal(rangeIsWithinReach(source, distance, arena), true);
+});
+
+test("zero reach uses the occupied square and custom grid scales use their own feet per square", () => {
+  assert.deepEqual([...reachRows(token(4.5, 4.5, 1, 1, 0), arena)], [{y: 4, left: 4, right: 4}]);
+  const scaled = {...arena, feet_per_square: 2.5};
+  const source = token(4.5, 4.5, 1, 1, 5), target = token(6.5, 6.5);
+  const distance = measureRange(source, target, scaled);
+  assert.equal(distance.feet, 7.5);
+  assert.equal(rangeIsWithinReach(source, distance, scaled), false);
+  assert.equal(covered([...reachRows(source, scaled)], 6, 6), false);
+});

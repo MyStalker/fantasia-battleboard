@@ -26,7 +26,7 @@ export function tokenOutline(ctx, kind, x, y, width, height) {
 
 export function renderBoard(ctx, state, view, {
   image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
-  dragPosition = () => null, labelScale = 1,
+  dragPosition = () => null, drawOverlay, labelScale = 1,
 }) {
   const {width, height, unit, left, top, columns, rows} = view;
   ctx.clearRect(0, 0, width, height);
@@ -61,6 +61,7 @@ export function renderBoard(ctx, state, view, {
       else drawLabel(ctx, label, x + 5, y + 6, "left", w - 10, width, labelScale);
     }
   }
+  drawOverlay?.();
   if (grid && unit >= 7) drawGrid(ctx, {width, height, unit, left, top, columns, rows});
   ctx.restore();
   ctx.strokeStyle = "#6a8186";

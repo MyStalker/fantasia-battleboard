@@ -5,7 +5,7 @@ from .schema import ValidationError
 
 
 MAX_OPERATIONS = 100
-GAME_FIELDS = {"hp", "ac", "conditions", "initiative"}
+GAME_FIELDS = {"hp", "ac", "reach_ft", "conditions", "initiative"}
 
 
 def validate_envelope(command):

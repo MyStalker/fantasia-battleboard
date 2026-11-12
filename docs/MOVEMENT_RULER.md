@@ -6,7 +6,15 @@ Use **Clear ruler** to begin a fresh route, or press **Escape** to leave ruler m
 
 The ruler measures horizontal grid distance using the arena's feet-per-square setting. At the default scale, successive diagonals cost 5, 10, 5, 10 feet. Straight legs and turns preserve the diagonal count throughout the route. A new route starts with the first diagonal. The DM accounts for movement already spent earlier in the turn, terrain costs, obstacles, and altitude.
 
-Character footprint, reach, line of sight, collision, flight, and area templates belong to subsequent tactical work. Ruler points represent selected squares. Measuring changes the editor view. The ruler clears on reload or arena resizing. Player previews and exported PNGs use the player renderer and visibility settings.
+Ruler points represent selected squares. The ruler clears on reload or arena resizing. Player previews and exported PNGs use the player renderer and visibility settings.
+
+## Range and reach
+
+Hover over a character to see its natural melee reach. Set **Reach · ft** in **Combat stats** and save the token. Characters start at 5 feet and accept values from 0 to 50 feet. Set a creature's reach to match its stat block.
+
+Click **Range**, then click a source and a target. The line joins their nearest occupied squares. With a character as the source, its reach stays highlighted while you pick a target and the footer reports whether the target is within reach. Click again to start a new measurement, click an empty square to clear it, or press **Escape** to exit.
+
+Both tools measure horizontally. For freely positioned tokens, the editor rounds the footprint up to whole squares and places that footprint as close to the token center as the grid allows. The DM handles altitude, cover, and reach weapon restrictions. The reach overlay includes the second diagonal for 10 feet of reach on a 5-foot grid, as specified by [Paizo's reach FAQ](https://paizo.com/paizo/faq/v5748nruor1fm?a=v5748eaic9qda).
 
 ## Rules reference
 
@@ -19,6 +27,7 @@ From the repository root, run the existing Python checks and the ruler fixtures 
 ```powershell
 py -3.10 -m unittest discover -s tests -v
 node --test tests/test_ruler.mjs
+node --test tests/test_reach.mjs
 ```
 
 The fixtures cover cardinal movement, alternating diagonals in both directions, mixed paths, turns, duplicate waypoints, retraced paths, custom scale, and endpoint placement under pan and zoom. Browser checks cover measuring over tokens, extending and clearing a route, cancellation, ordinary movement after exit, and player preview.

@@ -16,6 +16,7 @@ SCHEMA_VERSION = 1
 MAX_REVISION = 2**53 - 1
 MAX_SQUARES = 10_000
 MAX_ELEVATION = 100_000
+MAX_REACH_FT = 50
 ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 FILENAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,126}[A-Za-z0-9]")
 WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
@@ -27,7 +28,7 @@ ARENA_OPTIONAL = {"background_asset_id", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
 TOKEN_OPTIONAL = {"kind", "hide_name", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "conditions", "initiative", "support", "visibility"}
+                  "reach_ft", "conditions", "initiative", "support", "visibility"}
 
 
 def fields(value, path, required, optional=()):
@@ -129,6 +130,8 @@ def validate_token(token, path, arena, assets):
         raise ValidationError(f"{path}.kind: expected 'character' or 'object'")
     if type(token.get("hide_name", False)) is not bool:
         raise ValidationError(f"{path}.hide_name: expected a boolean")
+    if "reach_ft" in token:
+        number(token["reach_ft"], f"{path}.reach_ft", 0, MAX_REACH_FT)
     width, height = arena["width_squares"], arena["height_squares"]
     footprint = token["footprint"]
     fields(footprint, f"{path}.footprint", {"w", "h"})

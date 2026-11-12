@@ -2,6 +2,7 @@ import {Board} from "./board.js";
 import {makePlayerPng} from "./player.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
+import {DEFAULT_REACH_FT} from "./reach.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -38,6 +39,15 @@ const board = new Board(element("board"), {
     const text = active ? `PF1e ${formatDistance(measurement.feet)} · ${measurement.squares} ${unit}` : "";
     if (output.textContent !== text) output.textContent = text;
     element("clear-ruler").disabled = !active;
+  },
+  rangeMeasured: (measurement, withinReach, hasSource) => {
+    const output = element("range-distance");
+    let text = hasSource ? "Select a target" : "";
+    if (measurement) {
+      text = `Range ${formatDistance(measurement.feet)}`;
+      if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
+    }
+    if (output.textContent !== text) output.textContent = text;
   },
 });
 
@@ -159,7 +169,7 @@ function updateTokenKind() {
   element("object-hide-name").hidden = !object;
   tokenForm.elements.hide_name.disabled = !object;
   for (const id of ["token-altitude", "token-support", "token-combat"]) element(id).hidden = object;
-  for (const field of ["z", "support", "hp", "max", "ac"]) tokenForm.elements[field].disabled = object;
+  for (const field of ["z", "support", "hp", "max", "ac", "reach_ft"]) tokenForm.elements[field].disabled = object;
   renderPortrait();
 }
 
@@ -212,6 +222,7 @@ function render() {
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
   element("ruler").disabled = false;
+  element("range").disabled = false;
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("empty-tokens").hidden = Boolean(token);
   tokenForm.hidden = element("portrait-tools").hidden = !token;
@@ -219,7 +230,7 @@ function render() {
   if (token) {
     assign(tokenForm, {name: token.name, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
       w: token.footprint.w, h: token.footprint.h, support: token.support,
-      hp: token.hp?.current, max: token.hp?.max, ac: token.ac});
+      hp: token.hp?.current, max: token.hp?.max, ac: token.ac, reach_ft: token.reach_ft ?? DEFAULT_REACH_FT});
     tokenForm.elements.hide_name.checked = token.hide_name === true;
     cropForm.hidden = !token.portrait_asset_id;
     assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
@@ -287,15 +298,15 @@ element("add-object").addEventListener("click", () => addToken("object"));
 tokenForm.elements.kind.addEventListener("change", updateTokenKind);
 tokenForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const {name, kind, x, y, z, w, h, support, hp, max, ac} =
-    values(tokenForm, ["name", "kind", "x", "y", "z", "w", "h", "support", "hp", "max", "ac"]);
+  const {name, kind, x, y, z, w, h, support, hp, max, ac, reach_ft} =
+    values(tokenForm, ["name", "kind", "x", "y", "z", "w", "h", "support", "hp", "max", "ac", "reach_ft"]);
   const object = kind === "object";
   const position = {x, y, z_ft: object ? currentToken().absolute_z_ft : z, footprint: {w, h}};
   if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
     position};
   const properties = object ? {name, kind, hide_name: tokenForm.elements.hide_name.checked}
-    : {name, kind, hp: {current: hp, max}, ac};
+    : {name, kind, hp: {current: hp, max}, ac, reach_ft};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 
@@ -494,21 +505,29 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (!event.repeat) element(action).click();
 });
-function setRulerMode(enabled) {
-  if (!board.setRulerMode(enabled)) return;
-  element("ruler").setAttribute("aria-pressed", enabled);
-  element("clear-ruler").hidden = !enabled;
-  element("ruler-distance").hidden = !enabled;
-  element("board-help").textContent = enabled
-    ? "Drag between squares. Shift-drag extends the path. Esc exits. Alt-drag pans."
-    : "Drag tokens or regions to move them. Alt-drag to pan anywhere.";
+const measureHelp = {
+  ruler: "Drag between squares. Shift-drag extends the path. Esc exits. Alt-drag pans.",
+  range: "Click a source token, then a target. Esc exits. Alt-drag pans.",
+};
+
+function setMeasureMode(mode) {
+  if (!board.setMeasureMode(mode)) return;
+  for (const tool of ["ruler", "range"]) {
+    element(tool).setAttribute("aria-pressed", mode === tool);
+    element(tool + "-distance").hidden = mode !== tool;
+  }
+  element("clear-ruler").hidden = mode !== "ruler";
+  element("board-help").textContent = measureHelp[mode] ??
+    "Drag to move. Hover a character for reach. Alt-drag to pan.";
 }
 
-element("ruler").addEventListener("click", () => setRulerMode(!board.rulerMode));
+for (const tool of ["ruler", "range"]) {
+  element(tool).addEventListener("click", () => setMeasureMode(board.measureMode === tool ? null : tool));
+}
 element("clear-ruler").addEventListener("click", () => board.clearRuler());
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && board.rulerMode && !playerDialog.open && !historyDialog.open) {
-    setRulerMode(false);
+  if (event.key === "Escape" && board.measureMode && !playerDialog.open && !historyDialog.open) {
+    setMeasureMode(null);
   }
 });
 

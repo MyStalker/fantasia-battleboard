@@ -96,6 +96,7 @@ class EditorTests(unittest.TestCase):
         self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(200, self.request("GET", "/editor.js")[0])
         self.assertEqual(200, self.request("GET", "/ruler.js")[0])
+        self.assertEqual(200, self.request("GET", "/reach.js")[0])
         self.assertEqual(404, self.request("GET", "/../encounter.json")[0])
 
     def test_rejects_foreign_host_origin_and_missing_session_key(self):
@@ -104,6 +105,16 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(403, status)
         status, _ = self.json_request("POST", "/api/commands", {}, {"Origin": self.server.url})
         self.assertEqual(403, status)
+
+    def test_reach_can_save_fifty_feet_and_rejects_values_outside_the_range(self):
+        operation = {"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                     "properties": {"reach_ft": 50}}
+        self.apply(operation)
+        self.assertEqual(50, EncounterEngine.open(self.path).snapshot()["tokens"][0]["reach_ft"])
+        for invalid in (-1, 50.01, True):
+            status, _ = self.commands({**operation, "properties": {"reach_ft": invalid}})
+            self.assertEqual(422, status)
+        self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
     def test_edit_and_resize_reopen_at_exact_positions(self):
         self.apply({"type": "move_token", "token_id": "scout",
