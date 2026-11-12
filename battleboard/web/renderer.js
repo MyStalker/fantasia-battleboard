@@ -26,7 +26,7 @@ export function tokenOutline(ctx, kind, x, y, width, height) {
 
 export function renderBoard(ctx, state, view, {
   image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
-  dragPosition = () => null, drawOverlay, labelScale = 1,
+  dragPosition = () => null, drawOverlay, highlightedTokens, labelScale = 1,
 }) {
   const {width, height, unit, left, top, columns, rows} = view;
   ctx.clearRect(0, 0, width, height);
@@ -67,7 +67,9 @@ export function renderBoard(ctx, state, view, {
   ctx.strokeStyle = "#6a8186";
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, columns * unit, rows * unit);
-  for (const token of tokens) drawToken(ctx, token, view, {image, selected, dragPosition, labelScale});
+  for (const token of tokens) {
+    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, highlighted: highlightedTokens?.has(token.id)});
+  }
 }
 
 function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
@@ -86,7 +88,7 @@ function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
 }
 
 function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
-  image, selected, dragPosition, labelScale,
+  image, selected, dragPosition, labelScale, highlighted,
 }) {
   const ghost = dragPosition("token", token.id);
   const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
@@ -110,9 +112,13 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
     ctx.textBaseline = "middle";
     ctx.fillText(name ? Array.from(name.trim())[0].toUpperCase() : "?", x, y);
   }
+  if (highlighted) {
+    ctx.fillStyle = "#e546464d";
+    ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  }
   ctx.restore();
-  ctx.strokeStyle = token.id === selected ? "#9ff5d6" : "#b3c8ce";
-  ctx.lineWidth = token.id === selected ? 3 : 1.5;
+  ctx.strokeStyle = highlighted ? "#ff7773" : token.id === selected ? "#9ff5d6" : "#b3c8ce";
+  ctx.lineWidth = highlighted || token.id === selected ? 3 : 1.5;
   ctx.stroke();
   if (unit < 14 && token.id !== selected) return;
   const labelY = y + h / 2 + 4;

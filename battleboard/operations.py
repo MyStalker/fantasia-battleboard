@@ -123,6 +123,20 @@ def apply_operation(state, operation, path):
         case "remove_terrain":
             schema.fields(operation, path, {"type", "terrain_id"})
             terrain.remove(require_record(terrain, operation["terrain_id"], "terrain", f"{path}.terrain_id"))
+        case "put_effect":
+            schema.fields(operation, path, {"type", "effect"})
+            effect = operation["effect"]
+            schema.validate_effect(effect, f"{path}.effect", arena)
+            effects = state.setdefault("effects", [])
+            existing = find_record(effects, effect["id"])
+            if existing is None:
+                effects.append(effect)
+            else:
+                effects[effects.index(existing)] = effect
+        case "remove_effect":
+            schema.fields(operation, path, {"type", "effect_id"})
+            effects = state.get("effects", [])
+            effects.remove(require_record(effects, operation["effect_id"], "effect", f"{path}.effect_id"))
         case "set_combat":
             schema.fields(operation, path, {"type", "combat"}, {"dm_confirmed"})
             confirmation(operation, path, required=True)

@@ -97,6 +97,7 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(200, self.request("GET", "/editor.js")[0])
         self.assertEqual(200, self.request("GET", "/ruler.js")[0])
         self.assertEqual(200, self.request("GET", "/reach.js")[0])
+        self.assertEqual(200, self.request("GET", "/effects.js")[0])
         self.assertEqual(404, self.request("GET", "/../encounter.json")[0])
 
     def test_rejects_foreign_host_origin_and_missing_session_key(self):
@@ -114,6 +115,33 @@ class EditorTests(unittest.TestCase):
         for invalid in (-1, 50.01, True):
             status, _ = self.commands({**operation, "properties": {"reach_ft": invalid}})
             self.assertEqual(422, status)
+        self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
+
+    def test_saved_burst_can_disable_highlights_and_be_removed_without_exporting_it(self):
+        effect = {"id": "burst", "x": 6, "y": 7, "radius_ft": 20}
+        self.apply({"type": "put_effect", "effect": effect})
+        self.assertEqual([effect], self.state["effects"])
+        updated = {**effect, "highlight_tokens": False}
+        self.apply({"type": "put_effect", "effect": updated})
+        self.assertEqual([updated], EncounterEngine.open(self.path).snapshot()["effects"])
+        code, preview = self.json_request("POST", "/api/player-preview", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.assertNotIn("effects", preview)
+        self.apply({"type": "remove_effect", "effect_id": effect["id"]})
+        self.assertEqual([], self.state["effects"])
+        code, undo = self.json_request("POST", "/api/undo", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.assertEqual([updated], undo["state"]["effects"])
+
+    def test_invalid_burst_placement_leaves_the_encounter_intact(self):
+        effect = {"id": "burst", "x": 6, "y": 7, "radius_ft": 20}
+        for invalid in ({"x": 6.5}, {"y": 14}, {"radius_ft": 0}, {"highlight_tokens": "false"}):
+            code, _ = self.commands({"type": "put_effect", "effect": {**effect, **invalid}})
+            self.assertEqual(422, code)
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
     def test_edit_and_resize_reopen_at_exact_positions(self):
