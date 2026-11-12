@@ -1,0 +1,128 @@
+"""The in-memory and durable entry points for the authoritative encounter."""
+
+from copy import deepcopy
+from threading import RLock
+
+from . import schema
+from .operations import apply_operation, validate_envelope
+from .schema import ValidationError
+from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore
+
+
+class RevisionConflict(ValidationError):
+    """The caller's revision is older or newer than the engine's revision."""
+
+    def __init__(self, expected, actual):
+        self.expected_revision = expected
+        self.actual_revision = actual
+        super().__init__(f"expected_revision: received {expected}, current revision is {actual}")
+
+
+class EncounterEngine:
+    """Apply DM commands in memory or commit each accepted change to a JSON save."""
+
+    def __init__(self, state):
+        schema.validate_state(state)
+        self._session = {
+            "save_version": SAVE_VERSION,
+            "state": deepcopy(state),
+            "undo": [],
+            "redo": [],
+            "history": [],
+        }
+        self._store = None
+        self._lock = RLock()
+
+    @classmethod
+    def create(cls, path, state):
+        engine = cls(state)
+        store = JsonStore(path)
+        store.create(engine._session)
+        engine._store = store
+        return engine
+
+    @classmethod
+    def open(cls, path):
+        store = JsonStore(path)
+        return cls._from_session(store, store.load())
+
+    @classmethod
+    def recover(cls, path):
+        store = JsonStore(path)
+        return cls._from_session(store, store.recover())
+
+    @classmethod
+    def _from_session(cls, store, session):
+        engine = cls(session["state"])
+        engine._session = session
+        engine._store = store
+        return engine
+
+    def snapshot(self):
+        with self._lock:
+            return deepcopy(self._session["state"])
+
+    def history(self):
+        with self._lock:
+            return deepcopy(self._session["history"])
+
+    def _current_at(self, expected_revision):
+        schema.revision(expected_revision, "expected_revision")
+        current = self._session["state"]
+        if current["revision"] != expected_revision:
+            raise RevisionConflict(expected_revision, current["revision"])
+        return current
+
+    def submit(self, command):
+        """Apply or preview a single batch. A preview returns the proposed state."""
+        validate_envelope(command)
+        with self._lock:
+            current = self._current_at(command["expected_revision"])
+            if command["encounter_id"] != current["encounter_id"]:
+                raise ValidationError("command.encounter_id: command targets a different encounter")
+            candidate = deepcopy(current)
+            kinds = [
+                apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]")
+                for index, operation in enumerate(command["operations"])
+            ]
+            candidate["revision"] += 1
+            schema.validate_state(candidate)
+            if command.get("preview_only", False):
+                return candidate
+            undo = (self._session["undo"] + [current])[-UNDO_LIMIT:]
+            event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}
+            return self._commit(candidate, undo, [], event)
+
+    def undo(self, *, expected_revision):
+        return self._restore(expected_revision, "undo", "redo")
+
+    def redo(self, *, expected_revision):
+        return self._restore(expected_revision, "redo", "undo")
+
+    def _restore(self, expected_revision, source, destination):
+        with self._lock:
+            current = self._current_at(expected_revision)
+            stack = self._session[source]
+            if not stack:
+                raise ValidationError(f"No operation to {source}")
+            candidate = {**stack[-1], "revision": current["revision"] + 1}
+            schema.revision(candidate["revision"])
+            stacks = {
+                source: stack[:-1],
+                destination: (self._session[destination] + [current])[-UNDO_LIMIT:],
+            }
+            return self._commit(candidate, stacks["undo"], stacks["redo"], {"type": source})
+
+    def _commit(self, state, undo, redo, event):
+        entry = {**event, "revision": state["revision"]}
+        updated = {
+            "save_version": SAVE_VERSION,
+            "state": state,
+            "undo": undo,
+            "redo": redo,
+            "history": (self._session["history"] + [entry])[-HISTORY_LIMIT:],
+        }
+        if self._store is not None:
+            self._store.commit(self._session, updated)
+        self._session = updated
+        return deepcopy(state)

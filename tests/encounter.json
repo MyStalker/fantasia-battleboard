@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "encounter_id": "03ae00a3-1826-4337-a25b-e13d6bdd51bf",
+  "revision": 0,
+  "arena": {
+    "width_squares": 20,
+    "height_squares": 14,
+    "feet_per_square": 5,
+    "background_asset_id": "map"
+  },
+  "assets": {
+    "map": {
+      "kind": "background",
+      "filename": "arena.png"
+    },
+    "portrait": {
+      "kind": "portrait",
+      "filename": "sample.png"
+    }
+  },
+  "terrain": [
+    {
+      "id": "balcony",
+      "x": 7,
+      "y": 4,
+      "width": 3,
+      "height": 3,
+      "elevation_ft": 20
+    }
+  ],
+  "tokens": [
+    {
+      "id": "ground",
+      "name": "Ground",
+      "x": 3.5,
+      "y": 5.5,
+      "absolute_z_ft": 0,
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "support": "ground",
+      "portrait_asset_id": "portrait",
+      "hp": {
+        "current": 10,
+        "max": 10
+      },
+      "ac": 15,
+      "visibility": {
+        "token": "player"
+      }
+    },
+    {
+      "id": "balcony-token",
+      "name": "Balcony",
+      "x": 8.5,
+      "y": 5.5,
+      "absolute_z_ft": 20,
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "support": "terrain"
+    },
+    {
+      "id": "flight",
+      "name": "Flight",
+      "x": 8.5,
+      "y": 5.5,
+      "absolute_z_ft": 20,
+      "footprint": {
+        "w": 1,
+        "h": 1
+      },
+      "support": "air"
+    }
+  ],
+  "combat": {
+    "round": null,
+    "turn_token_id": null
+  }
+}

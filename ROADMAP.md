@@ -1,11 +1,11 @@
 # Roadmap
 
-**Status notation:** Proposed → Approved → Implemented → Tested → Released. Architecture is approved; none of the executable features below are implemented.
+**Status notation:** Proposed → Approved → Implemented → Tested → Released.
 
 | Milestone | Status | Main deliverables | Gate |
 |---|---|---|---|
-| 0. Foundation | Approved architecture, package prepared; GitHub commit pending | Repository setup, architecture, ADRs, scope, handoff | Documentation review and verified branch/PR |
-| 1. State engine | Approved goal, not implemented | Versioned schema, validation, operations, JSON persistence, asset references | Unit tests for movement, rollback, revisions, serialization |
+| 0. Foundation | Merged | Repository setup, architecture, ADRs, scope, handoff | Documentation review and verified branch/PR |
+| 1. State engine | Implemented and tested | Versioned schema, validation, operations, JSON persistence, asset references | Unit tests for movement, rollback, revisions, serialization |
 | 2. Manual editor | Approved goal, not implemented | Map backgrounds, zoom/pan, portrait tokens, crop, drag, HP/AC/altitude | End-to-end UI + persistence checks |
 | 3. PNG projection | Approved goal, not implemented | DM/player visibility rules, player preview, sanitized PNG export | Negative secret-leak and image fidelity tests |
 | 4. Connected bridge | Approved goal, not implemented | Restricted API, authentication, safe remote connector, batch updates, synchronization | Verified local AND actual ChatGPT round-trip tests |
@@ -14,7 +14,7 @@
 
 ## Recommended next development step
 
-Complete repository initialization and commit approved documents on `docs/milestone-0-foundation`, open a PR, and review. After milestone 0, use Chat **High** for state schema/API decisions and Work **Medium/High** for implementing milestone 1, with acceptance tests written first.
+Build the local manual editor against the [state engine](docs/STATE_ENGINE.md). Start with an offline load, move, save, and reopen flow, then add map backgrounds, portraits, and drag controls. Use Chat High for editor/API boundary decisions and Work High for the first integration.
 
 ## Branch and merge policy
 
