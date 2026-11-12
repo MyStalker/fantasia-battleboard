@@ -160,7 +160,7 @@ export class Board {
       ? this.tokenAt(this.hoverPoint, view) : null;
     this.hoveredToken = hovered?.id ?? null;
     const reachToken = !this.pointer ? source ?? hovered : null;
-    const showReach = reachToken && reachToken.kind !== "object";
+    const showReach = reachToken && reachToken.kind !== "object" && !reachToken.out_of_combat;
     const effects = this.effectsForView(view);
     const activeEffects = effects.filter((effect) => effect.highlight_tokens !== false);
     const highlightedTokens = new Set();
@@ -194,8 +194,9 @@ export class Board {
     if (this.measureMode === "range") {
       const measurement = target ? measureRange(source, target, arena) : null;
       if (measurement) drawRuler(ctx, measurement, view);
-      const within = measurement && source.kind !== "object" ? rangeIsWithinReach(source, measurement, arena) : null;
-      this.rangeMeasured(measurement, within, Boolean(source));
+      const within = measurement && source.kind !== "object" && !source.out_of_combat
+        ? rangeIsWithinReach(source, measurement, arena) : null;
+      this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true);
     } else {
       const measurement = measurePath(this.ruler, arena.feet_per_square);
       drawRuler(ctx, measurement, view);

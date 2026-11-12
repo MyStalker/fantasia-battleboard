@@ -5,7 +5,7 @@ from .schema import ValidationError
 
 
 MAX_OPERATIONS = 100
-GAME_FIELDS = {"hp", "ac", "reach_ft", "conditions", "initiative"}
+GAME_FIELDS = {"hp", "ac", "reach_ft", "conditions", "initiative", "out_of_combat"}
 
 
 def validate_envelope(command):
@@ -91,6 +91,8 @@ def apply_operation(state, operation, path):
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
+            if token.get("out_of_combat") and state["combat"]["turn_token_id"] == token["id"]:
+                state["combat"]["turn_token_id"] = None
         case "set_arena":
             schema.fields(operation, path, {"type", "changes"})
             changes = operation["changes"]

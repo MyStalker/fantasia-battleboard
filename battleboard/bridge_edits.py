@@ -9,7 +9,7 @@ from .player_view import is_public
 
 VISIBILITY_FIELDS = ("token", "name", "portrait", "hp", "ac", "altitude")
 POSITION_FIELDS = {"x", "y", "absolute_z_ft", "support", "footprint"}
-EDIT_FIELDS = POSITION_FIELDS | {"name", "kind", "hide_name", "hp", "ac", "visibility",
+EDIT_FIELDS = POSITION_FIELDS | {"name", "kind", "hide_name", "out_of_combat", "hp", "ac", "visibility",
                                  "portrait_asset_id", "portrait_crop"}
 STAT_FIELDS = {"hp", "ac", "absolute_z_ft", "support"}
 STAT_VISIBILITY = {"hp", "ac", "altitude"}
@@ -23,6 +23,7 @@ def token_view(state, token):
     return {
         **{field: token[field] for field in ("id", "name", "x", "y", "footprint")},
         "kind": kind,
+        "out_of_combat": token.get("out_of_combat", False),
         **({field: token.get(field) for field in STAT_FIELDS} if kind == "character" else {}),
         **({"hide_name": token.get("hide_name", False)} if kind == "object" else {}),
         "portrait_asset_id": portrait_id,

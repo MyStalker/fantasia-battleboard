@@ -120,6 +120,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   ctx.strokeStyle = highlighted ? "#ff7773" : token.id === selected ? "#9ff5d6" : "#b3c8ce";
   ctx.lineWidth = highlighted || token.id === selected ? 3 : 1.5;
   ctx.stroke();
+  if (token.out_of_combat) drawOutOfCombat(ctx, x, y, Math.min(w, h));
   if (unit < 14 && token.id !== selected) return;
   const labelY = y + h / 2 + 4;
   if (name) drawLabel(ctx, name, x, labelY, "center", 166, viewWidth, labelScale);
@@ -133,6 +134,25 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (stats.length) {
     drawLabel(ctx, stats.join(" · "), x, labelY + (name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }
+}
+
+function drawOutOfCombat(ctx, x, y, size) {
+  const arm = size * .34;
+  const width = clamp(size * .09, 3, 16);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x - arm, y - arm);
+  ctx.lineTo(x + arm, y + arm);
+  ctx.moveTo(x + arm, y - arm);
+  ctx.lineTo(x - arm, y + arm);
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#280e14";
+  ctx.lineWidth = width + 2;
+  ctx.stroke();
+  ctx.strokeStyle = "#ff4c58";
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawLabel(ctx, label, x, y, align, max, viewportWidth, scale) {
