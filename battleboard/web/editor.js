@@ -1,10 +1,15 @@
-import {Board, drawPortrait, regionColor} from "./board.js";
+import {Board} from "./board.js";
+import {makePlayerPng} from "./player.js";
+import {drawPortrait, regionColor} from "./renderer.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
 const arenaForm = element("arena-form");
 const terrainForm = element("terrain-form");
 const cropForm = element("crop-form");
+const tokenSharing = element("token-sharing-form");
+const playerDialog = element("player-dialog");
+const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
 let state, key, selectedToken, selectedTerrain, busy = false;
 
 const board = new Board(element("board"), {
@@ -97,6 +102,28 @@ function currentToken() {
   return state?.tokens.find(({id}) => id === selectedToken);
 }
 
+function classified(record, field) {
+  return record?.visibility?.[field] === "player";
+}
+
+function setClassification(record, field, shared) {
+  return {...record.visibility, [field]: shared ? "player" : "dm"};
+}
+
+function approveAsset(assetId) {
+  const asset = state.assets[assetId];
+  return {type: "put_asset", asset_id: assetId,
+    asset: {...asset, visibility: setClassification(asset, "asset", true)}};
+}
+
+function updateTokenShareFields() {
+  const token = currentToken();
+  const visible = tokenSharing.elements.token.checked;
+  for (const field of tokenShareFields) {
+    tokenSharing.elements[field].disabled = !visible || (field === "portrait" && !token?.portrait_asset_id);
+  }
+}
+
 function assign(form, values) {
   for (const [name, value] of Object.entries(values)) form.elements.namedItem(name).value = value ?? "";
 }
@@ -137,6 +164,7 @@ function render() {
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("empty-tokens").hidden = Boolean(token);
   tokenForm.hidden = element("portrait-tools").hidden = !token;
+  element("token-sharing").hidden = !token;
   if (token) {
     assign(tokenForm, {name: token.name, x: token.x, y: token.y, z: token.absolute_z_ft,
       w: token.footprint.w, h: token.footprint.h, support: token.support,
@@ -144,9 +172,18 @@ function render() {
     cropForm.hidden = !token.portrait_asset_id;
     assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
       y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
+    tokenSharing.elements.token.checked = classified(token, "token");
+    for (const field of tokenShareFields) {
+      tokenSharing.elements[field].checked = classified(token, field) &&
+        (field !== "portrait" || classified(state.assets[token.portrait_asset_id], "asset"));
+    }
+    updateTokenShareFields();
   }
   assign(arenaForm, arenaFields(arena));
   element("clear-background").disabled = !arena.background_asset_id;
+  const background = element("share-background");
+  background.disabled = !arena.background_asset_id;
+  background.checked = classified(arena, "background") && classified(state.assets[arena.background_asset_id], "asset");
   options(element("terrain-list"), terrain, selectedTerrain,
     (item, index) => `Region ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
@@ -155,6 +192,7 @@ function render() {
     assign(terrainForm, {...Object.fromEntries(terrainFields.map((name) => [name, region[name]])),
       shape: region.shape ?? "rectangle", color: regionColor(region)});
     terrainForm.elements.custom_color.checked = Boolean(region.color);
+    terrainForm.elements.share_region.checked = classified(region, "terrain");
     updateRegionShape();
   }
   board.update(state, selectedToken, selectedTerrain);
@@ -198,6 +236,21 @@ tokenForm.addEventListener("submit", (event) => {
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 
+tokenSharing.elements.token.addEventListener("change", updateTokenShareFields);
+tokenSharing.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const token = currentToken();
+  const visible = tokenSharing.elements.token.checked;
+  const visibility = setClassification(token, "token", visible);
+  for (const field of tokenShareFields) {
+    const input = tokenSharing.elements[field];
+    visibility[field] = visible && !input.disabled && input.checked ? "player" : "dm";
+  }
+  const operations = [tokenProperties({visibility})];
+  if (visibility.portrait === "player") operations.unshift(approveAsset(token.portrait_asset_id));
+  change(operations, "Token visibility saved");
+});
+
 element("remove-token").addEventListener("click", () => {
   const token = currentToken();
   if (!token || !window.confirm(`Remove ${token.name} from the encounter?`)) return;
@@ -213,6 +266,14 @@ arenaForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const changes = values(arenaForm, Object.keys(arenaFields(state.arena)));
   change([{type: "set_arena", changes}], "Arena saved");
+});
+
+element("share-background").addEventListener("change", (event) => {
+  const {arena} = state;
+  const shared = event.target.checked;
+  const operations = [{type: "set_arena", changes: {visibility: setClassification(arena, "background", shared)}}];
+  if (shared) operations.unshift(approveAsset(arena.background_asset_id));
+  change(operations, "Background visibility saved");
 });
 
 const terrainFields = ["x", "y", "width", "height", "elevation_ft"];
@@ -248,6 +309,7 @@ terrainForm.addEventListener("submit", (event) => {
   }
   if (terrainForm.elements.custom_color.checked) terrain.color = terrainForm.elements.color.value;
   else delete terrain.color;
+  terrain.visibility = setClassification(previous, "terrain", terrainForm.elements.share_region.checked);
   change([{type: "put_terrain", terrain}], "Terrain region saved");
 });
 element("remove-terrain").addEventListener("click", () =>
@@ -308,7 +370,8 @@ for (const action of ["undo", "redo"]) {
   }));
 }
 document.addEventListener("keydown", (event) => {
-  if (event.defaultPrevented || event.isComposing || !event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+  if (playerDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
+      event.altKey || event.shiftKey || event.metaKey) return;
   const field = event.target;
   if (field instanceof HTMLElement && (field.isContentEditable ||
       field.matches("textarea, input:not([type=checkbox], [type=radio], [type=color], [type=file])"))) return;
@@ -333,6 +396,44 @@ for (const kind of ["token", "region"]) {
 element("fit").addEventListener("click", () => board.fit());
 element("zoom-in").addEventListener("click", () => board.changeZoom(1.25));
 element("zoom-out").addEventListener("click", () => board.changeZoom(.8));
+
+const playerImage = element("player-image");
+const playerDownload = element("download-player");
+const playerStatus = element("player-status");
+let previewUrl;
+let previewGeneration = 0;
+
+element("open-player").addEventListener("click", async () => {
+  if (!state || busy || playerDialog.open) return;
+  const generation = ++previewGeneration;
+  playerStatus.textContent = "Building player preview…";
+  playerDialog.showModal();
+  try {
+    const view = await request("/api/player-preview",
+      {encounter_id: state.encounter_id, expected_revision: state.revision});
+    const png = await makePlayerPng(view, board.grid);
+    if (generation !== previewGeneration || !playerDialog.open) return;
+    previewUrl = URL.createObjectURL(png);
+    playerImage.src = previewUrl;
+    await playerImage.decode();
+    if (generation !== previewGeneration || !playerDialog.open) return;
+    playerDownload.href = previewUrl;
+    playerImage.hidden = playerDownload.hidden = false;
+    playerStatus.textContent = view.tokens.length || view.terrain.length || view.arena.background_asset_id
+      ? "" : "Nothing has been marked visible. The preview shows the empty arena.";
+  } catch (error) {
+    if (generation === previewGeneration && playerDialog.open) playerStatus.textContent = error.message;
+  }
+});
+element("close-player").addEventListener("click", () => playerDialog.close());
+playerDialog.addEventListener("close", () => {
+  previewGeneration++;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+  playerImage.hidden = playerDownload.hidden = true;
+  playerImage.removeAttribute("src");
+  playerDownload.removeAttribute("href");
+});
 
 try {
   ({state, key} = await request("/api/state"));

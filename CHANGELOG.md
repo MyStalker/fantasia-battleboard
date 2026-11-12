@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased — Offline manual editor
+## Unreleased — Player preview and export
+
+- Added explicit player visibility for tokens, individual token details, terrain, and the background.
+- Added a filtered player snapshot and a shared renderer. The preview displays the same PNG offered for download.
+- Added Ctrl+Z and Ctrl+X shortcuts for board history outside editable fields.
+
+## Offline manual editor
 
 - Added independent token and region snap toggles, draggable terrain, circular regions, and custom region colors.
 

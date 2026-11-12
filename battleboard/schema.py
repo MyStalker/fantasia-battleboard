@@ -155,7 +155,7 @@ def validate_token(token, path, arena, assets):
             integer(token[field], f"{path}.{field}", -1_000_000, 1_000_000)
     for index, condition in items(token.get("conditions", []), f"{path}.conditions", 100):
         text(condition, f"{path}.conditions[{index}]")
-    visibility(token, path, {"token", "name", "portrait", "hp", "ac", "conditions", "initiative"})
+    visibility(token, path, {"token", "name", "portrait", "hp", "ac", "altitude", "conditions", "initiative"})
 
 
 def validate_terrain(region, path, arena):

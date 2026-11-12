@@ -45,6 +45,12 @@ def nonempty_changes(changes, path, allowed):
         raise ValidationError(f"{path}: expected at least one field")
 
 
+def reset_replaced_art_visibility(record, changes, asset_field, visibility_field):
+    if asset_field in changes and changes[asset_field] != record.get(asset_field):
+        if "visibility" not in changes and visibility_field in record.get("visibility", {}):
+            record["visibility"].pop(visibility_field)
+
+
 def apply_operation(state, operation, path):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
@@ -82,12 +88,14 @@ def apply_operation(state, operation, path):
             properties = operation["properties"]
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
         case "set_arena":
             schema.fields(operation, path, {"type", "changes"})
             changes = operation["changes"]
             nonempty_changes(changes, f"{path}.changes", schema.ARENA_REQUIRED | schema.ARENA_OPTIONAL)
+            reset_replaced_art_visibility(arena, changes, "background_asset_id", "background")
             arena.update(changes)
             schema.validate_arena(arena, None)
         case "put_asset":

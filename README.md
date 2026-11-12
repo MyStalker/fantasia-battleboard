@@ -2,7 +2,7 @@
 
 A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based, player-safe PNG snapshots shared with a mobile player.
 
-**Status:** The offline manual editor and encounter state engine are implemented and tested. Player-safe PNG export is the next milestone.
+**Status:** The offline editor, encounter state engine, and player-safe PNG export are implemented and tested.
 
 ## Foundations
 - Browser battlefield editor, configurable maps, portrait tokens, HP/AC, terrain, flight and altitude.
@@ -23,6 +23,8 @@ py -3.10 -m battleboard.editor --demo --open
 ```
 
 The editor runs locally and saves after each committed edit. See the [manual editor guide](docs/MANUAL_EDITOR.md) to create a blank encounter, choose a save path, or move a save with its artwork.
+
+Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download the exact PNG you can share with a player.
 
 ## State engine
 

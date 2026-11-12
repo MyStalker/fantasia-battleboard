@@ -1,0 +1,133 @@
+const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
+
+export function regionColor(region) {
+  return region.color ?? (region.elevation_ft < 0 ? "#b67d4e" : "#42a79e");
+}
+
+export function drawPortrait(ctx, image, crop, x, y, width, height) {
+  const zoom = crop?.zoom ?? 1;
+  const imageWidth = image.naturalWidth ?? image.width;
+  const imageHeight = image.naturalHeight ?? image.height;
+  const scale = Math.max(width / imageWidth, height / imageHeight) * zoom;
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  const left = clamp((crop?.x ?? .5) * imageWidth - sourceWidth / 2, 0, imageWidth - sourceWidth);
+  const top = clamp((crop?.y ?? .5) * imageHeight - sourceHeight / 2, 0, imageHeight - sourceHeight);
+  ctx.drawImage(image, left, top, sourceWidth, sourceHeight, x, y, width, height);
+}
+
+export function renderBoard(ctx, state, view, {
+  image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
+  dragPosition = () => null, labelScale = 1,
+}) {
+  const {width, height, unit, left, top, columns, rows} = view;
+  ctx.clearRect(0, 0, width, height);
+  if (matte) {
+    ctx.fillStyle = matte;
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, columns * unit, rows * unit);
+  ctx.clip();
+  ctx.fillStyle = "#24343b";
+  ctx.fillRect(left, top, columns * unit, rows * unit);
+  const background = image(state.arena.background_asset_id);
+  if (background) ctx.drawImage(background, left, top, columns * unit, rows * unit);
+  for (const region of state.terrain) {
+    const ghost = dragPosition("region", region.id);
+    const x = left + (ghost?.x ?? region.x) * unit, y = top + (ghost?.y ?? region.y) * unit;
+    const w = region.width * unit, h = region.height * unit;
+    const circle = region.shape === "circle";
+    ctx.beginPath();
+    if (circle) ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    else ctx.rect(x, y, w, h);
+    ctx.fillStyle = regionColor(region) + "6c";
+    ctx.fill();
+    ctx.strokeStyle = region.id === selectedTerrain ? "#ffe0a7" : (region.color ?? "#a6d8cc");
+    ctx.lineWidth = region.id === selectedTerrain ? 2 : 1;
+    ctx.stroke();
+    if (w >= 44 && h >= 25) {
+      const label = `${region.elevation_ft} ft`;
+      if (circle) drawLabel(ctx, label, x + w / 2, y + h / 2 - 8 * labelScale, "center", w - 10, width, labelScale);
+      else drawLabel(ctx, label, x + 5, y + 6, "left", w - 10, width, labelScale);
+    }
+  }
+  if (grid && unit >= 7) drawGrid(ctx, {width, height, unit, left, top, columns, rows});
+  ctx.restore();
+  ctx.strokeStyle = "#6a8186";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(left, top, columns * unit, rows * unit);
+  for (const token of tokens) drawToken(ctx, token, view, {image, selected, dragPosition, labelScale});
+}
+
+function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
+  ctx.beginPath();
+  for (let x = Math.max(0, Math.floor(-left / unit)); x <= Math.min(columns, (width - left) / unit); x++) {
+    ctx.moveTo(left + x * unit, top);
+    ctx.lineTo(left + x * unit, top + rows * unit);
+  }
+  for (let y = Math.max(0, Math.floor(-top / unit)); y <= Math.min(rows, (height - top) / unit); y++) {
+    ctx.moveTo(left, top + y * unit);
+    ctx.lineTo(left + columns * unit, top + y * unit);
+  }
+  ctx.strokeStyle = "#d8edf032";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
+  image, selected, dragPosition, labelScale,
+}) {
+  const ghost = dragPosition("token", token.id);
+  const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
+  const w = Math.max(16, token.footprint.w * unit), h = Math.max(16, token.footprint.h * unit);
+  if (x + w / 2 < 0 || x - w / 2 > viewWidth || y + h / 2 < 0 || y - h / 2 > viewHeight) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(x, y, Math.max(6, w / 2 - 2), Math.max(6, h / 2 - 2), 0, 0, Math.PI * 2);
+  ctx.fillStyle = token.support === "air" ? "#575179" : "#1a3038";
+  ctx.fill();
+  ctx.clip();
+  const portrait = image(token.portrait_asset_id);
+  if (portrait) {
+    drawPortrait(ctx, portrait, token.portrait_crop, x - w / 2, y - h / 2, w, h);
+  } else {
+    ctx.fillStyle = "#f0f7f6";
+    ctx.font = `650 ${clamp(Math.min(w, h) * .45, 9 * labelScale, 24)}px Segoe UI, sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(token.name ? Array.from(token.name.trim())[0].toUpperCase() : "?", x, y);
+  }
+  ctx.restore();
+  ctx.strokeStyle = token.id === selected ? "#9ff5d6" : "#b3c8ce";
+  ctx.lineWidth = token.id === selected ? 3 : 1.5;
+  ctx.stroke();
+  if (unit < 14 && token.id !== selected) return;
+  const stats = [];
+  if (token.hp?.current != null || token.hp?.max != null) {
+    stats.push(`HP ${token.hp.current ?? "—"}/${token.hp.max ?? "—"}`);
+  }
+  if (token.ac != null) stats.push(`AC ${token.ac}`);
+  if (token.absolute_z_ft != null && (token.absolute_z_ft !== 0 || token.support === "air")) stats.push(`${token.absolute_z_ft} ft`);
+  const labelY = y + h / 2 + 4;
+  if (token.name) drawLabel(ctx, token.name, x, labelY, "center", 166, viewWidth, labelScale);
+  if (stats.length) {
+    drawLabel(ctx, stats.join(" · "), x, labelY + (token.name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
+  }
+}
+
+function drawLabel(ctx, label, x, y, align, max, viewportWidth, scale) {
+  ctx.font = `${12 * scale}px Segoe UI, sans-serif`;
+  let text = label;
+  while (text.length > 1 && ctx.measureText(text).width > max) text = text.slice(0, -2) + "…";
+  const width = ctx.measureText(text).width;
+  const anchor = align === "center" ? x - width / 2 : x;
+  const left = clamp(anchor, 4, viewportWidth - width - 4);
+  ctx.fillStyle = "#101b20ed";
+  ctx.fillRect(left - 4, y, width + 8, 17 * scale);
+  ctx.fillStyle = "#eaf5f1";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(text, left, y + 1);
+}

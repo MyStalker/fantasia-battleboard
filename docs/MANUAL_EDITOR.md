@@ -24,10 +24,19 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 - **Portraits** — Upload artwork for the selected token. Set center X/Y and zoom, then save the crop. Cropping changes metadata and leaves the stored image intact.
 - **History** — Use Ctrl+Z to undo and Ctrl+X to redo committed board changes. Editable fields keep their usual keyboard shortcuts. Dragging a token or region saves on release. Inspector fields save when you press the panel's Save button.
 
+## Share a player map
+
+1. In **Tokens**, open **Player visibility** for each token you want to reveal. Check **Show token**, choose which details to include, and click **Save visibility**. An unnamed token without a visible portrait appears as a question mark. Altitude and flight share one control.
+2. In **Terrain**, check **Show region to players** and save the region. The exported region includes its elevation and appearance.
+3. In **Arena**, check **Show background to players** if the map artwork is safe to share. The whole image becomes visible, including any markings in the artwork. Replacing a background or portrait requires revealing the new artwork again.
+4. Open **Player preview** and inspect the map. Click **Download PNG** to save the image displayed in the preview. Close and reopen the preview after making changes.
+
+Existing and new encounters default to private wherever visibility is unspecified. The preview fits the full arena and follows the Grid toggle. Large arenas can make labels too small to show at full-map scale. The downloaded file is a snapshot of what you approved when you opened the preview.
+
 ## Files and limits
 
 Each save is a JSON file. Copy its sibling `.json.assets` directory with it to keep uploaded artwork available. The adjacent `.bak` file is the previous valid save for the [recovery procedure](STATE_ENGINE.md#save-and-recovery). Retain it when making a backup. Keep these files local because they contain the DM encounter and its history.
 
 The browser decodes the selected image and creates a PNG up to 2048 pixels on its longest side. Animated images use a single frame. Background replacement and portrait removal retain artwork files for undo and recovery. Existing state-engine saves open in this editor. An older build may reject a save with portrait crop, a circular region, or a custom region color.
 
-The editor binds to the local machine and shows the complete DM board. Player-safe PNG export is the next milestone.
+The editor binds to the local machine. Share the exported PNG with players. The editor and save files contain the complete DM board.
