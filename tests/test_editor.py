@@ -95,6 +95,7 @@ class EditorTests(unittest.TestCase):
         self.assertIn(b"Fantasia Battleboard", html)
         self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(200, self.request("GET", "/editor.js")[0])
+        self.assertEqual(200, self.request("GET", "/ruler.js")[0])
         self.assertEqual(404, self.request("GET", "/../encounter.json")[0])
 
     def test_rejects_foreign_host_origin_and_missing_session_key(self):

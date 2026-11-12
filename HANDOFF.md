@@ -16,6 +16,8 @@ The offline editor runs on localhost and drives the revisioned Python encounter 
 
 Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handling. The [state engine guide](docs/STATE_ENGINE.md) documents the engine commands and recovery.
 
+Milestone 5 now includes the [PF1e movement ruler](docs/MOVEMENT_RULER.md). It measures horizontal routes between square centers and carries alternating diagonal costs across waypoints. The ruler lives in the editor view and clears on reload.
+
 ## Verified on Windows
 
 - All 47 tests passed on Python 3.10.11 and 3.15.2. Chrome showed all six edit types and a staged, cropped JPEG portrait. Accept all proposals committed 13 proposals at one revision. Undo, redo, and reload preserved the expected token state.
@@ -34,4 +36,4 @@ The six-part demo walkthrough passed, and PR [#11](https://github.com/MyStalker/
 
 The original [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge) hosted smoke test passed on Windows through Secure MCP Tunnel and the Fantasia Battleboard plugin in web ChatGPT Chat mode. It exercised a remote read, move proposal, local approval, and applied receipt. The approval queue was subsequently removed. The current adapter is scoped to the configured encounter and exposes board reads, immediate horizontal moves, and receipts. Restart the editor and tunnel client and refresh the plugin tools to load the direct-move version.
 
-Next is [Milestone 5](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules), beginning with the movement ruler. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).
+Continue [Milestone 5](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules) with footprint-aware range and reach. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).
