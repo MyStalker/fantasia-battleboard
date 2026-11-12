@@ -1,6 +1,6 @@
 # Development Handoff
 
-**Checked:** November 11, 2026 (America/Chicago)  
+**Checked:** November 12, 2026 (America/Chicago)  
 **Repository:** https://github.com/MyStalker/fantasia-battleboard (private)  
 **Foundation:** PRs [#1](https://github.com/MyStalker/fantasia-battleboard/pull/1) and [#2](https://github.com/MyStalker/fantasia-battleboard/pull/2) merged.  
 **State engine:** PR [#3](https://github.com/MyStalker/fantasia-battleboard/pull/3) merged.  
@@ -8,6 +8,7 @@
 **Manual editor follow-ups:** PRs [#5](https://github.com/MyStalker/fantasia-battleboard/pull/5) and [#6](https://github.com/MyStalker/fantasia-battleboard/pull/6) merged.  
 **Player export:** PRs [#7](https://github.com/MyStalker/fantasia-battleboard/pull/7) and [#8](https://github.com/MyStalker/fantasia-battleboard/pull/8) merged.  
 **Local move bridge:** PR [#9](https://github.com/MyStalker/fantasia-battleboard/pull/9) merged.
+**Remote MCP adapter:** PR [#12](https://github.com/MyStalker/fantasia-battleboard/pull/12) merged.
 
 ## Current checkpoint
 
@@ -29,6 +30,8 @@ Use the [manual editor guide](docs/MANUAL_EDITOR.md) for launch and file handlin
 
 ## Next milestone
 
-The six-part demo walkthrough passed, and PR [#11](https://github.com/MyStalker/fantasia-battleboard/pull/11) added the local player PNG command. The [remote MCP adapter](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) passed its stdio and local approval tests. For [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge), verify discovery and a read, proposal, local approval, and receipt through the hosted tunnel from ChatGPT.
+The six-part demo walkthrough passed, and PR [#11](https://github.com/MyStalker/fantasia-battleboard/pull/11) added the local player PNG command. The [remote MCP adapter](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) passed its stdio and local approval tests.
 
-Use Chat High for bridge access decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).
+The [Milestone 4](docs/ACCEPTANCE_CRITERIA.md#m4-connected-bridge) hosted smoke test passed on Windows through Secure MCP Tunnel and the Fantasia Battleboard plugin in web ChatGPT Chat mode. The remote read returned Scout at (5.5, 6.5) on revision 0. A one-square move to (6.5, 6.5) remained pending until approval through the local editor endpoint. The save and remote board read both confirmed the new position, and the remote proposal receipt reported applied at revision 1. The plugin is scoped to the demo encounter and exposes board reads, horizontal move proposals, and receipts.
+
+Next is [Milestone 5](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules), beginning with the movement ruler. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification. Follow the merge and backup policy in [README.md](README.md#development-policy).
