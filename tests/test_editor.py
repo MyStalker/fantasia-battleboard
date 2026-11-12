@@ -152,3 +152,28 @@ class EditorTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(422, self.upload("portrait", raw)[0])
         self.assertFalse(self.path.with_name(self.path.name + ".assets").exists())
+
+    def test_circle_color_and_position_survive_reopen_and_undo(self):
+        original = self.state["terrain"][0]
+        self.assertNotIn("shape", original)
+        circle = {**original, "shape": "circle", "width": 4, "color": "#ff7148"}
+        self.apply({"type": "put_terrain", "terrain": circle})
+        moved = {**circle, "x": 2, "y": 4}
+        self.apply({"type": "put_terrain", "terrain": moved})
+        reopened = EncounterEngine.open(self.path)
+        self.assertEqual(moved, reopened.snapshot()["terrain"][0])
+        self.assertEqual(circle, reopened.undo(expected_revision=2)["terrain"][0])
+        self.assertEqual(original, reopened.undo(expected_revision=3)["terrain"][0])
+        reopened.redo(expected_revision=4)
+        self.assertEqual(moved, reopened.redo(expected_revision=5)["terrain"][0])
+
+    def test_rejects_invalid_terrain_shape_color_and_bounds(self):
+        original = self.state["terrain"][0]
+        for changes in (
+            {"shape": "triangle"}, {"shape": "circle"}, {"color": "tomato"},
+            {"color": "#00112233"}, {"shape": "circle", "width": 4, "x": 15},
+        ):
+            with self.subTest(changes=changes):
+                status, _ = self.commands({"type": "put_terrain", "terrain": {**original, **changes}})
+                self.assertEqual(422, status)
+        self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())

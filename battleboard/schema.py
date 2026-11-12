@@ -159,10 +159,19 @@ def validate_token(token, path, arena, assets):
 
 
 def validate_terrain(region, path, arena):
-    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility"})
+    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility", "shape", "color"})
     identifier(region["id"], f"{path}.id")
     number(region["width"], f"{path}.width", 0.001, arena["width_squares"])
     number(region["height"], f"{path}.height", 0.001, arena["height_squares"])
+    shape = region.get("shape", "rectangle")
+    if shape not in ("rectangle", "circle"):
+        raise ValidationError(f"{path}.shape: expected 'rectangle' or 'circle'")
+    if shape == "circle" and region["width"] != region["height"]:
+        raise ValidationError(f"{path}: a circle must have equal width and height")
+    if "color" in region and (
+        not isinstance(region["color"], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", region["color"])
+    ):
+        raise ValidationError(f"{path}.color: expected a six-digit hex color")
     number(region["x"], f"{path}.x", 0, arena["width_squares"] - region["width"])
     number(region["y"], f"{path}.y", 0, arena["height_squares"] - region["height"])
     number(region["elevation_ft"], f"{path}.elevation_ft", -MAX_ELEVATION, MAX_ELEVATION)

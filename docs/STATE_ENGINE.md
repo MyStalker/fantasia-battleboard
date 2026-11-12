@@ -47,7 +47,7 @@ Create the ignored `local-data` directory before running the example.
 | `schema_version`, `encounter_id`, `revision` | Version 1, canonical UUID, and a nonnegative JavaScript-safe integer. |
 | `arena` | Width and height from 1 to 10,000 whole squares. Scale from 0.001 to 10,000 feet per square. Optional background asset ID or null. |
 | `tokens` | At most 1,000 tokens with unique IDs. X/Y are the footprint center in squares from the upper-left. The entire positive footprint fits within the arena. Absolute Z is a signed distance in feet from the arena datum, bounded to ±100,000 feet. Fractional positions, footprints, and altitude are supported. |
-| `terrain` | At most 1,000 rectangles with unique IDs, a top-left corner in squares, and an absolute elevation in feet. Rectangles fit within the arena. |
+| `terrain` | At most 1,000 regions with unique IDs, top-left bounds in squares, and absolute elevation in feet. Shape defaults to rectangle. A circle uses equal width and height for its diameter. Both shapes must fit within the arena. Optional color uses six-digit hex. |
 | `assets` | At most 1,000 records keyed by ID. Each record has a kind (`portrait` or `background`) and a portable filename. Asset references must resolve to the correct kind. |
 | `combat` | Round and active token ID. Both fields can be null. An active token must exist and requires a positive round number. |
 

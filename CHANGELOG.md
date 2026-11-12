@@ -2,6 +2,8 @@
 
 ## Unreleased — Offline manual editor
 
+- Added independent token and region snap toggles, draggable terrain, circular regions, and custom region colors.
+
 - Added a localhost browser editor and sample encounter with autosave, undo, and redo.
 - Added draggable tokens and editing for positions, altitude, footprint, HP, AC, arena dimensions, grid scale, and terrain elevations.
 - Added local map and portrait uploads and non-destructive portrait cropping.
