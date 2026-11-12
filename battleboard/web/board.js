@@ -161,6 +161,16 @@ export class Board {
     this.hoveredToken = hovered?.id ?? null;
     const reachToken = !this.pointer ? source ?? hovered : null;
     const showReach = reachToken && reachToken.kind !== "object" && !reachToken.out_of_combat;
+    const measurement = target ? measureRange(source, target, arena) : null;
+    const reachElevation = measurement?.elevationFeet ?? 0;
+    const reachableTokens = new Set();
+    if (showReach) {
+      for (const token of this.state.tokens) {
+        if (token.id === reachToken.id) continue;
+        const range = token === target ? measurement : measureRange(reachToken, token, arena);
+        if (rangeIsWithinReach(reachToken, range, arena)) reachableTokens.add(token.id);
+      }
+    }
     const effects = this.effectsForView(view);
     const activeEffects = effects.filter((effect) => effect.highlight_tokens !== false);
     const highlightedTokens = new Set();
@@ -177,9 +187,9 @@ export class Board {
       image: (id) => this.image(id), grid: this.grid, tokens: this.orderedTokens(),
       selected: source?.id ?? this.selected ?? null, selectedTerrain: this.selectedTerrain ?? null,
       dragPosition: (kind, id) => this.dragPosition(kind, id),
-      highlightedTokens,
+      highlightedTokens, reachableTokens,
       drawOverlay: () => {
-        if (showReach) drawReach(ctx, reachToken, arena, view);
+        if (showReach) drawReach(ctx, reachToken, arena, view, reachElevation);
         for (const effect of effects) {
           drawBurst(ctx, effect, arena, view, !effect.id || effect.id === this.effectOptions?.id);
         }
@@ -189,10 +199,10 @@ export class Board {
       const position = {x: view.left + reachToken.x * view.unit,
         y: view.top + (reachToken.y - reachToken.footprint.h / 2) * view.unit};
       const distance = formatDistance(reachToken.reach_ft ?? DEFAULT_REACH_FT);
-      drawMeasurementLabel(ctx, distance + " reach", position, view, "#8ce2c3");
+      const altitude = formatDistance((target ?? reachToken).absolute_z_ft ?? 0);
+      drawMeasurementLabel(ctx, `${distance} reach at ${altitude}`, position, view, "#8ce2c3");
     }
     if (this.measureMode === "range") {
-      const measurement = target ? measureRange(source, target, arena) : null;
       if (measurement) drawRuler(ctx, measurement, view);
       const within = measurement && source.kind !== "object" && !source.out_of_combat
         ? rangeIsWithinReach(source, measurement, arena) : null;

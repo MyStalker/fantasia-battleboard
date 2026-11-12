@@ -26,7 +26,7 @@ export function tokenOutline(ctx, kind, x, y, width, height) {
 
 export function renderBoard(ctx, state, view, {
   image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
-  dragPosition = () => null, drawOverlay, highlightedTokens, labelScale = 1,
+  dragPosition = () => null, drawOverlay, highlightedTokens, reachableTokens, labelScale = 1,
 }) {
   const {width, height, unit, left, top, columns, rows} = view;
   ctx.clearRect(0, 0, width, height);
@@ -68,7 +68,8 @@ export function renderBoard(ctx, state, view, {
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
-    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, highlighted: highlightedTokens?.has(token.id)});
+    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale,
+      highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }
 
@@ -88,7 +89,7 @@ function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
 }
 
 function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
-  image, selected, dragPosition, labelScale, highlighted,
+  image, selected, dragPosition, labelScale, highlighted, reachable,
 }) {
   const ghost = dragPosition("token", token.id);
   const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
@@ -120,6 +121,12 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   ctx.strokeStyle = highlighted ? "#ff7773" : token.id === selected ? "#9ff5d6" : "#b3c8ce";
   ctx.lineWidth = highlighted || token.id === selected ? 3 : 1.5;
   ctx.stroke();
+  if (reachable) {
+    tokenOutline(ctx, token.kind, x, y, w + 8, h + 8);
+    ctx.strokeStyle = "#8ce2c3";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   if (token.out_of_combat) drawOutOfCombat(ctx, x, y, Math.min(w, h));
   if (unit < 14 && token.id !== selected) return;
   const labelY = y + h / 2 + 4;

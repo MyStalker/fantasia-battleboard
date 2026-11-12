@@ -59,6 +59,35 @@ test("natural reach includes the Paizo second-diagonal exception on a five-foot 
   }
 });
 
+test("melee reach checks stacked tokens above and below an elevated source", () => {
+  const source = {...token(6.5, 8.5), absolute_z_ft: 20};
+  for (const [height, expected] of [[50, false], [25, true], [15, true], [14.5, false]]) {
+    const target = {...source, absolute_z_ft: height};
+    assert.equal(rangeIsWithinReach(source, measureRange(source, target, arena), arena), expected);
+    const rows = [...reachRows(source, arena, 0, arena.height_squares - 1, height - source.absolute_z_ft)];
+    assert.equal(covered(rows, 6, 8), expected);
+  }
+});
+
+test("elevated reach overlays match target checks across the grid", () => {
+  const source = {...token(8, 8, 2, 2, 10), absolute_z_ft: 20};
+  for (const scale of [5, 2.5]) {
+    const grid = {...arena, feet_per_square: scale};
+    for (const elevation of [-10, -7.5, 2.5, 10, 10.5]) {
+      const rows = [...reachRows(source, grid, 0, grid.height_squares - 1, elevation)];
+      for (let y = 0; y < grid.height_squares; y++) {
+        for (let x = 0; x < grid.width_squares; x++) {
+          const target = {...token(x + .5, y + .5), absolute_z_ft: 20 + elevation};
+          const range = measureRange(source, target, grid);
+          assert.equal(covered(rows, x, y), rangeIsWithinReach(source, range, grid));
+        }
+      }
+    }
+  }
+  const elevatedDiagonal = {...token(10.5, 10.5), absolute_z_ft: 25};
+  assert.equal(rangeIsWithinReach(source, measureRange(source, elevatedDiagonal, arena), arena), false);
+});
+
 test("fifty-foot reach extends ten squares from the edge and clips to the arena", () => {
   const source = token(6, 8, 2, 2, 50);
   const rows = [...reachRows(source, arena)];
