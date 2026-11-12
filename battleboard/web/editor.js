@@ -307,6 +307,17 @@ for (const action of ["undo", "redo"]) {
     status(action === "undo" ? "Change undone" : "Change redone");
   }));
 }
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing || !event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+  const field = event.target;
+  if (field instanceof HTMLElement && (field.isContentEditable ||
+      field.matches("textarea, input:not([type=checkbox], [type=radio], [type=color], [type=file])"))) return;
+  const key = event.key.toLowerCase();
+  const action = key === "z" ? "undo" : key === "x" ? "redo" : null;
+  if (!action) return;
+  event.preventDefault();
+  if (!event.repeat) element(action).click();
+});
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
 for (const kind of ["token", "region"]) {
   const button = element("snap-" + kind);

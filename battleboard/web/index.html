@@ -10,7 +10,10 @@
 <body>
   <header class="top">
     <div class="brand"><span aria-hidden="true">✦</span><h1>Fantasia Battleboard</h1></div>
-    <div class="history"><button id="undo">Undo</button><button id="redo">Redo</button></div>
+    <div class="history">
+      <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)">Redo</button>
+    </div>
   </header>
   <main>
     <section class="workspace" aria-label="Battlefield">

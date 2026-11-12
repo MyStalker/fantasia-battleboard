@@ -22,7 +22,7 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 - **Snap** — Use Snap tokens and Snap regions in the map toolbar. Token footprints align to grid squares and regions align by their top-left corner. The toggles are independent, start off by default, and are remembered by the browser for the editor address. They apply to dragging. Numeric fields still accept exact coordinates.
 - **View** — Scroll to zoom, drag empty space to pan, or use Fit to recenter. Alt-drag pans anywhere. Grid, zoom, and pan are view controls.
 - **Portraits** — Upload artwork for the selected token. Set center X/Y and zoom, then save the crop. Cropping changes metadata and leaves the stored image intact.
-- **History** — Undo and redo apply to committed changes. Dragging a token or region saves on release. Inspector fields save when you press the panel's Save button.
+- **History** — Use Ctrl+Z to undo and Ctrl+X to redo committed board changes. Editable fields keep their usual keyboard shortcuts. Dragging a token or region saves on release. Inspector fields save when you press the panel's Save button.
 
 ## Files and limits
 
