@@ -8,13 +8,13 @@
 | 1. State engine | Implemented and tested | Versioned schema, validation, operations, JSON persistence, asset references | Unit tests for movement, rollback, revisions, serialization |
 | 2. Manual editor | Implemented and tested | Map backgrounds, zoom/pan, portrait tokens, crop, drag, HP/AC/altitude | End-to-end UI + persistence checks |
 | 3. PNG projection | Implemented and tested | DM/player visibility rules, player preview, sanitized PNG export | Negative secret-leak and image fidelity tests |
-| 4. Connected bridge | Local moves and token edit batches implemented | Restricted API, authentication, DM review, bulk approval, remote connector | Verified local and remote ChatGPT round trips |
+| 4. Connected bridge | Local and remote demo round trips verified | Restricted API, authentication, DM review, bulk approval, remote connector | Verified local and remote ChatGPT round trips |
 | 5. Tactics | Approved goal, not implemented | Movement/range/reach/AoE, PF1e diagonals, 3D side view, initiative and durations | Pathfinder fixtures and edge-case tests |
 | 6. Hardening | Approved goal, not implemented | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
 
 ## Recommended next development step
 
-Verify the first move with the DM's own opt-in encounter when ready. For a remote ChatGPT app, plan a dedicated MCP adapter and test its authentication and tool access before connecting it. Use Chat High for access decisions and Work GPT-6.1 Sol High for implementation and verification.
+Start [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules) with the movement ruler and Pathfinder diagonal fixtures. Verify the first move on a DM-selected encounter when ready to use the bridge in a live session. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
 
 ## Branch and merge policy
 
