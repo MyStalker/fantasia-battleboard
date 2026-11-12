@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
-from .schema import ValidationError, fields, new_encounter
+from .player_view import player_view
+from .schema import ValidationError, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
 
 
@@ -20,6 +21,8 @@ STATIC = {
     "/editor.css": ("editor.css", "text/css; charset=utf-8"),
     "/editor.js": ("editor.js", "text/javascript; charset=utf-8"),
     "/board.js": ("board.js", "text/javascript; charset=utf-8"),
+    "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
+    "/player.js": ("player.js", "text/javascript; charset=utf-8"),
 }
 MAX_JSON = 256 * 1024
 
@@ -157,6 +160,18 @@ class EditorHandler(BaseHTTPRequestHandler):
         engine = self.server.engine
         if url.path == "/api/commands":
             state = engine.submit(self.read_json())
+        elif url.path == "/api/player-preview":
+            body = self.read_json()
+            fields(body, "player preview", {"encounter_id", "expected_revision"})
+            state = engine.snapshot()
+            if body["encounter_id"] != state["encounter_id"]:
+                raise RequestError(409, "The board has changed. Refresh the editor and try again.")
+            expected = body["expected_revision"]
+            revision(expected, "expected_revision")
+            if expected != state["revision"]:
+                raise RequestError(409, "The board has changed. Refresh the editor and try again.")
+            self.send_json(200, player_view(state, self.server.artwork.load))
+            return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()
             fields(body, "history command", {"encounter_id", "expected_revision"})

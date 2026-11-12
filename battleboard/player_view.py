@@ -1,0 +1,79 @@
+"""Build the allowlisted, self-contained snapshot for player rendering."""
+
+from base64 import b64encode
+
+from .schema import ValidationError
+
+
+MAX_SHARED_ART = 32 * 1024 * 1024
+
+
+def is_public(record, field):
+    visibility = record.get("visibility")
+    return isinstance(visibility, dict) and visibility.get(field) == "player"
+
+
+def player_view(state, load_art):
+    arena = state["arena"]
+    view = {
+        "arena": {field: arena[field] for field in ("width_squares", "height_squares", "feet_per_square")},
+        "terrain": [],
+        "tokens": [],
+        "assets": {},
+    }
+    aliases = {}
+    total_bytes = 0
+
+    def approved_art(asset_id, kind):
+        nonlocal total_bytes
+        asset = state["assets"].get(asset_id)
+        if not asset or asset.get("kind") != kind or not is_public(asset, "asset"):
+            return None
+        if asset_id not in aliases:
+            try:
+                raw = load_art(asset["filename"])
+            except (OSError, ValidationError) as error:
+                raise ValidationError("Could not load approved artwork for the player preview") from error
+            total_bytes += len(raw)
+            if total_bytes > MAX_SHARED_ART:
+                raise ValidationError("Approved artwork exceeds 32 MB. Reveal fewer images for this export.")
+            alias = f"art-{len(aliases) + 1}"
+            aliases[asset_id] = alias
+            view["assets"][alias] = b64encode(raw).decode("ascii")
+        return aliases[asset_id]
+
+    if is_public(arena, "background"):
+        background = approved_art(arena.get("background_asset_id"), "background")
+        if background:
+            view["arena"]["background_asset_id"] = background
+
+    for region in state["terrain"]:
+        if is_public(region, "terrain"):
+            public_region = {field: region[field] for field in
+                             ("x", "y", "width", "height", "elevation_ft", "shape", "color") if field in region}
+            view["terrain"].append(public_region)
+
+    for token in state["tokens"]:
+        if not is_public(token, "token"):
+            continue
+        public_token = {
+            "x": token["x"], "y": token["y"],
+            "footprint": {axis: token["footprint"][axis] for axis in ("w", "h")},
+        }
+        for field in ("name", "ac"):
+            if field in token and is_public(token, field):
+                public_token[field] = token[field]
+        if token.get("hp") is not None and is_public(token, "hp"):
+            public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
+        if is_public(token, "altitude"):
+            public_token["absolute_z_ft"] = token["absolute_z_ft"]
+            public_token["support"] = token.get("support")
+        if is_public(token, "portrait"):
+            portrait = approved_art(token.get("portrait_asset_id"), "portrait")
+            if portrait:
+                public_token["portrait_asset_id"] = portrait
+                if token.get("portrait_crop") is not None:
+                    public_token["portrait_crop"] = {field: token["portrait_crop"][field] for field in ("x", "y", "zoom")}
+        view["tokens"].append(public_token)
+
+    return view

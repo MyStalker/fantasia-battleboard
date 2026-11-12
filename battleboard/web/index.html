@@ -13,6 +13,7 @@
     <div class="history">
       <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)">Undo</button>
       <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)">Redo</button>
+      <button id="open-player" class="primary">Player preview</button>
     </div>
   </header>
   <main>
@@ -65,6 +66,20 @@
           </fieldset>
           <button class="primary" type="submit">Save token</button>
         </form>
+        <details id="token-sharing" hidden>
+          <summary>Player visibility</summary>
+          <form id="token-sharing-form">
+            <label class="toggle"><input name="token" type="checkbox"> Show token</label>
+            <div class="two">
+              <label class="toggle"><input name="name" type="checkbox"> Name</label>
+              <label class="toggle"><input name="portrait" type="checkbox"> Portrait</label>
+              <label class="toggle"><input name="hp" type="checkbox"> HP</label>
+              <label class="toggle"><input name="ac" type="checkbox"> AC</label>
+              <label class="toggle"><input name="altitude" type="checkbox"> Altitude and flight</label>
+            </div>
+            <button type="submit">Save visibility</button>
+          </form>
+        </details>
         <div id="portrait-tools" class="art-tools" hidden>
           <h3>Portrait</h3>
           <canvas id="portrait-preview" width="152" height="152" aria-label="Selected token portrait crop" hidden></canvas>
@@ -93,6 +108,7 @@
         <div class="art-tools">
           <h3>Background</h3>
           <label>Upload map<input id="background-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <label class="toggle"><input id="share-background" type="checkbox"> Show background to players</label>
           <button id="clear-background">Clear background</button>
         </div>
       </section>
@@ -114,11 +130,23 @@
             <label>Region color<input name="color" type="color"></label>
             <label class="toggle"><input name="custom_color" type="checkbox"> Custom color</label>
           </div>
+          <label class="toggle"><input name="share_region" type="checkbox"> Show region to players</label>
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
         </form>
       </section>
       <div class="status" id="status" role="status" aria-live="polite"></div>
     </aside>
   </main>
+  <dialog id="player-dialog" aria-labelledby="player-title">
+    <div class="player-header">
+      <h2 id="player-title">Player preview</h2>
+      <button id="close-player" autofocus>Close</button>
+    </div>
+    <img id="player-image" alt="Player-facing battle map" hidden>
+    <p id="player-status" role="status"></p>
+    <div class="player-actions">
+      <a id="download-player" class="primary" download="fantasia-battleboard.png" hidden>Download PNG</a>
+    </div>
+  </dialog>
 </body>
 </html>

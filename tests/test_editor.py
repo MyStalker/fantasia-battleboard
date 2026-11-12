@@ -7,11 +7,13 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from base64 import b64decode
 from threading import Thread
 from uuid import uuid4
 
 from battleboard.editor import EditorServer, demo_encounter
 from battleboard.engine import EncounterEngine
+from battleboard.player_view import player_view
 
 
 def png(color):
@@ -177,3 +179,76 @@ class EditorTests(unittest.TestCase):
                 status, _ = self.commands({"type": "put_terrain", "terrain": {**original, **changes}})
                 self.assertEqual(422, status)
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
+
+    def preview(self, revision=None):
+        return self.json_request("POST", "/api/player-preview", {
+            "encounter_id": self.state["encounter_id"],
+            "expected_revision": self.state["revision"] if revision is None else revision,
+        })
+
+    def test_player_preview_defaults_private_and_checks_revision(self):
+        status, view = self.preview()
+        self.assertEqual(200, status)
+        self.assertEqual({"arena": {"width_squares": 18, "height_squares": 13, "feet_per_square": 5},
+                          "tokens": [], "terrain": [], "assets": {}}, view)
+        status, result = self.preview(revision=1)
+        self.assertEqual(409, status)
+        self.assertEqual({"error"}, result.keys())
+
+    def test_player_preview_filters_token_fields_and_hidden_regions(self):
+        private = self.state["tokens"][0]
+        self.apply({"type": "set_token_properties", "token_id": private["id"],
+                    "properties": {"visibility": {"token": "dm", "name": "player", "hp": "player"}}})
+        self.apply({"type": "set_token_properties", "token_id": "wyvern",
+                    "properties": {"visibility": {"token": "player", "ac": "player"}}})
+        public_region = {**self.state["terrain"][0], "visibility": {"terrain": "player"}}
+        self.apply({"type": "put_terrain", "terrain": public_region})
+        status, view = self.preview()
+        self.assertEqual(200, status)
+        self.assertEqual([{"x": 10.5, "y": 9.5, "footprint": {"w": 1, "h": 1}, "ac": 16}], view["tokens"])
+        self.assertEqual([{field: public_region[field] for field in
+                           ("x", "y", "width", "height", "elevation_ft")}], view["terrain"])
+
+    def test_preview_art_needs_both_approvals_and_replacements_reset_visibility(self):
+        background, put_background = self.register("background", png(b"abc"))
+        portrait, put_portrait = self.register("portrait", png(b"def"))
+        replacement, put_replacement = self.register("background", png(b"xyz"))
+        crop = {"x": .2, "y": .7, "zoom": 2}
+        self.apply(put_background, put_portrait, put_replacement,
+                   {"type": "set_arena", "changes": {
+                       "background_asset_id": background, "visibility": {"background": "player"},
+                   }},
+                   {"type": "set_token_properties", "token_id": "scout", "properties": {
+                       "portrait_asset_id": portrait, "portrait_crop": crop,
+                       "visibility": {"token": "player", "portrait": "player"},
+                   }})
+        _, private_view = self.preview()
+        self.assertEqual({}, private_view["assets"])
+        self.assertNotIn("background_asset_id", private_view["arena"])
+        self.assertNotIn("portrait_crop", private_view["tokens"][0])
+        for operation in (put_background, put_portrait, put_replacement):
+            operation["asset"]["visibility"] = {"asset": "player"}
+        self.apply(put_background, put_portrait, put_replacement)
+        status, view = self.preview()
+        self.assertEqual(200, status)
+        self.assertEqual({"art-1": png(b"abc"), "art-2": png(b"def")},
+                         {key: b64decode(value) for key, value in view["assets"].items()})
+        self.assertEqual(crop, view["tokens"][0]["portrait_crop"])
+        self.assertNotIn(background, json.dumps(view))
+        self.apply({"type": "set_arena", "changes": {"background_asset_id": replacement}},
+                   {"type": "set_token_properties", "token_id": "scout", "properties": {"portrait_asset_id": None}})
+        self.assertEqual({}, self.preview()[1]["assets"])
+
+    def test_projection_drops_unrecognized_metadata_and_never_reads_private_art(self):
+        self.state["arena"].update(background_asset_id="private", visibility={"background": "unknown"})
+        self.state["assets"]["private"] = {"filename": "secret.png", "kind": "background"}
+        self.state["tokens"][0]["visibility"] = {"token": "player", "name": "unknown", "notes": "player"}
+        self.state["tokens"][0]["notes"] = "secret note"
+        self.state["annotations"] = [{"text": "secret annotation", "visibility": {"overlay": "player"}}]
+
+        def deny_read(filename):
+            self.fail(f"Projection read private artwork: {filename}")
+
+        view = player_view(self.state, deny_read)
+        self.assertEqual([{"x": 5.5, "y": 6.5, "footprint": {"w": 1, "h": 1}}], view["tokens"])
+        self.assertNotIn("secret", json.dumps(view))
