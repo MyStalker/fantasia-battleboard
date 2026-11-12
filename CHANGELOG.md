@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Altitude-aware range
+
+- Range reports horizontal distance, signed elevation difference, and 3D grid distance. The token list can pick either endpoint when portraits overlap.
+
 ## Unreleased - Out-of-combat tokens
 
 - Added a red X for out-of-combat tokens, with a toggle in the editor and ChatGPT bridge. Marking the active token clears its turn.

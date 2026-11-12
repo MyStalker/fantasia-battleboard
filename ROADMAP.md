@@ -14,7 +14,7 @@
 
 ## Recommended next development step
 
-The [movement ruler, range, and reach](docs/MOVEMENT_RULER.md) and [burst templates](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules) also calls for 3D positions, additional area templates, and initiative. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
+The [movement ruler, altitude-aware range, and horizontal reach](docs/MOVEMENT_RULER.md) and [burst templates](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules) also calls for altitude-aware reach, additional area templates, a side view, and initiative. Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
 
 ## Branch and merge policy
 
