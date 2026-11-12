@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - PF1e movement ruler
+
+- Added a grid ruler with distances in feet, movement squares, and waypoints. Successive diagonals alternate their cost across the entire route.
+- Added movement fixtures for mixed paths, retracing, custom scale, and grid placement under pan and zoom.
+
 ## Unreleased - Object name visibility
 
 - Added a per-object name toggle for the DM map and player PNG, available in the editor and both ChatGPT bridges.

@@ -1,4 +1,5 @@
 import {renderBoard} from "./renderer.js";
+import {drawRuler, measurePath, rulerPoint} from "./ruler.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -11,12 +12,15 @@ function placeAxis(value, delta, size, limit, center, snap) {
 }
 
 export class Board {
-  constructor(canvas, {select, move, artChanged}) {
+  constructor(canvas, {select, move, artChanged, measured}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.select = select;
     this.move = move;
     this.artChanged = artChanged;
+    this.measured = measured;
+    this.ruler = [];
+    this.rulerMode = false;
     this.artwork = new Map();
     this.grid = true;
     this.snap = {token: false, region: false};
@@ -36,8 +40,10 @@ export class Board {
   }
 
   update(state, selected, selectedTerrain) {
-    if (!this.state || this.state.arena.width_squares !== state.arena.width_squares ||
+    if (!this.state || this.state.encounter_id !== state.encounter_id ||
+        this.state.arena.width_squares !== state.arena.width_squares ||
         this.state.arena.height_squares !== state.arena.height_squares) {
+      this.clearRuler();
       this.pan = {x: 0, y: 0};
       this.zoom = 1;
     }
@@ -79,6 +85,24 @@ export class Board {
     this.draw();
   }
 
+  clearRuler() {
+    if (this.pointer?.kind === "ruler") {
+      const id = this.pointer.id;
+      this.pointer = null;
+      this.canvas.releasePointerCapture(id);
+    }
+    this.ruler = [];
+    this.draw();
+  }
+
+  setRulerMode(enabled) {
+    if (this.pointer && this.pointer.kind !== "ruler") return false;
+    this.rulerMode = enabled;
+    this.canvas.classList.toggle("measuring", enabled);
+    if (!enabled) this.clearRuler();
+    return true;
+  }
+
   changeZoom(factor, anchor) {
     if (!this.state) return;
     const view = this.view();
@@ -107,6 +131,9 @@ export class Board {
       selected: this.selected ?? null, selectedTerrain: this.selectedTerrain ?? null,
       dragPosition: (kind, id) => this.dragPosition(kind, id),
     });
+    const measurement = measurePath(this.ruler, this.state.arena.feet_per_square);
+    drawRuler(ctx, measurement, view);
+    this.measured(measurement, this.ruler.length > 0);
   }
 
   orderedTokens() {
@@ -145,6 +172,16 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
+    if (this.rulerMode && !event.altKey) {
+      const point = rulerPoint(start, view);
+      if (!point) return;
+      const base = event.shiftKey && this.ruler.length ? this.ruler : [point];
+      this.pointer = {id: event.pointerId, kind: "ruler", view, base, previous: this.ruler};
+      this.ruler = [...base, point];
+      this.canvas.setPointerCapture(event.pointerId);
+      this.draw();
+      return;
+    }
     const {kind, target} = event.altKey ? {} : this.targetAt(start, view);
     if (target) this.select(kind, target.id);
     this.pointer = {id: event.pointerId, start, pan: {...this.pan}, kind, target, view,
@@ -155,6 +192,11 @@ export class Board {
   drag(event) {
     const pointer = this.pointer;
     if (!pointer || pointer.id !== event.pointerId) return;
+    if (pointer.kind === "ruler") {
+      this.ruler = [...pointer.base, rulerPoint(this.point(event), pointer.view, true)];
+      this.draw();
+      return;
+    }
     const point = this.point(event), dx = point.x - pointer.start.x, dy = point.y - pointer.start.y;
     if (!pointer.active && Math.hypot(dx, dy) < 3) return;
     pointer.active = true;
@@ -178,6 +220,17 @@ export class Board {
     const pointer = this.pointer;
     if (!pointer || pointer.id !== event.pointerId) return;
     this.pointer = null;
+    if (pointer.kind === "ruler") {
+      if (commit) {
+        const point = rulerPoint(this.point(event), pointer.view, true);
+        const previous = pointer.base.at(-1);
+        this.ruler = previous.x === point.x && previous.y === point.y ? pointer.base : [...pointer.base, point];
+      } else {
+        this.ruler = pointer.previous;
+      }
+      this.draw();
+      return;
+    }
     this.canvas.classList.remove("dragging");
     if (!commit && !pointer.target) this.pan = pointer.pan;
     const {position, target, kind, revision} = pointer;

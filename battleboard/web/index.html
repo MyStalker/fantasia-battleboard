@@ -22,6 +22,8 @@
       <div class="board-tools">
         <div class="board-size" id="board-size">Loading encounter</div>
         <div class="view-tools" aria-label="Map view">
+          <button id="ruler" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Ruler</button>
+          <button id="clear-ruler" type="button" hidden>Clear ruler</button>
           <button id="snap-token" type="button" aria-pressed="false" title="Align dragged tokens to grid squares">Snap tokens</button>
           <button id="snap-region" type="button" aria-pressed="false" title="Align dragged regions to grid lines">Snap regions</button>
           <label class="toggle"><input type="checkbox" id="grid" checked> Grid</label>
@@ -31,7 +33,11 @@
         </div>
       </div>
       <canvas id="board" aria-label="Battlefield map. Edit exact positions in the Tokens and Terrain panels."></canvas>
-      <footer class="board-footer"><span>Drag tokens or regions to move them. Alt-drag to pan anywhere.</span><span id="revision"></span></footer>
+      <footer class="board-footer">
+        <span id="board-help">Drag tokens or regions to move them. Alt-drag to pan anywhere.</span>
+        <output id="ruler-distance" aria-live="polite" hidden></output>
+        <span id="revision"></span>
+      </footer>
     </section>
     <aside class="inspector" aria-label="Encounter editor">
       <nav aria-label="Editor panels">

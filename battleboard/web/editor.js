@@ -1,6 +1,7 @@
 import {Board} from "./board.js";
 import {makePlayerPng} from "./player.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
+import {formatDistance} from "./ruler.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -31,6 +32,13 @@ const board = new Board(element("board"), {
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
   },
   artChanged: renderPortrait,
+  measured: (measurement, active) => {
+    const output = element("ruler-distance");
+    const unit = measurement.squares === 1 ? "movement square" : "movement squares";
+    const text = active ? `PF1e ${formatDistance(measurement.feet)} · ${measurement.squares} ${unit}` : "";
+    if (output.textContent !== text) output.textContent = text;
+    element("clear-ruler").disabled = !active;
+  },
 });
 
 function status(message, error = false) {
@@ -203,6 +211,7 @@ function render() {
   element("undo").disabled = !undoCount;
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
+  element("ruler").disabled = false;
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("empty-tokens").hidden = Boolean(token);
   tokenForm.hidden = element("portrait-tools").hidden = !token;
@@ -485,6 +494,24 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (!event.repeat) element(action).click();
 });
+function setRulerMode(enabled) {
+  if (!board.setRulerMode(enabled)) return;
+  element("ruler").setAttribute("aria-pressed", enabled);
+  element("clear-ruler").hidden = !enabled;
+  element("ruler-distance").hidden = !enabled;
+  element("board-help").textContent = enabled
+    ? "Drag between squares. Shift-drag extends the path. Esc exits. Alt-drag pans."
+    : "Drag tokens or regions to move them. Alt-drag to pan anywhere.";
+}
+
+element("ruler").addEventListener("click", () => setRulerMode(!board.rulerMode));
+element("clear-ruler").addEventListener("click", () => board.clearRuler());
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && board.rulerMode && !playerDialog.open && !historyDialog.open) {
+    setRulerMode(false);
+  }
+});
+
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
 for (const kind of ["token", "region"]) {
   const button = element("snap-" + kind);
