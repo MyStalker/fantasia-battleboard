@@ -30,10 +30,10 @@ main {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 10px 18px; background: #131f24; color: var(--muted); font-size: 13px;
 }
-.board-tools { border-bottom: 1px solid var(--line); }
+.board-tools { border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .board-footer { border-top: 1px solid var(--line); min-height: 39px; }
 .board-size { color: #d0dcdb; font-variant-numeric: tabular-nums; }
-.view-tools { gap: 6px; }
+.view-tools { gap: 6px; flex-wrap: wrap; }
 .toggle { display: flex; align-items: center; margin-right: 7px; }
 .toggle input { accent-color: var(--accent); width: auto; }
 #board {
@@ -47,7 +47,7 @@ main {
 }
 nav { display: flex; padding: 10px 13px; border-bottom: 1px solid var(--line); gap: 4px; }
 nav button { flex: 1; background: transparent; border-color: transparent; color: var(--muted); }
-nav button[aria-pressed="true"] { background: #263b40; color: var(--accent); border-color: #40555b; }
+button[aria-pressed="true"] { background: #263b40; color: var(--accent); border-color: #6aa795; }
 .panel { padding: 18px; overflow-y: auto; display: grid; align-content: start; gap: 14px; }
 .section-head { justify-content: space-between; }
 p { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
@@ -64,6 +64,7 @@ input, select, button {
 input, select { width: 100%; min-width: 0; padding: 6px 8px; min-height: 33px; background: #101b20; }
 input[type="file"] { padding: 4px; }
 input[type="checkbox"] { min-height: auto; }
+input[type="color"] { padding: 3px; cursor: pointer; }
 button {
   font-size: 13px; padding: 6px 11px; min-height: 32px; white-space: nowrap;
   background: #24343a; cursor: pointer;

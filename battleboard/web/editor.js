@@ -1,4 +1,4 @@
-import {Board, drawPortrait} from "./board.js";
+import {Board, drawPortrait, regionColor} from "./board.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -7,9 +7,17 @@ const terrainForm = element("terrain-form");
 const cropForm = element("crop-form");
 let state, key, selectedToken, selectedTerrain, busy = false;
 
-const board = new Board(element("board"), selectToken, (tokenId, position, revision) =>
-  change([{type: "move_token", token_id: tokenId, position}], "Token moved", revision),
-renderPortrait);
+const board = new Board(element("board"), {
+  select: (kind, id) => (kind === "token" ? selectToken(id) : selectRegion(id)),
+  move: (kind, target, position, revision) => {
+    if (kind === "token") {
+      const operation = {type: "move_token", token_id: target.id, position: {...position, z_ft: target.absolute_z_ft}};
+      return change([operation], "Token moved", revision);
+    }
+    return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
+  },
+  artChanged: renderPortrait,
+});
 
 function status(message, error = false) {
   const output = element("status");
@@ -77,6 +85,14 @@ function selectToken(id) {
   showPanel("tokens");
 }
 
+function selectRegion(id) {
+  if (selectedTerrain !== id) {
+    selectedTerrain = id;
+    render();
+  }
+  showPanel("terrain");
+}
+
 function currentToken() {
   return state?.tokens.find(({id}) => id === selectedToken);
 }
@@ -135,7 +151,12 @@ function render() {
     (item, index) => `Region ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
   terrainForm.hidden = !region;
-  if (region) assign(terrainForm, Object.fromEntries(terrainFields.map((name) => [name, region[name]])));
+  if (region) {
+    assign(terrainForm, {...Object.fromEntries(terrainFields.map((name) => [name, region[name]])),
+      shape: region.shape ?? "rectangle", color: regionColor(region)});
+    terrainForm.elements.custom_color.checked = Boolean(region.color);
+    updateRegionShape();
+  }
   board.update(state, selectedToken, selectedTerrain);
   renderPortrait();
 }
@@ -153,10 +174,7 @@ for (const button of document.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showPanel(button.dataset.panel));
 }
 element("token-list").addEventListener("change", (event) => selectToken(event.target.value));
-element("terrain-list").addEventListener("change", (event) => {
-  selectedTerrain = event.target.value;
-  render();
-});
+element("terrain-list").addEventListener("change", (event) => selectRegion(event.target.value));
 
 element("add-token").addEventListener("click", () => {
   if (!state) return;
@@ -198,6 +216,19 @@ arenaForm.addEventListener("submit", (event) => {
 });
 
 const terrainFields = ["x", "y", "width", "height", "elevation_ft"];
+function updateRegionShape() {
+  const circle = terrainForm.elements.shape.value === "circle";
+  element("region-width-label").textContent = circle ? "Diameter · sq" : "Width · sq";
+  element("region-depth").hidden = circle;
+  terrainForm.elements.height.disabled = circle;
+}
+
+terrainForm.elements.shape.addEventListener("change", updateRegionShape);
+terrainForm.elements.color.addEventListener("input", () => { terrainForm.elements.custom_color.checked = true; });
+terrainForm.elements.custom_color.addEventListener("change", (event) => {
+  if (!event.target.checked) terrainForm.elements.color.value = regionColor({elevation_ft: terrainForm.elements.elevation_ft.valueAsNumber});
+});
+
 element("add-terrain").addEventListener("click", () => {
   if (!state) return;
   const id = crypto.randomUUID();
@@ -209,6 +240,14 @@ terrainForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const previous = state.terrain.find(({id}) => id === selectedTerrain);
   const terrain = {...previous, ...values(terrainForm, terrainFields)};
+  if (terrainForm.elements.shape.value === "circle") {
+    terrain.shape = "circle";
+    terrain.height = terrain.width;
+  } else {
+    delete terrain.shape;
+  }
+  if (terrainForm.elements.custom_color.checked) terrain.color = terrainForm.elements.color.value;
+  else delete terrain.color;
   change([{type: "put_terrain", terrain}], "Terrain region saved");
 });
 element("remove-terrain").addEventListener("click", () =>
@@ -269,6 +308,17 @@ for (const action of ["undo", "redo"]) {
   }));
 }
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
+for (const kind of ["token", "region"]) {
+  const button = element("snap-" + kind);
+  const preference = "battleboard.snap." + kind;
+  try { board.snap[kind] = localStorage.getItem(preference) === "true"; } catch { /* Optional browser storage. */ }
+  button.setAttribute("aria-pressed", board.snap[kind]);
+  button.addEventListener("click", () => {
+    board.snap[kind] = !board.snap[kind];
+    button.setAttribute("aria-pressed", board.snap[kind]);
+    try { localStorage.setItem(preference, board.snap[kind]); } catch { /* Keep the current view preference. */ }
+  });
+}
 element("fit").addEventListener("click", () => board.fit());
 element("zoom-in").addEventListener("click", () => board.changeZoom(1.25));
 element("zoom-out").addEventListener("click", () => board.changeZoom(.8));
