@@ -9,6 +9,7 @@ const terrainForm = element("terrain-form");
 const cropForm = element("crop-form");
 const tokenSharing = element("token-sharing-form");
 const playerDialog = element("player-dialog");
+const bridgeDialog = element("bridge-dialog");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
 let state, key, selectedToken, selectedTerrain, busy = false;
 
@@ -31,8 +32,9 @@ function status(message, error = false) {
 }
 
 async function request(path, body, contentType = "application/json") {
-  const options = body === undefined ? {} : {
-    method: "POST", headers: {"Content-Type": contentType, "X-Battleboard-Key": key},
+  const headers = key ? {"X-Battleboard-Key": key} : {};
+  const options = body === undefined ? {headers} : {
+    method: "POST", headers: {...headers, "Content-Type": contentType},
     body: contentType === "application/json" ? JSON.stringify(body) : body,
   };
   const response = await fetch(path, options);
@@ -389,7 +391,7 @@ for (const action of ["undo", "redo"]) {
   }));
 }
 document.addEventListener("keydown", (event) => {
-  if (playerDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
+  if (playerDialog.open || bridgeDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
       event.altKey || event.shiftKey || event.metaKey) return;
   const field = event.target;
   if (field instanceof HTMLElement && (field.isContentEditable ||
@@ -454,8 +456,78 @@ playerDialog.addEventListener("close", () => {
   playerDownload.removeAttribute("href");
 });
 
+const bridgeList = element("bridge-proposals");
+const bridgeStatus = element("bridge-status");
+
+async function loadBridgeMoves() {
+  const {proposals} = await request("/api/bridge-review");
+  bridgeList.replaceChildren();
+  if (!proposals.length) {
+    bridgeList.append(document.createElement("p"));
+    bridgeList.firstChild.textContent = "No moves awaiting review.";
+  }
+  for (const proposal of proposals) {
+    const card = document.createElement("section");
+    card.className = "bridge-proposal";
+    const name = document.createElement("strong");
+    name.textContent = proposal.token_name;
+    const description = document.createElement("p");
+    description.textContent = `(${proposal.from.x}, ${proposal.from.y}) → (${proposal.to.x}, ${proposal.to.y}) squares`;
+    const actions = document.createElement("div");
+    actions.className = "row";
+    for (const [decision, label] of [["approve", "Approve move"], ["reject", "Reject move"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      if (decision === "approve") button.className = "primary";
+      button.addEventListener("click", () => reviewBridgeMove(proposal.request_id, decision));
+      actions.append(button);
+    }
+    card.append(name, description, actions);
+    bridgeList.append(card);
+  }
+}
+
+async function refreshBridgeMoves() {
+  bridgeStatus.textContent = "";
+  try {
+    await loadBridgeMoves();
+  } catch (error) {
+    bridgeStatus.textContent = error.message;
+  }
+}
+
+async function reviewBridgeMove(requestId, decision) {
+  if (busy) return;
+  busy = true;
+  try {
+    const result = await request("/api/bridge-review", {request_id: requestId, decision});
+    state = result.state;
+    render();
+    const outcomes = {applied: "Move applied.", rejected: "Move rejected.",
+      stale: "The board changed. Ask for a fresh move.", expired: "This proposal expired. Ask for a fresh move."};
+    bridgeStatus.textContent = outcomes[result.proposal.status];
+    await loadBridgeMoves();
+  } catch (error) {
+    bridgeStatus.textContent = error.message;
+  } finally {
+    busy = false;
+  }
+}
+
+element("open-bridge").addEventListener("click", () => {
+  if (busy || bridgeDialog.open) return;
+  bridgeList.replaceChildren();
+  bridgeDialog.showModal();
+  refreshBridgeMoves();
+});
+element("refresh-bridge").addEventListener("click", refreshBridgeMoves);
+element("close-bridge").addEventListener("click", () => bridgeDialog.close());
+
 try {
-  ({state, key} = await request("/api/state"));
+  const bootstrap = await request("/api/state");
+  ({state, key} = bootstrap);
+  element("open-bridge").hidden = !bootstrap.bridge_enabled;
   render();
   status("Encounter ready");
 } catch (error) {
