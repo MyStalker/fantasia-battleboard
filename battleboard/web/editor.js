@@ -110,17 +110,19 @@ function setClassification(record, field, shared) {
   return {...record.visibility, [field]: shared ? "player" : "dm"};
 }
 
-function approveAsset(assetId) {
-  const asset = state.assets[assetId];
+function sharesArtwork(record, field, assetId) {
+  return classified(record, field) && classified(state.assets[assetId], "asset");
+}
+
+function approveAsset(assetId, asset = state.assets[assetId]) {
   return {type: "put_asset", asset_id: assetId,
     asset: {...asset, visibility: setClassification(asset, "asset", true)}};
 }
 
 function updateTokenShareFields() {
-  const token = currentToken();
   const visible = tokenSharing.elements.token.checked;
   for (const field of tokenShareFields) {
-    tokenSharing.elements[field].disabled = !visible || (field === "portrait" && !token?.portrait_asset_id);
+    tokenSharing.elements[field].disabled = !visible;
   }
 }
 
@@ -174,8 +176,8 @@ function render() {
       y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
     tokenSharing.elements.token.checked = classified(token, "token");
     for (const field of tokenShareFields) {
-      tokenSharing.elements[field].checked = classified(token, field) &&
-        (field !== "portrait" || classified(state.assets[token.portrait_asset_id], "asset"));
+      tokenSharing.elements[field].checked = field === "portrait" && token.portrait_asset_id
+        ? sharesArtwork(token, field, token.portrait_asset_id) : classified(token, field);
     }
     updateTokenShareFields();
   }
@@ -183,7 +185,7 @@ function render() {
   element("clear-background").disabled = !arena.background_asset_id;
   const background = element("share-background");
   background.disabled = !arena.background_asset_id;
-  background.checked = classified(arena, "background") && classified(state.assets[arena.background_asset_id], "asset");
+  background.checked = sharesArtwork(arena, "background", arena.background_asset_id);
   options(element("terrain-list"), terrain, selectedTerrain,
     (item, index) => `Region ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
@@ -221,8 +223,9 @@ element("add-token").addEventListener("click", () => {
   let slot = 0;
   while (slot < width * height - 1 && occupied.has(`${slot % width},${Math.floor(slot / width)}`)) slot++;
   const id = crypto.randomUUID();
+  const visibility = Object.fromEntries(["token", ...tokenShareFields].map((field) => [field, "player"]));
   const token = {id, name: "New token", x: slot % width + .5, y: Math.floor(slot / width) + .5,
-    absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}};
+    absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility};
   change([{type: "add_token", token}], "Token added", state.revision, () => { selectedToken = id; });
 });
 
@@ -244,10 +247,12 @@ tokenSharing.addEventListener("submit", (event) => {
   const visibility = setClassification(token, "token", visible);
   for (const field of tokenShareFields) {
     const input = tokenSharing.elements[field];
-    visibility[field] = visible && !input.disabled && input.checked ? "player" : "dm";
+    visibility[field] = input.checked ? "player" : "dm";
   }
   const operations = [tokenProperties({visibility})];
-  if (visibility.portrait === "player") operations.unshift(approveAsset(token.portrait_asset_id));
+  if (visible && visibility.portrait === "player" && token.portrait_asset_id) {
+    operations.unshift(approveAsset(token.portrait_asset_id));
+  }
   change(operations, "Token visibility saved");
 });
 
@@ -294,7 +299,7 @@ element("add-terrain").addEventListener("click", () => {
   if (!state) return;
   const id = crypto.randomUUID();
   const terrain = {id, x: 0, y: 0, width: Math.min(2, state.arena.width_squares),
-    height: Math.min(2, state.arena.height_squares), elevation_ft: 5};
+    height: Math.min(2, state.arena.height_squares), elevation_ft: 5, visibility: {terrain: "player"}};
   change([{type: "put_terrain", terrain}], "Terrain region added", state.revision, () => { selectedTerrain = id; });
 });
 terrainForm.addEventListener("submit", (event) => {
@@ -320,10 +325,16 @@ cropForm.addEventListener("submit", (event) => {
   const {x, y, zoom} = values(cropForm, ["x", "y", "zoom"]);
   change([tokenProperties({portrait_crop: {x: x / 100, y: y / 100, zoom}})], "Portrait crop saved");
 });
-element("clear-portrait").addEventListener("click", () =>
-  change([tokenProperties({portrait_asset_id: null, portrait_crop: null})], "Portrait cleared"));
-element("clear-background").addEventListener("click", () =>
-  change([{type: "set_arena", changes: {background_asset_id: null}}], "Background cleared"));
+element("clear-portrait").addEventListener("click", () => {
+  const token = currentToken();
+  const visibility = setClassification(token, "portrait", sharesArtwork(token, "portrait", token.portrait_asset_id));
+  change([tokenProperties({portrait_asset_id: null, portrait_crop: null, visibility})], "Portrait cleared");
+});
+element("clear-background").addEventListener("click", () => {
+  const {arena} = state;
+  const visibility = setClassification(arena, "background", sharesArtwork(arena, "background", arena.background_asset_id));
+  change([{type: "set_arena", changes: {background_asset_id: null, visibility}}], "Background cleared");
+});
 
 async function prepareImage(file) {
   if (file.size > 32 * 1024 * 1024) throw new Error("Choose an image under 32 MB.");
@@ -347,15 +358,23 @@ for (const kind of ["portrait", "background"]) {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file || !state) return;
-    const tokenId = selectedToken, revision = state.revision;
+    const portrait = kind === "portrait";
+    const record = portrait ? currentToken() : state.arena;
+    const previousArt = portrait ? record.portrait_asset_id : record.background_asset_id;
+    const shared = previousArt ? sharesArtwork(record, kind, previousArt) : record.visibility?.[kind] !== "dm";
+    const visibility = setClassification(record, kind, shared);
+    const revision = state.revision;
     edit(async () => {
       status("Preparing image…");
       const png = await prepareImage(file);
       const {id, asset} = await request("/api/art?kind=" + kind, png, "image/png");
-      const link = kind === "portrait" ? tokenProperties({portrait_asset_id: id, portrait_crop: null}, tokenId)
-        : {type: "set_arena", changes: {background_asset_id: id}};
-      const operations = Object.hasOwn(state.assets, id) ? [link] : [{type: "put_asset", asset_id: id, asset}, link];
-      await commit(operations, kind === "portrait" ? "Portrait saved" : "Background saved", revision);
+      const link = portrait ? tokenProperties({portrait_asset_id: id, portrait_crop: null, visibility}, record.id)
+        : {type: "set_arena", changes: {background_asset_id: id, visibility}};
+      const existingAsset = state.assets[id];
+      const operations = [link];
+      if (shared) operations.unshift(approveAsset(id, existingAsset ?? asset));
+      else if (!existingAsset) operations.unshift({type: "put_asset", asset_id: id, asset});
+      await commit(operations, portrait ? "Portrait saved" : "Background saved", revision);
     });
   });
 }
