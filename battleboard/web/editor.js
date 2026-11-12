@@ -47,9 +47,14 @@ const board = new Board(element("board"), {
     const output = element("range-distance");
     let text = hasSource ? "Select a target" : "";
     if (measurement) {
-      text = `Range ${formatDistance(measurement.feet)}`;
+      const {feet, elevationFeet, spatialFeet} = measurement;
+      const elevation = (elevationFeet > 0 ? "+" : "") + formatDistance(elevationFeet);
+      text = `Horizontal ${formatDistance(feet)} · Elevation ${elevation} · 3D ${formatDistance(spatialFeet)}`;
       if (outOfCombat) text += " · Out of combat";
-      else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
+      else if (withinReach !== null) {
+        const reach = elevationFeet === 0 ? "reach" : "horizontal reach";
+        text += withinReach ? ` · Within ${reach}` : ` · Out of ${reach}`;
+      }
     }
     if (output.textContent !== text) output.textContent = text;
   },
@@ -233,6 +238,7 @@ function render() {
   element("ruler").disabled = false;
   element("range").disabled = false;
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
+  element("use-range-token").disabled = !token;
   element("empty-tokens").hidden = Boolean(token);
   tokenForm.hidden = element("portrait-tools").hidden = !token;
   element("token-sharing").hidden = !token;
@@ -287,6 +293,7 @@ for (const button of document.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showPanel(button.dataset.panel));
 }
 element("token-list").addEventListener("change", (event) => selectToken(event.target.value));
+element("use-range-token").addEventListener("click", () => board.chooseRangeToken(selectedToken));
 element("terrain-list").addEventListener("change", (event) => selectRegion(event.target.value));
 
 function addToken(kind) {
@@ -584,7 +591,7 @@ document.addEventListener("keydown", (event) => {
 });
 const measureHelp = {
   ruler: "Drag between squares. Shift-drag extends the path. Esc exits. Alt-drag pans.",
-  range: "Click a source token, then a target. Esc exits. Alt-drag pans.",
+  range: "Pick a source and target on the map or in Tokens. Esc exits. Alt-drag pans.",
   burst: "Move to preview the burst. Click a grid intersection to place it. Esc cancels.",
 };
 
@@ -595,6 +602,7 @@ function setMeasureMode(mode) {
     element(tool + "-distance").hidden = mode !== tool;
   }
   element("clear-ruler").hidden = mode !== "ruler";
+  element("use-range-token").hidden = mode !== "range";
   updateEffectButton();
   element("board-help").textContent = measureHelp[mode] ??
     "Drag to move. Hover a character for reach. Alt-drag to pan.";

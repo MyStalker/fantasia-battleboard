@@ -240,6 +240,14 @@ export class Board {
     return region ? {kind: "region", target: region} : {};
   }
 
+  chooseRangeToken(id) {
+    if (this.measureMode !== "range") return;
+    if (!id) this.rangeTokens = [];
+    else if (this.rangeTokens.length === 1 && this.rangeTokens[0] !== id) this.rangeTokens.push(id);
+    else this.rangeTokens = [id];
+    this.draw();
+  }
+
   start(event) {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
@@ -260,11 +268,7 @@ export class Board {
       return;
     }
     if (this.measureMode === "range" && !event.altKey) {
-      const token = this.tokenAt(start, view);
-      if (!token) this.rangeTokens = [];
-      else if (this.rangeTokens.length === 1 && this.rangeTokens[0] !== token.id) this.rangeTokens.push(token.id);
-      else this.rangeTokens = [token.id];
-      this.draw();
+      this.chooseRangeToken(this.tokenAt(start, view)?.id);
       return;
     }
     const {kind, target} = event.altKey ? {} : this.targetAt(start, view);

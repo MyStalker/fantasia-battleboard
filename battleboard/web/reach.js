@@ -16,11 +16,29 @@ function nearestAxis(firstStart, firstEnd, secondStart, secondEnd) {
   return [shared, shared];
 }
 
+function spatialDistance(dx, dy, elevation, scale) {
+  const verticalSquares = Math.abs(elevation) / scale;
+  const whole = Math.floor(verticalSquares);
+  const fraction = verticalSquares - whole;
+
+  // A step along two or three axes is one diagonal under the Battleboard grid rule.
+  const gridCost = (dz) => {
+    const [longest, middle] = [dx, dy, dz].sort((a, b) => b - a);
+    return movementSquares(longest - middle, middle);
+  };
+  const lower = gridCost(whole);
+  return (lower + fraction * (gridCost(whole + 1) - lower)) * scale;
+}
+
 export function measureRange(source, target, arena) {
   const from = tokenSquares(source, arena), to = tokenSquares(target, arena);
   const [fromX, toX] = nearestAxis(from.left, from.right, to.left, to.right);
   const [fromY, toY] = nearestAxis(from.top, from.bottom, to.top, to.bottom);
-  return measurePath([{x: fromX + .5, y: fromY + .5}, {x: toX + .5, y: toY + .5}], arena.feet_per_square);
+  const scale = arena.feet_per_square;
+  const horizontal = measurePath([{x: fromX + .5, y: fromY + .5}, {x: toX + .5, y: toY + .5}], scale);
+  const elevationFeet = (target.absolute_z_ft ?? 0) - (source.absolute_z_ft ?? 0);
+  return {...horizontal, elevationFeet,
+    spatialFeet: spatialDistance(Math.abs(toX - fromX), Math.abs(toY - fromY), elevationFeet, scale)};
 }
 
 // On a five-foot grid, the second diagonal is within ten feet of melee reach.

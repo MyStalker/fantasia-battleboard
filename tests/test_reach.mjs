@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {measureRange, rangeIsWithinReach, reachRows, tokenSquares} from "../battleboard/web/reach.js";
 
 const arena = {width_squares: 30, height_squares: 25, feet_per_square: 5};
-const token = (x, y, w = 1, h = 1, reach_ft = 5) => ({x, y, footprint: {w, h}, reach_ft});
+const token = (x, y, w = 1, h = 1, reach_ft = 5) => ({x, y, absolute_z_ft: 0, footprint: {w, h}, reach_ft});
 const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x && x <= row.right);
 
 test("range measures from the nearest squares of rectangular and overlapping footprints", () => {
@@ -20,6 +20,29 @@ test("range measures from the nearest squares of rectangular and overlapping foo
 test("off-grid footprints round to whole squares and stay within the map", () => {
   assert.deepEqual(tokenSquares(token(5.49, 6.51), arena), {left: 5, right: 5, top: 6, bottom: 6});
   assert.deepEqual(tokenSquares(token(29.3, 24.4, 1.4, 1.2), arena), {left: 28, right: 29, top: 23, bottom: 24});
+});
+
+test("range reports signed elevation and distance directly above or below a footprint", () => {
+  const source = {...token(6, 8, 2, 2), absolute_z_ft: -10};
+  const target = {...token(6.5, 8.5), absolute_z_ft: 12.5};
+  const up = measureRange(source, target, arena);
+  const down = measureRange(target, source, arena);
+  assert.deepEqual([up.feet, up.elevationFeet, up.spatialFeet], [0, 22.5, 22.5]);
+  assert.deepEqual([down.feet, down.elevationFeet, down.spatialFeet], [0, -22.5, 22.5]);
+});
+
+test("3D range uses one diagonal count across all axes and retains horizontal grid distances", () => {
+  const source = token(2.5, 2.5);
+  const target = token(4.5, 4.5);
+  for (const [absolute_z_ft, distance] of [[0, 15], [5, 15], [10, 15], [12.5, 17.5], [15, 20]]) {
+    const result = measureRange(source, {...target, absolute_z_ft}, arena);
+    assert.equal(result.feet, 15);
+    assert.equal(result.spatialFeet, distance);
+  }
+  const aboveAndAhead = {...token(4.5, 2.5), absolute_z_ft: 7.5};
+  assert.equal(measureRange(source, aboveAndAhead, arena).spatialFeet, 12.5);
+  const scaled = {...arena, feet_per_square: 2.5};
+  assert.equal(measureRange(source, {...target, absolute_z_ft: 5}, scaled).spatialFeet, 7.5);
 });
 
 test("natural reach includes the Paizo second-diagonal exception on a five-foot grid", () => {
