@@ -93,6 +93,20 @@ ROLL_LABEL = {"type": "string", "maxLength": 160}
 INTEGER = {"type": "integer"}
 BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
+DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
+             "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
+             "recover_encounter_png": "recover"}
+DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
+DM_BATCH = {
+    **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
+    "preview_only": {"type": "boolean", "description": "Validate and show changes without saving or rolling."},
+    "operations": {"type": "array", "maxItems": 40, "items": {
+        "type": "object", "required": ["type"], "properties": {"type": {"type": "string"}},
+        "description": "Editor operation, including its fields as described by edit_encounter.",
+    }},
+}
+HISTORY_ARGUMENTS = {"expected_revision": EDIT_ARGUMENTS["expected_revision"], "dm_confirmed": DM_APPROVAL,
+                     "steps": {"type": "integer", "minimum": 1, "maximum": 30}}
 
 
 TOOLS = [
@@ -174,6 +188,60 @@ next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
     "ui": {"resourceUri": PREVIEW_URI},
 }
 
+ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "resolve_attack")
+TOOLS += [
+    tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
+         "terrain, artwork IDs, and encounter revision. Use in the DM chat.", {}, read_only=True),
+    tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
+         "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
+         "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
+         "footprint:{w,h}, portrait_asset_id, portrait_crop, visibility, kind, notes, and other token fields); "
+         "adjust_hp {token_id,delta}; set_arena {changes}; put_terrain {terrain}; remove_terrain {terrain_id}; "
+         "put_effect {effect}; remove_effect {effect_id}; set_combat {combat}; clear_movement {}. "
+         "Include type in every operation. An area selects tokens by center in the half-open rectangle "
+         "[left,right) by [top,bottom). Preview deletion and show the matched names before asking for approval. "
+         "To load artwork, preview art alone to get its asset_id; use the same art with an operation "
+         "that assigns the ID to a token or arena. For artwork, areas, and bulk deletion preview the final "
+         "batch and include its preview_digest when applying. Artwork files come from the local Battleboard inbox. "
+         "Read the latest DM state first. Reuse the same request UUID and arguments on retry.",
+         {**DM_BATCH, "preview_digest": {"type": "string"},
+          "area": {"type": "object", "required": ["left", "top", "right", "bottom"],
+                   "properties": {edge: COORDINATE for edge in ("left", "top", "right", "bottom")},
+                   "additionalProperties": False},
+          "art": {"type": "object", "required": ["filename", "kind"],
+                  "properties": {"filename": {"type": "string"},
+                                 "kind": {"type": "string", "enum": ["portrait", "background", "side-map"]},
+                                 "player_visible": BOOLEAN},
+                  "additionalProperties": False}},
+         optional=("dm_confirmed", "preview_only", "area", "art", "preview_digest"), read_only=False),
+    tool("run_combat_turn", "Preview or apply an approved enemy turn. Submit movement and other approved editor "
+         "operations, an optional attack from verified sheet inputs, and optional advance to the next eligible "
+         "combatant. Reads target HP and applies calculated damage. Saves all board changes as one undoable "
+         "revision. Pause for player decisions or unresolved rules. Reuse the UUID and arguments on retry.",
+         {**DM_BATCH, "actor_token_id": TOKEN_ARGUMENTS["token_id"], "advance": BOOLEAN, "attack": {
+             "type": "object", "required": ["target_token_id", "roll"], "additionalProperties": False,
+             "properties": {"target_token_id": TOKEN_ARGUMENTS["token_id"], "roll": {
+                 **ATTACK_SCHEMA,
+                 "properties": {k: v for k, v in ATTACK_SCHEMA["properties"].items() if k != "request_id"},
+                 "required": [k for k in ATTACK_SCHEMA["required"] if k != "request_id"],
+             }}}},
+         optional=("dm_confirmed", "preview_only", "advance", "attack"), read_only=False),
+    tool("undo_encounter", "Undo saved changes after DM approval. Use the current revision.",
+         HISTORY_ARGUMENTS, optional=("steps",), read_only=False),
+    tool("redo_encounter", "Redo saved changes after DM approval. Use the current revision.",
+         HISTORY_ARGUMENTS, optional=("steps",), read_only=False),
+    tool("read_roll_log", "Read the 50 latest private dice and combat rolls on this encounter.", {}, read_only=True),
+    tool("player_preview", "Return the current player-facing PNG rendered by the editor, with private backup "
+         "metadata removed.", {"view": {"type": "string", "enum": ["overhead", "side"]}},
+         optional=("view",), read_only=True),
+    tool("recover_encounter_png", "Preview recovery from an original Battleboard PNG in the local inbox. "
+         "After DM approval, include the preview_digest to create an independent encounter and return its editor URL.",
+         {"filename": {"type": "string"}, "request_id": UUID_SCHEMA, "preview_only": BOOLEAN,
+          "dm_confirmed": DM_APPROVAL, "preview_digest": {"type": "string"}},
+         optional=("preview_only", "dm_confirmed", "preview_digest"), read_only=False,
+         idempotent=False),
+]
+
 
 class RemoteBridge:
     def __init__(self, port, key, encounter, *, editor_port=None, export_directory=None):
@@ -195,6 +263,12 @@ class RemoteBridge:
         return {"type": "image", "mimeType": "image/jpeg", "data": b64encode(jpeg).decode("ascii")}
 
     def call(self, name, arguments):
+        if name in DM_ROUTES:
+            result = request(self.port, self.key, "POST", "/bridge/dm/" + DM_ROUTES[name],
+                             {"encounter_id": self.encounter, "arguments": arguments})
+            if "url" in result:
+                result["url"] = f"http://127.0.0.1:{self.editor_port or self.port - 1}{result['url']}"
+            return result
         if name in DICE_ROUTES:
             if not isinstance(arguments, dict):
                 raise schema.ValidationError("Expected an argument object")
@@ -377,7 +451,22 @@ class McpSession:
                 include_image = arguments.pop("include_image", True)
                 if type(include_image) is not bool:
                     raise schema.ValidationError("include_image: expected a boolean")
-            result = self.bridge.call(name, arguments)
+            if name == "player_preview":
+                schema.fields(arguments, "arguments", set(), {"view"})
+                view = arguments.get("view", "overhead")
+                if view not in ("overhead", "side"):
+                    raise schema.ValidationError("Choose overhead or side view")
+                state = self.bridge.board()
+                result, png = render_board(
+                    Namespace(port=self.bridge.port, editor_port=self.bridge.editor_port, chrome=None),
+                    state["encounter_id"], state["revision"], player_view=view,
+                )
+                if len(png) > 5 * 1024 * 1024:
+                    raise schema.ValidationError("Player preview exceeds the chat image size limit")
+                image = {"type": "image", "mimeType": "image/png", "data": b64encode(png).decode("ascii")}
+                result.update(revision=state["revision"], view=view)
+            else:
+                result = self.bridge.call(name, arguments)
             if include_image:
                 try:
                     image = self.bridge.capture_preview(result)
