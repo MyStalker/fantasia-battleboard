@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - Combat recap exports
+
+- Save turn snapshots independently of undo and export player-facing PNG sequences for one round or the entire combat.
+- Support turn and round ZIP exports from Player preview, the local bridge CLI, and the remote MCP server.
+
 ## Unreleased - Side-view exports and player-round HP
 
 - Export the side view and choose turn-by-turn or player-round HP. Added a Windows launcher for the dedicated editor.

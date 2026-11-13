@@ -89,6 +89,56 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(404, self.request("GET", "/api/art?id=" + asset_id)[0])
         return asset_id, {"type": "put_asset", "asset_id": asset_id, "asset": result["asset"]}
 
+    def test_recap_survives_undo_redo_and_reopening(self):
+        def combat(round_number, token_id):
+            self.apply({"type": "set_combat", "combat": {"round": round_number, "turn_token_id": token_id},
+                        "dm_confirmed": True})
+
+        def recap(**options):
+            code, result = self.json_request("POST", "/api/player-recap", {
+                "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"], **options,
+            })
+            self.assertEqual(200, code, result)
+            return result
+
+        self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                    "properties": {"initiative": 20, "player_character": True,
+                                   "visibility": {"token": "player", "name": "player", "hp": "player"}}},
+                   {"type": "set_token_properties", "token_id": "wyvern", "dm_confirmed": True,
+                    "properties": {"initiative": 15}})
+        combat(1, "scout")
+        self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                    "properties": {"hp": {"current": 15, "max": 18}}})
+        combat(1, "wyvern")
+        self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                    "properties": {"hp": {"current": 13, "max": 18}}})
+        combat(2, "scout")
+        summary = recap()
+        self.assertEqual({"from_start": True, "rounds": [{"turns": 2, "finished": True},
+                                                        {"turns": 1, "finished": False}]}, summary)
+        turns = recap(scope=1, cadence="turn")["frames"]
+        self.assertEqual(["round-0001-turn-0001", "round-0001-turn-0002"], turns)
+        self.assertEqual(3, len(recap(scope="combat", cadence="turn")["frames"]))
+        self.assertEqual(2, len(recap(scope="combat", cadence="round")["frames"]))
+        first = recap(scope=1, cadence="turn", frame=0, view="side")
+        self.assertEqual(15, first["tokens"][0]["hp"]["current"])
+        self.assertEqual(1, len(first["tokens"]))
+        last = recap(scope=1, cadence="round", frame=0)
+        self.assertEqual({"lost": 5, "gained": 0}, last["tokens"][0]["hp_change"])
+        for route, expected in (("undo", 1), ("redo", 2)):
+            code, result = self.json_request("POST", "/api/" + route, {
+                "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+            })
+            self.assertEqual(200, code, result)
+            self.state = result["state"]
+            self.assertEqual(expected, len(recap()["rounds"]))
+        self.server.engine = EncounterEngine.open(self.path)
+        self.assertEqual(summary, recap())
+        combat(None, None)
+        self.assertEqual({"turns": 1, "finished": True}, recap()["rounds"][-1])
+        combat(1, "scout")
+        self.assertEqual([{"turns": 1, "finished": False}], recap()["rounds"])
+
     def test_serves_local_editor_and_blocks_unlisted_paths(self):
         status, html, headers = self.request("GET", "/")
         self.assertEqual(200, status)

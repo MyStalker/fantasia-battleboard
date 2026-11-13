@@ -14,6 +14,7 @@ from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
 from .player_view import player_view
+from .recap import recap_plan, recap_state
 from .schema import ValidationError, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
 
@@ -30,6 +31,7 @@ STATIC = {
     "/side-view.js": ("side-view.js", "text/javascript; charset=utf-8"),
     "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
+    "/recap.js": ("recap.js", "text/javascript; charset=utf-8"),
     "/player-labels.js": ("player-labels.js", "text/javascript; charset=utf-8"),
     "/conditions.js": ("conditions.js", "text/javascript; charset=utf-8"),
     "/tactical-map.js": ("tactical-map.js", "text/javascript; charset=utf-8"),
@@ -255,6 +257,29 @@ class EditorHandler(LocalHandler):
             if view not in ("overhead", "side") or hp_mode not in (None, "turn", "round"):
                 raise ValidationError("Unknown player view or HP mode")
             self.send_json(200, player_view(state, self.server.artwork.load, side=view == "side", hp_mode=hp_mode))
+            return
+        elif url.path == "/api/player-recap":
+            body = self.read_json()
+            fields(body, "player recap", {"encounter_id", "expected_revision"},
+                   {"scope", "cadence", "view", "frame"})
+            rounds, complete = engine.recap(body["encounter_id"], body["expected_revision"])
+            if "scope" not in body:
+                self.send_json(200, {"rounds": [{"turns": len(group),
+                                                "finished": group[-1]["closes_round"]} for group in rounds],
+                                     "from_start": complete})
+                return
+            cadence = body.get("cadence")
+            plan = recap_plan(rounds, cadence, body["scope"])
+            if "frame" not in body:
+                self.send_json(200, {"frames": [name for name, _ in plan]})
+                return
+            index = body["frame"]
+            view = body.get("view", "overhead")
+            if type(index) is not int or not 0 <= index < len(plan) or view not in ("overhead", "side"):
+                raise ValidationError("Unknown recap frame or map view")
+            snapshot = recap_state(plan[index][1], cadence)
+            self.send_json(200, player_view(snapshot, self.server.artwork.load,
+                                           side=view == "side", hp_mode=cadence))
             return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()

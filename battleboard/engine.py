@@ -6,6 +6,7 @@ from threading import RLock
 from . import schema
 from .initiative import initiative_order
 from .operations import apply_operation, validate_envelope
+from .recap import boundary, combat_frames
 from .schema import ValidationError
 from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_digest
 
@@ -76,6 +77,18 @@ class EncounterEngine:
         with self._lock:
             return deepcopy(self._session["history"])
 
+    def recap(self, encounter_id, expected_revision):
+        with self._lock:
+            current = self._current_at(expected_revision)
+            if current["encounter_id"] != encounter_id:
+                raise ValidationError("The recap targets a different encounter")
+            cursor = self._recap_cursor(current["revision"])
+            records = [item for item in self._session.get("recap", []) if item["revision"] <= cursor]
+            return combat_frames(current, records)
+
+    def _recap_cursor(self, revision):
+        return self._session.get("recap_cursors", {}).get(str(revision), revision)
+
     def _current_at(self, expected_revision):
         schema.revision(expected_revision, "expected_revision")
         current = self._session["state"]
@@ -93,10 +106,16 @@ class EncounterEngine:
             if command["encounter_id"] != current["encounter_id"]:
                 raise ValidationError("command.encounter_id: command targets a different encounter")
             candidate = deepcopy(current)
-            kinds = [
-                apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]")
-                for index, operation in enumerate(command["operations"])
-            ]
+            kinds = []
+            frames = []
+            for index, operation in enumerate(command["operations"]):
+                before = deepcopy(candidate) if isinstance(operation, dict) and operation.get("type") in (
+                    "set_combat", "set_token_properties", "remove_token") else None
+                kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]"))
+                if before is not None:
+                    frame = boundary(before, candidate, current["revision"] + 1)
+                    if frame is not None:
+                        frames.append(frame)
             candidate["revision"] += 1
             schema.validate_state(candidate)
             if command.get("preview_only", False):
@@ -105,7 +124,7 @@ class EncounterEngine:
             event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}
             if bridge_digest is not None:
                 event["bridge_digest"] = bridge_digest
-            return self._commit(candidate, undo, [], event)
+            return self._commit(candidate, undo, [], event, frames=frames)
 
     def undo(self, *, expected_revision, steps=1):
         return self._restore(expected_revision, "undo", "redo", steps)
@@ -133,9 +152,10 @@ class EncounterEngine:
             event = {"type": source}
             if steps > 1:
                 event["steps"] = steps
-            return self._commit(candidate, stacks["undo"], stacks["redo"], event)
+            return self._commit(candidate, stacks["undo"], stacks["redo"], event,
+                                restore_revision=stack[target_index]["revision"])
 
-    def _commit(self, state, undo, redo, event):
+    def _commit(self, state, undo, redo, event, *, frames=(), restore_revision=None):
         entry = {**event, "revision": state["revision"]}
         updated = {
             "save_version": SAVE_VERSION,
@@ -144,6 +164,33 @@ class EncounterEngine:
             "redo": redo,
             "history": (self._session["history"] + [entry])[-HISTORY_LIMIT:],
         }
+        records = self._session.get("recap", [])
+        cursor = self._recap_cursor(self._session["state"]["revision"])
+        if restore_revision is None:
+            records = [item for item in records if item["revision"] <= cursor] + list(frames)
+        elif records:
+            cursor = self._recap_cursor(restore_revision)
+
+        # Restored states get fresh revisions. Keep the original timeline cursor
+        # while they remain reachable through undo or redo.
+        cursors = {}
+        if records:
+            for snapshot in undo + redo:
+                number = snapshot["revision"]
+                original = self._recap_cursor(number)
+                if original != number:
+                    cursors[str(number)] = original
+            if restore_revision is not None:
+                cursors[str(state["revision"])] = cursor
+            # Keep the latest combat plus any older combat still reachable by undo.
+            earliest = min([cursors.get(str(item["revision"]), item["revision"]) for item in undo + redo]
+                           + [cursors.get(str(state["revision"]), state["revision"])])
+            start = next((index for index in range(len(records) - 1, -1, -1)
+                          if records[index].get("start") and records[index]["revision"] <= earliest), 0)
+            updated["recap"] = records[start:]
+        if cursors:
+            updated["recap_cursors"] = cursors
+
         if self._store is not None:
             self._store.commit(self._session, updated)
         self._session = updated

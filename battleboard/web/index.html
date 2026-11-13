@@ -255,6 +255,18 @@
     </div>
     <img id="player-image" alt="Player-facing battle map" hidden>
     <p id="player-status" role="status"></p>
+    <details id="recap-controls">
+      <summary>Export combat sequence</summary>
+      <div class="row player-export-options">
+        <label>Scope<select id="recap-scope"><option value="combat">Entire combat</option></select></label>
+        <label>Images<select id="recap-cadence"><option value="turn">One per turn</option><option value="round">One per round</option></select></label>
+      </div>
+      <p id="recap-status" role="status"></p>
+      <div class="player-actions">
+        <button type="button" id="build-recap" disabled>Build PNG ZIP</button>
+        <a id="download-recap" class="primary" hidden>Download PNG ZIP</a>
+      </div>
+    </details>
     <div class="player-actions">
       <a id="download-player" class="primary" download="fantasia-battleboard.png" hidden>Download PNG</a>
     </div>

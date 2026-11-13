@@ -52,7 +52,8 @@ async function connect(url) {
   return {send, evaluate, close: () => socket.close()};
 }
 
-async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision) {
+async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision, recapJson) {
+  const recap = recapJson && JSON.parse(recapJson);
   if (typeof WebSocket !== "function") throw new Error("Player PNG export needs Node.js 22.4 or newer");
   const editor = `http://127.0.0.1:${editorPort}/`;
   async function checkBoard() {
@@ -75,7 +76,7 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
     chrome.once("error", () => { stopped = true; resolve(); });
     chrome.once("exit", () => { stopped = true; resolve(); });
   });
-  const watchdog = setTimeout(() => chrome.kill(), 15000);
+  const watchdog = setTimeout(() => chrome.kill(), recap ? 90000 : 15000);
   let page;
   try {
     const until = (check, message) => waitFor(check, message, () => stopped);
@@ -88,6 +89,44 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
     await page.send("Page.navigate", {url: editor});
     await until(() => page.evaluate("document.querySelector('#status')?.textContent === 'Encounter ready'"),
       "Battleboard did not load in Chrome");
+    if (recap) {
+      const manifest = await page.send("Runtime.evaluate", {
+        expression: `(async () => {
+          const {makePlayerPng} = await import('/player.js');
+          const {buildRecapZip} = await import('/recap.js');
+          const board = await (await fetch('/api/state')).json();
+          const body = ${JSON.stringify({...recap, encounter_id: encounterId, expected_revision: revision})};
+          const post = async (selection) => {
+            const response = await fetch('/api/player-recap', {method: 'POST',
+              headers: {'Content-Type': 'application/json', 'X-Battleboard-Key': board.key},
+              body: JSON.stringify(selection)});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error);
+            return data;
+          };
+          const coverage = await post({encounter_id: body.encounter_id, expected_revision: body.expected_revision});
+          const {frames} = await post(body);
+          const zip = await buildRecapZip(frames, async (frame) =>
+            makePlayerPng(await post({...body, frame}), true, true, {side: body.view === 'side', legend: true}));
+          const url = URL.createObjectURL(zip);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'recap.zip';
+          link.click();
+          return {frames: frames.length, from_start: coverage.from_start, bytes: zip.size};
+        })()`,
+        awaitPromise: true, returnByValue: true, userGesture: true,
+      });
+      if (manifest.exceptionDetails) {
+        throw new Error(manifest.exceptionDetails.exception?.description ?? manifest.exceptionDetails.text);
+      }
+      const result = manifest.result.value;
+      const zip = path.join(directory, "recap.zip");
+      await until(async () => (await fs.stat(zip)).size === result.bytes, "Chrome did not finish downloading the recap");
+      await checkBoard();
+      return result;
+    }
+
     await page.evaluate("document.querySelector('#open-player').click()");
     const preview = await until(() => page.evaluate(`(() => {
       const image = document.querySelector('#player-image');

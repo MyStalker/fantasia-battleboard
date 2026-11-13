@@ -4,11 +4,13 @@ import argparse
 import http.client
 import json
 import sys
+from argparse import Namespace
 from pathlib import Path
+from uuid import uuid4
 from urllib.parse import urlencode
 
 from . import schema
-from .bridge_client import request
+from .bridge_client import export_player_png, request
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
 from .storage import reject_constant, unique_object
 
@@ -48,6 +50,13 @@ OBJECT_ARGUMENTS = {
 }
 
 
+RECAP_ARGUMENTS = {
+    "cadence": {"type": "string", "enum": ["turn", "round"]},
+    "round": {"type": "integer", "minimum": 1, "description": "Recap round number. Omit for the entire combat."},
+    "view": {"type": "string", "enum": ["overhead", "side"]},
+}
+
+
 def tool(name, description, properties, *, read_only, optional=()):
     return {
         "name": name,
@@ -82,13 +91,19 @@ TOOLS = [
          OBJECT_NAME_ARGUMENTS, read_only=False),
     tool("set_token_out_of_combat", "Mark an existing token out of combat or return it to combat. "
          "Use the latest revision and exact token ID from read_board.", OUT_OF_COMBAT_ARGUMENTS, read_only=False),
+    tool("export_combat_recap", "Save a ZIP of chronological player-facing PNGs to the Battleboard PC. "
+         "Choose one image per turn or per round. Omit round to export the entire recorded combat. "
+         "Returns the local ZIP path, image count, and whether recording started at the beginning.",
+         RECAP_ARGUMENTS, read_only=False, optional=("round", "view")),
     tool("edit_status", "Check the receipt of an applied Battleboard edit by its request UUID.",
          {"request_id": UUID_SCHEMA}, read_only=True),
 ]
 
 
 class RemoteBridge:
-    def __init__(self, port, key, encounter):
+    def __init__(self, port, key, encounter, *, editor_port=None, export_directory=None):
+        self.editor_port = editor_port
+        self.export_directory = export_directory
         self.port = port
         self.key = key
         self.encounter = encounter
@@ -108,6 +123,24 @@ class RemoteBridge:
             if result.get("encounter_id") != self.encounter:
                 raise schema.ValidationError("The bridge is not serving the encounter enabled for remote access.")
             return result
+        if name == "export_combat_recap":
+            schema.fields(arguments, "arguments", {"cadence"}, {"round", "view"})
+            cadence = arguments["cadence"]
+            view = arguments.get("view", "overhead")
+            if cadence not in ("turn", "round") or view not in ("overhead", "side"):
+                raise schema.ValidationError("Choose turn or round cadence and overhead or side view")
+            scope = arguments.get("round", "combat")
+            if "round" in arguments:
+                schema.integer(scope, "round", 1, schema.MAX_REVISION)
+            directory = self.export_directory or Path("local-data") / "exports"
+            directory.mkdir(parents=True, exist_ok=True)
+            output = directory / f"battleboard-{scope}-by-{cadence}-{view}-{uuid4().hex[:12]}.zip"
+            try:
+                return export_player_png(Namespace(port=self.port, editor_port=self.editor_port, chrome=None,
+                                                   output=output), self.key, encounter=self.encounter,
+                                         recap={"scope": scope, "cadence": cadence, "view": view})
+            except ValueError as error:
+                raise schema.ValidationError(str(error)) from error
         if name == "read_board":
             schema.fields(arguments, "arguments", set())
             state = self.board()
@@ -261,12 +294,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=DEFAULT_BRIDGE_PORT)
     parser.add_argument("--key-file", type=Path, default=Path("local-data/move.bridge-key"))
+    parser.add_argument("--editor-port", type=int, help="Editor HTTP port, defaults to the bridge port minus one")
     parser.add_argument("--encounter", required=True, help="UUID of the encounter enabled for remote access")
     args = parser.parse_args()
     try:
         schema.integer(args.port, "port", 1, 65535)
         schema.encounter_id(args.encounter, "encounter")
-        bridge = RemoteBridge(args.port, read_bridge_key(args.key_file), args.encounter)
+        bridge = RemoteBridge(args.port, read_bridge_key(args.key_file), args.encounter, editor_port=args.editor_port,
+                              export_directory=args.key_file.resolve().parent / "exports")
         serve(McpSession(bridge), sys.stdin.buffer, sys.stdout.buffer)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Battleboard MCP: {error}\n")

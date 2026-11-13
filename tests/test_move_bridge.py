@@ -128,7 +128,7 @@ class MoveBridgeTests(unittest.TestCase):
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
         self.assertEqual({"read_board", "measure_range", "apply_move", "set_token_kind", "place_object",
-                          "set_object_name_hidden", "set_token_out_of_combat", "edit_status"},
+                          "set_object_name_hidden", "set_token_out_of_combat", "export_combat_recap", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])

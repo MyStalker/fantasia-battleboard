@@ -36,6 +36,19 @@ This saves the current player-visible board using the same renderer and default 
 
 The editor port defaults to the bridge port minus one. If your ports are not consecutive, pass `--editor-port` after `export-player-png`. The command verifies that both listeners refer to the same encounter and revision, then prints the saved path and image dimensions. PNG creation is local and leaves the encounter unchanged.
 
+### Export a combat sequence
+
+The **export_combat_recap** remote tool takes `cadence` (`turn` or `round`), optional recap `round` number, and
+optional `view` (`overhead` or `side`). Omit the round to export the whole recorded combat. The tool saves a ZIP under
+the key file's `exports` folder and returns the local path, image count, and recording coverage. Restart the tunnel
+after updating the MCP server so it can advertise the new tool.
+
+The local bridge can produce the same ZIP. Omit `--round` for the entire recorded combat.
+
+```powershell
+py -3.10 -m battleboard.bridge_client export-player-recap local-data/battleboard-recap.zip --cadence turn --round 1 --view side
+```
+
 ### Apply token edits
 
 For multiple edits in one saved change, pass JSON to `apply-edits` through stdin or use `apply-edits --file edits.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
