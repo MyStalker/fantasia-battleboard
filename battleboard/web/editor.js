@@ -1,4 +1,5 @@
 import {Board} from "./board.js";
+import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
@@ -20,8 +21,9 @@ const historyStatus = element("history-status");
 const initiativePanel = element("initiative-panel");
 const initiativeForm = element("initiative-form");
 const conditionForm = element("condition-form");
-const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude", "initiative"];
-const tokenStatShareFields = ["hp", "ac", "altitude", "initiative"];
+const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude", "initiative", "conditions"];
+const tokenStatShareFields = ["hp", "ac", "altitude", "initiative", "conditions"];
+let editingCondition = null;
 let state, key, selectedToken, selectedTerrain, busy = false;
 let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
@@ -261,8 +263,11 @@ function renderInitiative() {
       row.append(portrait);
     }
     const label = document.createElement("span");
-    label.textContent = [token.name, token.initiative, ...(id === turn_token_id ? ["Current turn"] : []),
-      ...(token.conditions ?? []).filter(condition => remainingRounds(condition) !== 0).map(conditionLabel)].join(" · ");
+    label.textContent = [token.name, token.initiative, ...(id === turn_token_id ? ["Current turn"] : [])].join(" · ");
+    const badges = document.createElement("span");
+    badges.className = "condition-badges";
+    badges.append(...conditionBadges(token.kind === "object" ? [] : token.conditions, state.combat.elapsed_rounds).map(conditionCanvas));
+    label.append(badges);
     row.append(label);
     const index = indexes.get(id);
     for (const [delta, symbol, direction] of [[-1, "↑", "earlier"], [1, "↓", "later"]]) {
@@ -368,12 +373,42 @@ function remainingRounds(record) {
 function conditionLabel(condition) {
   if (typeof condition === "string") return condition;
   const rounds = remainingRounds(condition);
-  return `${condition.name} (${rounds === 0 ? "expired" : rounds === 1 ? "1 round" : rounds + " rounds"})`;
+  return rounds === null ? condition.name
+    : `${condition.name} (${rounds === 0 ? "expired" : rounds === 1 ? "1 round" : rounds + " rounds"})`;
+}
+
+function conditionCanvas(badge) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = badgeWidth(ctx, badge);
+  canvas.height = 16;
+  canvas.title = badge.count == null ? badge.name : `${badge.name} · ${badge.count} rounds remaining`;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", canvas.title);
+  ctx.textBaseline = "middle";
+  drawConditionBadge(ctx, badge, 0, 0);
+  return canvas;
+}
+
+function editCondition(condition, index = null) {
+  editingCondition = index;
+  conditionForm.reset();
+  const icon = condition ? conditionIcon(condition) : "poison";
+  const picker = conditionForm.elements.condition_icon;
+  picker.value = icon;
+  conditionForm.elements.condition_name.value = condition
+    ? (typeof condition === "string" ? condition : condition.name) : picker.selectedOptions[0].textContent;
+  const rounds = condition ? remainingRounds(condition) : null;
+  conditionForm.elements.condition_rounds.value = rounds ?? "";
+  conditionForm.elements.condition_rounds.min = rounds === 0 ? 0 : 1;
+  conditionForm.elements.show_countdown.checked = condition?.show_countdown !== false;
+  element("save-condition").textContent = condition ? "Save condition" : "Add condition";
+  element("cancel-condition").hidden = !condition;
 }
 
 function renderConditions(token) {
   element("token-conditions").hidden = !token || token.kind === "object";
-  conditionForm.reset();
+  editCondition();
   element("condition-list").replaceChildren(...(token?.conditions ?? []).map((condition, index) => {
     const row = document.createElement("li");
     const label = document.createElement("span");
@@ -383,26 +418,47 @@ function renderConditions(token) {
     remove.textContent = "Remove";
     remove.setAttribute("aria-label", `Remove ${label.textContent}`);
     remove.addEventListener("click", () => saveConditions(token.conditions.filter((_, i) => i !== index)));
-    row.append(label, remove);
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.setAttribute("aria-label", `Edit ${label.textContent}`);
+    edit.addEventListener("click", () => editCondition(condition, index));
+    const badge = conditionBadges([condition], state.combat.elapsed_rounds)[0];
+    if (badge) row.append(conditionCanvas(badge));
+    row.append(label, edit, remove);
     return row;
   }));
 }
 
 function saveConditions(conditions) {
-  change([{...tokenProperties({conditions}), dm_confirmed: true}], "Conditions saved");
+  const token = currentToken();
+  const properties = {conditions};
+  if (token.visibility?.conditions === undefined && !token.conditions?.length && conditions.length) {
+    properties.visibility = setClassification(token, "conditions", true);
+  }
+  change([{...tokenProperties(properties), dm_confirmed: true}], "Conditions saved");
 }
 
 conditionForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const token = currentToken();
-  const {condition_name, condition_rounds} = values(conditionForm, ["condition_name", "condition_rounds"]);
+  const {condition_name, condition_rounds, condition_icon} = values(conditionForm, ["condition_name", "condition_rounds", "condition_icon"]);
   const name = condition_name.trim();
   if (!token || token.kind === "object" || !name) return;
   const conditions = token.conditions ?? [];
-  if (conditions.length >= 100) return status("Remove a condition before adding another.", true);
-  const condition = condition_rounds === null ? name
-    : {name, expires_at_round: (state.combat.elapsed_rounds ?? 0) + condition_rounds};
-  saveConditions([...conditions, condition]);
+  if (editingCondition === null && conditions.length >= 100) return status("Remove a condition before adding another.", true);
+  const condition = {name, icon: condition_icon, show_countdown: conditionForm.elements.show_countdown.checked};
+  if (condition_rounds !== null) condition.expires_at_round = condition_rounds === 0
+    ? conditions[editingCondition].expires_at_round : (state.combat.elapsed_rounds ?? 0) + condition_rounds;
+  const updated = [...conditions];
+  updated[editingCondition ?? updated.length] = condition;
+  saveConditions(updated);
+});
+element("cancel-condition").addEventListener("click", () => editCondition());
+conditionForm.elements.condition_icon.addEventListener("change", event => {
+  const name = conditionForm.elements.condition_name;
+  const presets = [...event.target.options].map(option => option.textContent);
+  if (!name.value.trim() || presets.includes(name.value)) name.value = event.target.selectedOptions[0].textContent;
 });
 
 function render() {

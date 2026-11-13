@@ -27,6 +27,8 @@ ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
 ARENA_OPTIONAL = {"background_asset_id", "side_map", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
+CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
+                   "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
                   "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility"}
 
@@ -171,9 +173,14 @@ def validate_token(token, path, arena, assets):
         if isinstance(condition, str):
             text(condition, condition_path)
         else:
-            fields(condition, condition_path, {"name", "expires_at_round"})
+            fields(condition, condition_path, {"name"}, {"expires_at_round", "icon", "show_countdown"})
             text(condition["name"], f"{condition_path}.name")
-            integer(condition["expires_at_round"], f"{condition_path}.expires_at_round", 1, MAX_REVISION)
+            if "expires_at_round" in condition:
+                integer(condition["expires_at_round"], f"{condition_path}.expires_at_round", 1, MAX_REVISION)
+            if "icon" in condition and condition["icon"] not in CONDITION_ICONS:
+                raise ValidationError(f"{condition_path}.icon: unknown condition icon")
+            if type(condition.get("show_countdown", True)) is not bool:
+                raise ValidationError(f"{condition_path}.show_countdown: expected a boolean")
     visibility(token, path, {"token", "name", "portrait", "hp", "ac", "altitude", "conditions", "initiative"})
 
 

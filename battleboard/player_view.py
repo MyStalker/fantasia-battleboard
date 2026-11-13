@@ -73,6 +73,22 @@ def player_view(state, load_art):
             if hide_name:
                 public_token["hide_name"] = True
         else:
+            if is_public(token, "conditions"):
+                elapsed = state["combat"].get("elapsed_rounds", 0)
+                conditions = []
+                for condition in token.get("conditions", []):
+                    record = {"name": condition} if isinstance(condition, str) else condition
+                    expires = record.get("expires_at_round")
+                    if expires is not None and expires <= elapsed:
+                        continue
+                    badge = {"name": record["name"]}
+                    if "icon" in record:
+                        badge["icon"] = record["icon"]
+                    if expires is not None and record.get("show_countdown", True):
+                        badge["count"] = expires - elapsed
+                    conditions.append(badge)
+                if conditions:
+                    public_token["conditions"] = conditions
             if "ac" in token and is_public(token, "ac"):
                 public_token["ac"] = token["ac"]
             if token.get("hp") is not None and is_public(token, "hp"):
