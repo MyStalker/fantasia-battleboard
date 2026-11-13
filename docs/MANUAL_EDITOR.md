@@ -79,7 +79,9 @@ conditions, terrain dimensions, effects, visibility, and initiative. This metada
 original file. Portrait files, maps, DM notes, movement trails, and undo or recap history are omitted.
 
 Use **Recover from PNG** in the editor to create a separate encounter file next to your current save. The editor
-reports its path. Open it with the usual `--file` option, or import and open it in one step from the command line:
+shows an **Open recovered encounter** link that opens the recovered board in a separate tab. To reopen an earlier
+recovery, use `/recovered/<id>/` on your Battleboard address, where `<id>` comes from `recovered-<id>.json`.
+You can also import and open a PNG in one step from the command line:
 
 ```powershell
 py -3.10 -m battleboard.editor --restore-png map.png --file local-data/recovered.json --port 18868 --open
