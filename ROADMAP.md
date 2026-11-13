@@ -14,7 +14,9 @@
 
 ## Recommended next development step
 
-The [movement ruler, altitude-aware range and reach](docs/MOVEMENT_RULER.md), and [side view, burst templates, initiative tracker, and round-based durations](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. Cone and line templates are the next tactical tools under [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules). Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
+The [movement ruler, altitude-aware range and reach](docs/MOVEMENT_RULER.md), and [side view, initiative, durations, and tactical tools](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. Token and player-map polish is next.
+
+- On exported player PNGs, show how much HP each token lost or gained during the turn on its health bar. Respect HP visibility.
 
 ## Branch and merge policy
 

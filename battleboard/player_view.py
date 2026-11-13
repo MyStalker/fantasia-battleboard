@@ -51,7 +51,7 @@ def player_view(state, load_art):
     for region in state["terrain"]:
         if is_public(region, "terrain"):
             public_region = {field: region[field] for field in
-                             ("x", "y", "width", "height", "elevation_ft", "shape", "color") if field in region}
+                             ("x", "y", "width", "height", "elevation_ft", "shape", "color", "tactical") if field in region}
             view["terrain"].append(public_region)
 
     public_tokens = {}
@@ -130,4 +130,21 @@ def player_view(state, load_art):
     if entries or round_number is not None:
         view["initiative"] = {"round": round_number, "entries": entries,
                               "hidden_turn": active is not None and not any(row["active"] for row in entries)}
+    tokens = {token["id"]: token for token in state["tokens"]}
+    moves = []
+    for move in state.get("movement", []):
+        token = tokens.get(move["token_id"])
+        if not move["public"] or move["token_id"] not in public_tokens or token.get("kind") == "object":
+            continue
+        extra = move["public_difficult_extra_ft"]
+        vertical = move["vertical_ft"] if is_public(token, "altitude") else 0
+        moves.append({
+            "name": public_tokens[move["token_id"]].get("name", "Unnamed token"),
+            "from": {axis: move["from"][axis] for axis in ("x", "y")},
+            "to": {axis: move["to"][axis] for axis in ("x", "y")},
+            "movement_ft": round(move["horizontal_ft"] + extra + vertical, 6),
+            "difficult_extra_ft": extra,
+        })
+    if moves:
+        view["movement"] = moves
     return view

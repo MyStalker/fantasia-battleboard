@@ -1,5 +1,6 @@
 import {drawPortrait, renderBoard} from "./renderer.js";
 import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
+import {drawTrails, movementText} from "./tactical-map.js";
 
 function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   const {round, entries, hidden_turn} = tracker;
@@ -45,7 +46,7 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid) {
+export async function makePlayerPng(view, grid, showTrails = true) {
   const {width_squares: columns, height_squares: rows} = view.arena;
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
@@ -65,17 +66,29 @@ export async function makePlayerPng(view, grid) {
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", {alpha: false});
     const labels = layoutPlayerLabels(ctx, view.tokens, layout);
-    const totalHeight = labels.height + extraHeight;
+    const recentMoves = (view.movement ?? []).slice(-5);
+    const recapHeight = recentMoves.length ? 36 + recentMoves.length * 19 : 0;
+    const totalHeight = labels.height + recapHeight + extraHeight;
     const scale = Math.min(3, 16000 / totalHeight);
     canvas.width = width * scale;
     canvas.height = Math.ceil(totalHeight * scale);
     ctx.scale(scale, scale);
     ctx.fillStyle = "#10191d";
     ctx.fillRect(0, 0, width, totalHeight);
-    renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", tokenLabels: false});
+    renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", tokenLabels: false,
+      drawOverlay: () => { if (showTrails) drawTrails(ctx, view.movement ?? [], layout); }});
     drawPlayerLabels(ctx, labels.labels);
+    if (recentMoves.length) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#e1ebea";
+      ctx.font = "bold 14px Segoe UI, sans-serif";
+      ctx.fillText("Recent movement", 24, labels.height + 14);
+      ctx.font = "12px Segoe UI, sans-serif";
+      recentMoves.forEach((move, index) => ctx.fillText(movementText(move), 24, labels.height + 35 + 19 * index, width - 48));
+    }
     if (tracker) {
-      drawInitiative(ctx, tracker, width, labels.height, trackerColumns, rowHeight, artwork);
+      drawInitiative(ctx, tracker, width, labels.height + recapHeight, trackerColumns, rowHeight, artwork);
     }
     return await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");

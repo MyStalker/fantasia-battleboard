@@ -126,6 +126,7 @@ main:has(#initiative-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr
 #initiative-status { color: #ffc4b8; }
 #initiative-status:empty { display: none; }
 #current-turn { color: var(--accent); }
+#movement-recap { flex-basis: 100%; color: var(--accent); }
 @media (max-width: 1050px) {
   main:has(#initiative-panel:not([hidden])) { height: auto; grid-template-columns: minmax(0, 1fr) 335px; grid-template-rows: minmax(485px, calc(100dvh - 64px)) auto; }
   #initiative-panel { grid-column: 1 / -1; border-top: 1px solid var(--line); }

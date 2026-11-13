@@ -1,5 +1,6 @@
 import {drawPortrait, regionColor} from "./renderer.js";
 import {drawMapConditions} from "./conditions.js";
+import {drawTrails} from "./tactical-map.js";
 import {formatDistance, spatialDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT, tokenHeight, verticalGap} from "./reach.js";
 import {burstRows} from "./effects.js";
@@ -10,9 +11,10 @@ export function sideBounds(state) {
   const scale = state.arena.feet_per_square;
   let bottom = Math.min(0, state.arena.side_map?.bottom_ft ?? 0);
   let top = Math.max(scale * 6, state.arena.side_map?.top_ft ?? 0);
-  for (const {elevation_ft} of state.terrain) {
+  for (const {elevation_ft, height_ft, tactical} of state.terrain) {
     bottom = Math.min(bottom, elevation_ft - scale);
-    top = Math.max(top, elevation_ft + scale);
+    const blocking = tactical === "wall" || tactical === "obstacle";
+    top = Math.max(top, elevation_ft + (blocking ? height_ft ?? 5 : 0) + scale);
   }
   for (const token of state.tokens) {
     const {absolute_z_ft} = token;
@@ -88,7 +90,7 @@ function drawVolume(ctx, view, scale, low, high, limit, horizontalDistance, pain
   }
 }
 
-export function drawSideView(ctx, state, view, {image, grid, tokens, selected, effects = [], reach, reachable, highlighted}) {
+export function drawSideView(ctx, state, view, {image, grid, tokens, selected, effects = [], reach, reachable, highlighted, moves = []}) {
   const {width, height, left, top, unit, columns, rows, upper} = view;
   const scale = state.arena.feet_per_square;
   const right = left + columns * unit;
@@ -134,8 +136,11 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected, e
 
   for (const region of state.terrain) {
     ctx.fillStyle = regionColor(region);
-    ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft), region.width * unit, 3);
+    const blocking = region.tactical === "wall" || region.tactical === "obstacle";
+    const h = blocking ? Math.max(3, (region.height_ft ?? 5) / scale * unit) : 3;
+    ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft) - (blocking ? h : 0), region.width * unit, h);
   }
+  drawTrails(ctx, moves, view, scale);
   if (reach) {
     const radius = reach.reach_ft ?? DEFAULT_REACH_FT;
     const base = reach.absolute_z_ft, bodyHeight = tokenHeight(reach, scale);

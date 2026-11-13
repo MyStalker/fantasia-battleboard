@@ -63,7 +63,7 @@ def tool(name, description, properties, *, read_only, optional=()):
 
 
 TOOLS = [
-    tool("read_board", "Read token IDs, names, types, positions, combat status and board dimensions for the opted-in DM encounter. "
+    tool("read_board", "Read token IDs, positions, combat status, board dimensions and recent movement costs for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
     tool("measure_range", "Measure 3D projectile range in feet between two token bases, including elevation. "
          "Also returns horizontal distance and signed elevation difference. Use exact IDs from read_board.",
@@ -115,6 +115,7 @@ class RemoteBridge:
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
                 "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
+                **({"movement": state["movement"]} if state.get("movement") else {}),
             }
         if name == "apply_move":
             schema.fields(arguments, "arguments", MOVE_ARGUMENTS.keys())

@@ -5,6 +5,7 @@ import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
 import {sideSupport, sideTokenText} from "./side-view.js";
+import {movementText} from "./tactical-map.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -62,7 +63,7 @@ const board = new Board(element("board"), {
     if (output.textContent !== text) output.textContent = text;
     element("clear-ruler").disabled = !active;
   },
-  rangeMeasured: (measurement, withinReach, hasSource, outOfCombat) => {
+  rangeMeasured: (measurement, withinReach, hasSource, outOfCombat, sight) => {
     const output = element("range-distance");
     let text = hasSource ? "Select a target" : "";
     if (measurement) {
@@ -71,6 +72,7 @@ const board = new Board(element("board"), {
       text = `Horizontal ${formatDistance(feet)} · Projectile ${formatDistance(spatialFeet)} · Elevation ${elevation}`;
       if (outOfCombat) text += " · Out of combat";
       else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
+      if (sight) text += " · " + sight;
     }
     if (output.textContent !== text) output.textContent = text;
   },
@@ -471,6 +473,11 @@ function render() {
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
+  const recap = element("movement-recap");
+  const latestMove = state.movement?.at(-1);
+  recap.hidden = !latestMove;
+  recap.textContent = latestMove ? movementText({...latestMove,
+    name: tokens.find(({id}) => id === latestMove.token_id)?.name ?? "Token"}) : "";
   element("undo").disabled = !undoCount;
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
@@ -525,7 +532,8 @@ function render() {
   terrainForm.hidden = !region;
   if (region) {
     assign(terrainForm, {...Object.fromEntries(terrainFields.map((name) => [name, region[name]])),
-      shape: region.shape ?? "rectangle", color: regionColor(region)});
+      shape: region.shape ?? "rectangle", color: regionColor(region),
+      tactical: region.tactical ?? "normal", height_ft: region.height_ft ?? 5});
     terrainForm.elements.custom_color.checked = Boolean(region.color);
     terrainForm.elements.share_region.checked = classified(region, "terrain");
     updateRegionShape();
@@ -640,9 +648,12 @@ function updateRegionShape() {
   element("region-width-label").textContent = circle ? "Diameter · sq" : "Width · sq";
   element("region-depth").hidden = circle;
   terrainForm.elements.height.disabled = circle;
+  const blocking = ["wall", "obstacle"].includes(terrainForm.elements.tactical.value);
+  element("terrain-height").hidden = terrainForm.elements.height_ft.disabled = !blocking;
 }
 
 terrainForm.elements.shape.addEventListener("change", updateRegionShape);
+terrainForm.elements.tactical.addEventListener("change", updateRegionShape);
 terrainForm.elements.color.addEventListener("input", () => { terrainForm.elements.custom_color.checked = true; });
 terrainForm.elements.custom_color.addEventListener("change", (event) => {
   if (!event.target.checked) terrainForm.elements.color.value = regionColor({elevation_ft: terrainForm.elements.elevation_ft.valueAsNumber});
@@ -666,6 +677,9 @@ terrainForm.addEventListener("submit", (event) => {
   const previous = state.terrain.find(({id}) => id === selectedTerrain);
   const terrain = {...previous, ...values(terrainForm, terrainFields)};
   terrain.shape = terrainForm.elements.shape.value;
+  terrain.tactical = terrainForm.elements.tactical.value;
+  if (!terrainForm.elements.height_ft.disabled) terrain.height_ft = terrainForm.elements.height_ft.valueAsNumber;
+  else delete terrain.height_ft;
   if (terrain.shape === "circle") terrain.height = terrain.width;
   if (terrainForm.elements.custom_color.checked) terrain.color = terrainForm.elements.color.value;
   else delete terrain.color;
@@ -676,15 +690,18 @@ element("remove-terrain").addEventListener("click", () =>
   change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
 
 function effectOptions() {
-  const {radius_ft, highlight_tokens, shape, center_z_ft, rounds_remaining} = effectForm.elements;
+  const {radius_ft, highlight_tokens, shape, center_z_ft, rounds_remaining, direction_deg} = effectForm.elements;
   const spherical = shape.value === "sphere";
   element("effect-elevation").hidden = center_z_ft.disabled = !spherical;
-  if (!radius_ft.validity.valid || !center_z_ft.validity.valid || !rounds_remaining.validity.valid) return null;
+  const directional = ["cone", "line"].includes(shape.value);
+  element("effect-direction").hidden = direction_deg.disabled = !directional;
+  if (![radius_ft, center_z_ft, rounds_remaining, direction_deg].every(field => field.validity.valid)) return null;
   const rounds = rounds_remaining.valueAsNumber;
   const expires_at_round = rounds === 0 ? state.effects.find(({id}) => id === selectedEffect)?.expires_at_round
     : (state.combat.elapsed_rounds ?? 0) + rounds;
   return {...(selectedEffect && {id: selectedEffect}),
     ...(spherical && {center_z_ft: center_z_ft.valueAsNumber}),
+    ...(directional && {shape: shape.value, direction_deg: direction_deg.valueAsNumber}),
     ...(Number.isFinite(expires_at_round) && {expires_at_round}),
     radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked};
 }
@@ -694,7 +711,8 @@ function renderEffects(reset = false) {
   const effect = effects.find(({id}) => id === selectedEffect);
   if (effect || reset || selectedEffect) {
     effectForm.elements.radius_ft.value = effect?.radius_ft ?? 20;
-    effectForm.elements.shape.value = effect?.center_z_ft === undefined ? "flat" : "sphere";
+    effectForm.elements.shape.value = effect?.shape ?? (effect?.center_z_ft === undefined ? "flat" : "sphere");
+    effectForm.elements.direction_deg.value = effect?.direction_deg ?? 0;
     effectForm.elements.center_z_ft.value = effect?.center_z_ft ?? 0;
     effectForm.elements.highlight_tokens.checked = effect?.highlight_tokens !== false;
     effectForm.elements.rounds_remaining.value = effect ? remainingRounds(effect) ?? "" : "";
@@ -703,7 +721,7 @@ function renderEffects(reset = false) {
   selectedEffect = effect?.id ?? "";
   const select = element("effect-list");
   select.replaceChildren(new Option("New burst", ""), ...effects.map((item, index) =>
-    new Option(`${item.center_z_ft === undefined ? "Burst" : "Sphere"} ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})${remainingRounds(item) === 0 ? " · Expired" : ""}`, item.id)));
+    new Option(`${item.shape ?? (item.center_z_ft === undefined ? "Burst" : "Sphere")} ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})${remainingRounds(item) === 0 ? " · Expired" : ""}`, item.id)));
   select.value = selectedEffect;
   element("remove-effect").hidden = !effect;
   updateEffectButton();
@@ -713,7 +731,7 @@ function renderEffects(reset = false) {
 function updateEffectButton() {
   const button = element("save-effect");
   if (board.measureMode === "burst") button.textContent = "Cancel placement";
-  else button.textContent = selectedEffect ? "Save burst" : "Place burst";
+  else button.textContent = selectedEffect ? "Save template" : "Place template";
 }
 
 function placeBurst(origin) {
@@ -929,6 +947,7 @@ element("side-depth").addEventListener("input", (event) => {
 });
 
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
+element("show-trails").addEventListener("change", (event) => { board.showTrails = event.target.checked; board.draw(); });
 for (const kind of ["token", "region"]) {
   const button = element("snap-" + kind);
   const preference = "battleboard.snap." + kind;
@@ -958,7 +977,7 @@ element("open-player").addEventListener("click", async () => {
   try {
     const view = await request("/api/player-preview",
       {encounter_id: state.encounter_id, expected_revision: state.revision});
-    const png = await makePlayerPng(view, board.grid);
+    const png = await makePlayerPng(view, board.grid, board.showTrails);
     if (generation !== previewGeneration || !playerDialog.open) return;
     previewUrl = URL.createObjectURL(png);
     playerImage.src = previewUrl;

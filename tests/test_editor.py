@@ -171,6 +171,29 @@ class EditorTests(unittest.TestCase):
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
 
+    def test_movement_recaps_count_difficult_terrain_and_filter_player_cost(self):
+        token = self.state["tokens"][0]
+        self.apply({"type": "set_token_properties", "token_id": token["id"],
+                    "properties": {"visibility": {"token": "player", "name": "player"}}})
+        region = {"id": "mud", "x": 6, "y": 6, "width": 1, "height": 1,
+                  "elevation_ft": 0, "tactical": "difficult"}
+        self.apply({"type": "put_terrain", "terrain": region},
+                   {"type": "put_terrain", "terrain": {**region, "id": "mud-public", "x": 7,
+                    "visibility": {"terrain": "player"}}})
+        self.apply({"type": "move_token", "token_id": token["id"], "position": {"x": 8.5, "y": 6.5, "z_ft": 0}})
+        move = EncounterEngine.open(self.path).snapshot()["movement"][-1]
+        self.assertEqual((15, 10, 25), (move["horizontal_ft"], move["difficult_extra_ft"], move["movement_ft"]))
+        public_move = player_view(self.state, lambda _: None)["movement"][-1]
+        self.assertEqual((20, 5), (public_move["movement_ft"], public_move["difficult_extra_ft"]))
+        self.apply({"type": "move_token", "token_id": token["id"],
+                    "position": {"x": 5.5, "y": 6.5, "z_ft": 5, "support": "air"}})
+        self.assertEqual(0, self.state["movement"][-1]["difficult_extra_ft"])
+        code, undo = self.json_request("POST", "/api/undo", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.assertEqual([move], undo["state"]["movement"])
+
     def test_player_conditions_share_only_active_badges_and_requested_countdowns(self):
         conditions = [
             {"name": "Poison", "icon": "poison", "expires_at_round": 6},
