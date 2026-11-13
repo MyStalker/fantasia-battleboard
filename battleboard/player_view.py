@@ -3,6 +3,7 @@
 from base64 import b64encode
 
 from .schema import ValidationError
+from .initiative import initiative_order
 
 
 MAX_SHARED_ART = 32 * 1024 * 1024
@@ -86,4 +87,24 @@ def player_view(state, load_art):
                     public_token["portrait_crop"] = {field: token["portrait_crop"][field] for field in ("x", "y", "zoom")}
         view["tokens"].append(public_token)
 
+    round_number = state["combat"]["round"]
+    active = state["combat"]["turn_token_id"]
+    order = initiative_order(state)
+    if active is not None and not any(token["id"] == active for token in order):
+        token = next((token for token in state["tokens"] if token["id"] == active and
+                      token.get("kind") != "object"), None)
+        if token is not None:
+            order.insert(0, token)
+    index = next((index for index, token in enumerate(order) if token["id"] == active), 0)
+    entries = []
+    for token in order[index:] + order[:index]:
+        if is_public(token, "token"):
+            entries.append({
+                "name": token["name"] if is_public(token, "name") else "Unnamed token",
+                "initiative": token.get("initiative") if is_public(token, "initiative") else None,
+                "active": token["id"] == active,
+            })
+    if entries or round_number is not None:
+        view["initiative"] = {"round": round_number, "entries": entries,
+                              "hidden_turn": active is not None and not any(row["active"] for row in entries)}
     return view

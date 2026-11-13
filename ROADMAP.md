@@ -14,7 +14,7 @@
 
 ## Recommended next development step
 
-The [movement ruler, altitude-aware range and reach](docs/MOVEMENT_RULER.md), and [side view, flat and spherical bursts](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. Initiative and turn controls are next under [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules). Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
+The [movement ruler, altitude-aware range and reach](docs/MOVEMENT_RULER.md), and [side view, burst templates, and initiative tracker](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. Conditions and round-based durations are next under [M5 Tactical Rules](docs/ACCEPTANCE_CRITERIA.md#m5-tactical-rules). Use Chat High for rules decisions and Work GPT-6.1 Sol High for implementation and verification.
 
 ## Branch and merge policy
 

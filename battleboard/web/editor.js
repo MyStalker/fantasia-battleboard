@@ -17,11 +17,14 @@ const playerDialog = element("player-dialog");
 const historyDialog = element("history-dialog");
 const historySteps = element("history-steps");
 const historyStatus = element("history-status");
-const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude"];
-const tokenStatShareFields = ["hp", "ac", "altitude"];
+const initiativeDialog = element("initiative-dialog");
+const initiativeForm = element("initiative-form");
+const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude", "initiative"];
+const tokenStatShareFields = ["hp", "ac", "altitude", "initiative"];
 let state, key, selectedToken, selectedTerrain, busy = false;
 let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
+let initiativeOrder = [];
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing]) {
   form.addEventListener("input", () => { draft = true; });
@@ -98,6 +101,7 @@ function acceptEditorView(view) {
   state = view.state;
   undoCount = view.undo_count;
   redoCount = view.redo_count;
+  initiativeOrder = view.initiative_order ?? [];
 }
 
 async function edit(action) {
@@ -107,6 +111,7 @@ async function edit(action) {
     await action();
   } catch (error) {
     status(error.message, true);
+    if (initiativeDialog.open) element("initiative-status").textContent = error.message;
   } finally {
     busy = false;
   }
@@ -120,6 +125,7 @@ async function commit(operations, message, expectedRevision, after) {
   acceptEditorView(result);
   if (after) after();
   render();
+  element("initiative-status").textContent = "";
   status(message);
 }
 
@@ -214,6 +220,98 @@ function options(select, list, selected, label) {
   select.value = selected ?? "";
 }
 
+function updateCombat(changes, message) {
+  change([{type: "set_combat", combat: {...state.combat, ...changes}, dm_confirmed: true}], message);
+}
+
+function renderInitiative() {
+  const {combat, tokens} = state;
+  const {round, turn_token_id} = combat;
+  const activeIndex = initiativeOrder.indexOf(turn_token_id);
+  const byId = new Map(tokens.map((token) => [token.id, token]));
+  const indexes = new Map(initiativeOrder.map((id, index) => [id, index]));
+  const combatants = tokens.filter((token) => token.kind !== "object" && !token.out_of_combat);
+  const picker = initiativeForm.elements.token_id;
+  const selected = combatants.find(({id}) => id === picker.value) ??
+    combatants.find(({id}) => id === selectedToken) ?? combatants[0];
+  options(picker, combatants, selected?.id, (token) => token.name);
+  initiativeForm.hidden = !selected;
+  initiativeForm.elements.score.value = selected?.initiative ?? "";
+  element("remove-initiative").disabled = selected?.initiative == null;
+  element("initiative-round").textContent = round === null ? "Combat ready" :
+    `Round ${round} · ${byId.get(turn_token_id)?.name ?? "No active turn"}`;
+  if (!initiativeOrder.length) element("initiative-round").textContent = "Add an initiative score to start.";
+  element("sort-initiative").disabled = initiativeOrder.length < 2;
+  element("previous-turn").disabled = activeIndex < 0 || (round === 1 && activeIndex === 0);
+  element("next-turn").disabled = !initiativeOrder.length;
+  element("next-turn").textContent = round === null ? "Start combat" : "Next turn";
+  element("end-combat").disabled = round === null;
+  const start = Math.max(0, activeIndex);
+  const displayed = [...initiativeOrder.slice(start), ...initiativeOrder.slice(0, start)];
+  const rows = displayed.map((id) => {
+    const token = byId.get(id);
+    const row = document.createElement("li");
+    if (id === turn_token_id) row.setAttribute("aria-current", "true");
+    const label = document.createElement("span");
+    label.textContent = `${token.name} · ${token.initiative}${id === turn_token_id ? " · Current turn" : ""}`;
+    row.append(label);
+    const index = indexes.get(id);
+    for (const [delta, symbol, direction] of [[-1, "↑", "earlier"], [1, "↓", "later"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = symbol;
+      button.setAttribute("aria-label", `Move ${token.name} ${direction} in the round`);
+      button.disabled = index + delta < 0 || index + delta >= initiativeOrder.length;
+      button.addEventListener("click", () => {
+        const order = [...initiativeOrder];
+        [order[index], order[index + delta]] = [order[index + delta], order[index]];
+        updateCombat({order}, "Turn order saved");
+      });
+      row.append(button);
+    }
+    return row;
+  });
+  element("initiative-order").replaceChildren(...rows);
+}
+
+element("open-initiative").addEventListener("click", () => {
+  element("initiative-status").textContent = "";
+  initiativeForm.elements.token_id.value = selectedToken ?? "";
+  renderInitiative();
+  initiativeDialog.showModal();
+});
+element("close-initiative").addEventListener("click", () => initiativeDialog.close());
+initiativeForm.elements.token_id.addEventListener("change", renderInitiative);
+initiativeForm.elements.score.addEventListener("input", () => { draft = true; });
+function saveInitiativeScore(initiative) {
+  const token_id = initiativeForm.elements.token_id.value;
+  const token = state.tokens.find(({id}) => id === token_id);
+  if (!token) return;
+  const properties = {initiative};
+  if (initiative !== null && token.visibility?.initiative === undefined) {
+    properties.visibility = setClassification(token, "initiative", true);
+  }
+  const operations = [{type: "set_token_properties", token_id, properties, dm_confirmed: true}];
+  change(operations, initiative === null ? "Combatant removed" : "Initiative saved");
+}
+initiativeForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  saveInitiativeScore(initiativeForm.elements.score.valueAsNumber);
+});
+element("remove-initiative").addEventListener("click", () => saveInitiativeScore(null));
+element("sort-initiative").addEventListener("click", () => updateCombat({order: []}, "Turn order sorted"));
+element("end-combat").addEventListener("click", () => updateCombat({round: null, turn_token_id: null}, "Combat ended"));
+for (const [id, step] of [["previous-turn", -1], ["next-turn", 1]]) {
+  element(id).addEventListener("click", () => {
+    const {round, turn_token_id} = state.combat;
+    const index = initiativeOrder.indexOf(turn_token_id);
+    const length = initiativeOrder.length;
+    const next = index < 0 ? 0 : (index + step + length) % length;
+    const wrap = index >= 0 && (index + step < 0 || index + step >= length);
+    updateCombat({round: (round ?? 1) + (wrap ? step : 0), turn_token_id: initiativeOrder[next]}, "Turn saved");
+  });
+}
+
 function renderPortrait() {
   const token = currentToken();
   const preview = element("portrait-preview");
@@ -245,6 +343,12 @@ function render() {
   element("undo").disabled = !undoCount;
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
+  element("open-initiative").disabled = false;
+  const active = tokens.find(({id}) => id === state.combat.turn_token_id);
+  const turn = element("current-turn");
+  turn.hidden = state.combat.round === null;
+  turn.textContent = turn.hidden ? "" : `Round ${state.combat.round} · ${active ? active.name + "’s turn" : "No active turn"}`;
+  if (initiativeDialog.open) renderInitiative();
   element("side-view").disabled = false;
   element("ruler").disabled = board.side;
   element("range").disabled = board.side;
@@ -627,7 +731,7 @@ element("history-form").addEventListener("submit", (event) => {
   edit(() => restoreHistory("undo", Number(historySteps.value)));
 });
 document.addEventListener("keydown", (event) => {
-  if (playerDialog.open || historyDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
+  if (playerDialog.open || historyDialog.open || initiativeDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
       event.altKey || event.shiftKey || event.metaKey) return;
   const field = event.target;
   if (field instanceof HTMLElement && (field.isContentEditable ||

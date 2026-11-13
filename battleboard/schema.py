@@ -225,7 +225,14 @@ def validate_effect(effect, path, arena):
 
 
 def validate_combat(combat, token_ids):
-    fields(combat, "combat", {"round", "turn_token_id"})
+    fields(combat, "combat", {"round", "turn_token_id"}, {"order"})
+    order = combat.get("order", [])
+    for index, token_id in items(order, "combat.order", 1_000):
+        identifier(token_id, f"combat.order[{index}]")
+        if token_ids is not None and token_id not in token_ids:
+            raise ValidationError(f"combat.order: unknown token {token_id!r}")
+    if len(set(order)) != len(order):
+        raise ValidationError("combat.order: duplicate token")
     if combat["round"] is not None:
         integer(combat["round"], "combat.round", 1, MAX_REVISION)
     turn = combat["turn_token_id"]

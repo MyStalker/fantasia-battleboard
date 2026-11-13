@@ -16,6 +16,10 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Run an encounter
 
+Open **Initiative**, choose a combatant, enter its initiative score, and click **Save score**. Use the arrows to adjust the order or click **Sort high to low**. Equal scores initially follow token order and can be reordered manually. **Start combat** begins Round 1. **Next turn** and **Previous turn** move through the list, and the round changes when the turn wraps. Objects and out-of-combat tokens are skipped. **End combat** clears the current turn and keeps the scores.
+
+The player PNG includes the turn order and current turn below the map. Player visibility controls who is listed and which names and scores appear. A private combatant's turn appears as **Hidden combatant**. Initiative scores entered in the tracker are player-visible by default for visible tokens unless **Initiative score** was explicitly turned off under **Player visibility**.
+
 Click **Side view** in the map toolbar to see the battlefield along the X axis, with elevation on the vertical axis. Terrain appears as ledges. Select a token on the map or in **Tokens** to see its absolute altitude, height above local ground, and whether it is grounded, on elevated terrain, or flying. Height above local ground uses the highest terrain surface beneath the token's center, with the arena datum as the fallback. Tokens with the same X position and elevation can overlap in this projection. Use the **Tokens** list to select either one.
 
 In **Arena → Side view map**, upload an optional image and set its bottom and top elevations relative to the arena datum. The image spans the encounter's full X width. Its alignment is saved with the encounter and works with Undo. The side view and its artwork are available in the DM editor. Player preview and PNG export use the overhead view.

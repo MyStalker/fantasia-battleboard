@@ -82,6 +82,9 @@ def apply_operation(state, operation, path):
         case "remove_token":
             schema.fields(operation, path, {"type", "token_id"})
             tokens.remove(require_record(tokens, operation["token_id"], "token", f"{path}.token_id"))
+            order = state["combat"].get("order", [])
+            if operation["token_id"] in order:
+                order.remove(operation["token_id"])
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
@@ -91,7 +94,9 @@ def apply_operation(state, operation, path):
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
-            if token.get("out_of_combat") and state["combat"]["turn_token_id"] == token["id"]:
+            leaves_tracker = token.get("out_of_combat") or token.get("kind") == "object" or (
+                "initiative" in properties and token.get("initiative") is None)
+            if leaves_tracker and state["combat"]["turn_token_id"] == token["id"]:
                 state["combat"]["turn_token_id"] = None
         case "set_arena":
             schema.fields(operation, path, {"type", "changes"})

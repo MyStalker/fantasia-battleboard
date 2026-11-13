@@ -148,6 +148,29 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(422, code)
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
+    def test_player_initiative_respects_turn_order_and_visibility(self):
+        operations = []
+        for token_id, score, visibility in [
+            ("scout", 10, {"token": "player", "initiative": "dm"}),
+            ("sentinel", 20, {"token": "player", "name": "player", "initiative": "player"}),
+            ("wyvern", 30, {"token": "dm", "name": "player", "initiative": "player"}),
+        ]:
+            operations.append({"type": "set_token_properties", "token_id": token_id, "dm_confirmed": True,
+                               "properties": {"initiative": score, "visibility": visibility}})
+        combat = {"round": 2, "turn_token_id": "scout", "order": ["sentinel", "scout", "wyvern"]}
+        self.apply(*operations, {"type": "set_combat", "combat": combat, "dm_confirmed": True})
+        view = player_view(self.state, lambda _: None)["initiative"]
+        self.assertEqual({"round": 2, "hidden_turn": False, "entries": [
+            {"name": "Unnamed token", "initiative": None, "active": True},
+            {"name": "Sentinel", "initiative": 20, "active": False},
+        ]}, view)
+        self.apply({"type": "set_combat", "combat": {**combat, "turn_token_id": "wyvern"}, "dm_confirmed": True})
+        view = player_view(self.state, lambda _: None)["initiative"]
+        self.assertTrue(view["hidden_turn"])
+        self.assertEqual(["Sentinel", "Unnamed token"], [row["name"] for row in view["entries"]])
+        self.apply({"type": "remove_token", "token_id": "sentinel"})
+        self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
+
     def test_out_of_combat_clears_active_turn_and_only_shows_public_tokens(self):
         turn = {"type": "set_combat", "combat": {"round": 2, "turn_token_id": "scout"}, "dm_confirmed": True}
         self.apply(turn, {"type": "set_token_properties", "token_id": "scout",
