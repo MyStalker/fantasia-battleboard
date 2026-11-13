@@ -104,6 +104,18 @@ class MoveBridgeTests(unittest.TestCase):
         )
         return {message["id"]: message for message in map(json.loads, result.stdout.splitlines())}
 
+    def test_remote_mcp_measures_projectile_distance_without_editing(self):
+        arguments = {"source_token_id": "scout", "target_token_id": "wyvern"}
+        message = {"id": 2, "method": "tools/call", "params": {"name": "measure_range", "arguments": arguments}}
+        result = self.remote_messages([message])[2]["result"]["structuredContent"]
+        self.assertEqual((40, 30, 30), tuple(result[key] for key in
+                         ("projectile_ft", "horizontal_ft", "elevation_difference_ft")))
+        self.assertEqual(0, result["revision"])
+        self.assertEqual(self.state, self.engine.snapshot())
+        self.assertTrue(self.remote_messages([message], encounter=str(uuid4()))[2]["result"]["isError"])
+        path = "/bridge/range?source_token_id=scout&target_token_id=wyvern"
+        self.assertEqual(403, self.call(self.client, "GET", path)[0])
+
     def test_remote_mcp_moves_apply_immediately_and_are_idempotent(self):
         args = {field: self.move[field] for field in ("request_id", "expected_revision", "token_id")}
         args.update(self.move["position"])
@@ -115,7 +127,7 @@ class MoveBridgeTests(unittest.TestCase):
             {"id": 5, **proposal},
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
-        self.assertEqual({"read_board", "apply_move", "set_token_kind", "place_object",
+        self.assertEqual({"read_board", "measure_range", "apply_move", "set_token_kind", "place_object",
                           "set_object_name_hidden", "set_token_out_of_combat", "edit_status"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]

@@ -14,6 +14,7 @@ from . import schema
 from .bridge_edits import compile_edits, token_view
 from .images import describe_png
 from .operations import require_record
+from .range import measure_range
 
 
 DEFAULT_BRIDGE_PORT = 8767
@@ -73,6 +74,15 @@ class MoveBridge:
             "arena": {field: state["arena"][field] for field in arena_fields},
             "tokens": [token_view(state, token) for token in state["tokens"]],
         }
+
+    def measure_range(self, source_token_id, target_token_id):
+        state = self.engine.snapshot()
+        tokens = state["tokens"]
+        source = require_record(tokens, source_token_id, "token", "source_token_id")
+        target = require_record(tokens, target_token_id, "token", "target_token_id")
+        return {"encounter_id": state["encounter_id"], "revision": state["revision"],
+                "source_token_id": source_token_id, "target_token_id": target_token_id,
+                **measure_range(source, target, state["arena"])}
 
     def _prune_staged(self):
         now = monotonic()

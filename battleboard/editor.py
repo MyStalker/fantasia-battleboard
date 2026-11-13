@@ -166,6 +166,12 @@ class BridgeHandler(LocalHandler):
         bridge = self.server.bridge
         if url.path == "/bridge/state":
             self.send_json(200, bridge.read())
+        elif url.path == "/bridge/range":
+            arguments = parse_qs(url.query, keep_blank_values=True)
+            keys = ("source_token_id", "target_token_id")
+            if arguments.keys() != set(keys) or any(len(arguments[key]) != 1 for key in keys):
+                raise ValidationError("Expected one source_token_id and one target_token_id")
+            self.send_json(200, bridge.measure_range(*(arguments[key][0] for key in keys)))
         elif url.path.startswith("/bridge/edits/"):
             self.send_json(200, bridge.status(url.path.removeprefix("/bridge/edits/")))
         elif url.path.startswith("/bridge/proposals/"):

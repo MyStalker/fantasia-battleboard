@@ -65,7 +65,7 @@ const board = new Board(element("board"), {
     if (measurement) {
       const {feet, elevationFeet, spatialFeet} = measurement;
       const elevation = (elevationFeet > 0 ? "+" : "") + formatDistance(elevationFeet);
-      text = `Horizontal ${formatDistance(feet)} · Elevation ${elevation} · 3D ${formatDistance(spatialFeet)}`;
+      text = `Horizontal ${formatDistance(feet)} · Projectile ${formatDistance(spatialFeet)} · Elevation ${elevation}`;
       if (outOfCombat) text += " · Out of combat";
       else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
     }

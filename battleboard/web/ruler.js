@@ -64,7 +64,7 @@ export function drawMeasurementLabel(ctx, label, point, view, color = "#ffe0a7")
   ctx.restore();
 }
 
-export function drawRuler(ctx, measurement, view) {
+export function drawRuler(ctx, measurement, view, rangeLabel) {
   if (!measurement.segments.length) return;
   const pixel = (point) => ({x: view.left + point.x * view.unit, y: view.top + point.y * view.unit});
   ctx.save();
@@ -89,8 +89,13 @@ export function drawRuler(ctx, measurement, view) {
     ctx.fillStyle = "#ffe0a7";
     ctx.fill();
   }
-  for (const {to, totalFeet} of measurement.segments) {
-    drawMeasurementLabel(ctx, formatDistance(totalFeet), pixel(to), view);
+  if (rangeLabel) {
+    const {from, to} = measurement.segments[0];
+    drawMeasurementLabel(ctx, rangeLabel, pixel({x: (from.x + to.x) / 2, y: (from.y + to.y) / 2}), view);
+  } else {
+    for (const {to, totalFeet} of measurement.segments) {
+      drawMeasurementLabel(ctx, formatDistance(totalFeet), pixel(to), view);
+    }
   }
   ctx.restore();
 }

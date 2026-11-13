@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Projectile range
+
+- Range labels the 3D projectile distance between tokens and centers it in the footer. The bridge exposes the same measurement through a read-only tool.
+
 ## Unreleased - Initiative and PNG readability
 
 - Initiative opens alongside the board and shows approved token portraits. Player PNGs include those portraits and place compact stat labels around nearby tokens.
