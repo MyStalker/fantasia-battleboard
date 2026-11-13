@@ -43,7 +43,8 @@ def validate_bridge_digest(digest, path):
 def validate_session(session):
     if isinstance(session, dict) and "save_version" in session:
         schema.version(session["save_version"], "save_version", SAVE_VERSION)
-    schema.fields(session, "save", {"save_version", "state", "undo", "redo", "history"})
+    schema.fields(session, "save", {"save_version", "state", "undo", "redo", "history"},
+                  {"recap", "recap_cursors"})
     state = session["state"]
     schema.validate_state(state)
     for stack in ("undo", "redo"):
@@ -51,6 +52,32 @@ def validate_session(session):
             schema.validate_state(snapshot)
             if snapshot["encounter_id"] != state["encounter_id"] or snapshot["revision"] >= state["revision"]:
                 raise schema.ValidationError(f"{stack}[{index}]: invalid snapshot identity or revision")
+
+    last = 0
+    records = session.get("recap", [])
+    if not isinstance(records, list):
+        raise schema.ValidationError("recap: expected an array")
+    for entry in records:
+        schema.fields(entry, "recap entry", {"revision"}, {"start", "state", "closes_round"})
+        number = entry["revision"]
+        schema.integer(number, "recap revision", max(1, last), state["revision"])
+        last = number
+        if entry.get("start") is True:
+            schema.fields(entry, "recap start", {"revision", "start"})
+        else:
+            schema.fields(entry, "recap turn", {"revision", "state", "closes_round"})
+            schema.validate_state(entry["state"])
+            if (type(entry["closes_round"]) is not bool or
+                    entry["state"]["encounter_id"] != state["encounter_id"] or
+                    entry["state"]["revision"] >= number):
+                raise schema.ValidationError("recap: invalid turn snapshot")
+    cursors = session.get("recap_cursors", {})
+    reachable = {str(item["revision"]): item["revision"] for item in
+                 [state] + session["undo"] + session["redo"]}
+    if not isinstance(cursors, dict) or cursors.keys() - reachable.keys():
+        raise schema.ValidationError("recap: invalid history cursor")
+    for key, value in cursors.items():
+        schema.integer(value, "recap cursor", 0, reachable[key])
 
     previous = None
     for index, entry in schema.items(session["history"], "history", HISTORY_LIMIT):
@@ -207,8 +234,12 @@ class JsonStore:
             except FileNotFoundError as error:
                 raise SaveError("No encounter backup is available") from error
             # The ordinary backup can be one committed revision behind the lost primary.
+            old_revision = recovered["state"]["revision"]
             recovered["state"]["revision"] += 2
             next_revision = recovered["state"]["revision"]
+            cursors = recovered.get("recap_cursors", {})
+            if str(old_revision) in cursors:
+                cursors[str(next_revision)] = cursors.pop(str(old_revision))
             schema.revision(next_revision)
             recovered["history"] = (
                 recovered["history"] + [{"revision": next_revision, "type": "recover"}]

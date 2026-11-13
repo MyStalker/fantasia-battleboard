@@ -70,8 +70,10 @@ def read_portrait(path):
     return output.getvalue()
 
 
-def export_player_png(args, key):
+def export_player_png(args, key, *, recap=None, encounter=None):
     board = request(args.port, key, "GET", "/bridge/state")
+    if encounter is not None and board["encounter_id"] != encounter:
+        raise ValidationError("The bridge is not serving the encounter enabled for remote access.")
     node = shutil.which("node")
     if node is None:
         raise ValueError("Player PNG export needs Node.js 22.4 or newer")
@@ -89,8 +91,9 @@ def export_player_png(args, key):
     if chrome is None:
         raise ValueError("Install Chrome or provide its executable path with --chrome")
     output = args.output.resolve()
-    if output.suffix.lower() != ".png":
-        raise ValueError("Choose a .png output path")
+    suffix = ".zip" if recap else ".png"
+    if output.suffix.lower() != suffix:
+        raise ValueError(f"Choose a {suffix} output path")
     editor_port = args.editor_port if args.editor_port is not None else args.port - 1
     if not 1 <= editor_port <= 65535:
         raise ValueError("Choose a valid editor port")
@@ -99,19 +102,21 @@ def export_player_png(args, key):
         try:
             run = subprocess.run(
                 [node, str(helper), str(chrome), directory, str(editor_port),
-                 board["encounter_id"], str(board["revision"])],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25,
+                 board["encounter_id"], str(board["revision"]), *([json.dumps(recap)] if recap else [])],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=100 if recap else 25,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except subprocess.TimeoutExpired as error:
-            raise ValueError("Timed out exporting the player PNG") from error
+            raise ValidationError("Timed out exporting the player recap" if recap
+                                  else "Timed out exporting the player PNG") from error
         if run.returncode:
-            raise ValueError(run.stderr.strip() or "Chrome could not export the player PNG")
+            message = run.stderr.strip().splitlines()
+            raise ValidationError(message[0] if message else "Chrome could not finish the export")
         rendered = json.loads(run.stdout)
-        png = (Path(directory) / "player.png").read_bytes()
-        replace_file(output, png)
+        raw = (Path(directory) / ("recap.zip" if recap else "player.png")).read_bytes()
+        replace_file(output, raw)
     return {"file": str(output), "encounter_id": board["encounter_id"], "revision": board["revision"],
-            "width": rendered["width"], "height": rendered["height"], "bytes": len(png)}
+            **rendered, "bytes": len(raw)}
 
 
 def main():
@@ -137,6 +142,13 @@ def main():
     export.add_argument("output", type=Path, help="PNG output path")
     export.add_argument("--editor-port", type=int, help="Editor HTTP port, defaults to the bridge port minus one")
     export.add_argument("--chrome", type=Path, help="Path to the Chrome executable")
+    recap = commands.add_parser("export-player-recap", help="Save a ZIP of player-facing combat PNGs")
+    recap.add_argument("output", type=Path, help="ZIP output path")
+    recap.add_argument("--editor-port", type=int, help="Editor HTTP port, defaults to the bridge port minus one")
+    recap.add_argument("--chrome", type=Path, help="Path to the Chrome executable")
+    recap.add_argument("--cadence", choices=("turn", "round"), default="turn")
+    recap.add_argument("--round", type=int, help="Export this recap round only. Defaults to the whole combat.")
+    recap.add_argument("--view", choices=("overhead", "side"), default="overhead")
     args = parser.parse_args()
 
     try:
@@ -149,6 +161,10 @@ def main():
             result = request(args.port, key, "POST", "/bridge/portraits", png=read_portrait(args.file))
         elif args.action == "export-player-png":
             result = export_player_png(args, key)
+        elif args.action == "export-player-recap":
+            result = export_player_png(args, key, recap={
+                "scope": "combat" if args.round is None else args.round, "cadence": args.cadence, "view": args.view,
+            })
         elif args.action == "apply-edits":
             raw = args.file.read_bytes() if args.file else sys.stdin.buffer.read()
             payload = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,

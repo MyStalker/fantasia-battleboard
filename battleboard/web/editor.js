@@ -1,6 +1,7 @@
 import {Board} from "./board.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
+import {buildRecapZip} from "./recap.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
@@ -987,7 +988,7 @@ element("open-player").addEventListener("click", async () => {
   element("player-map-view").value = board.side ? "side" : "overhead";
   element("player-hp-mode").value = state.combat.hp_mode ?? "turn";
   playerDialog.showModal();
-  await renderPlayerPreview();
+  await Promise.all([renderPlayerPreview(), loadRecapRounds()]);
 });
 
 async function renderPlayerPreview() {
@@ -1019,9 +1020,95 @@ async function renderPlayerPreview() {
 for (const id of ["player-crop", "player-legend", "player-map-view", "player-hp-mode"]) {
   element(id).addEventListener("change", renderPlayerPreview);
 }
+const recapControls = element("recap-controls");
+const recapScope = element("recap-scope");
+const recapStatus = element("recap-status");
+const recapBuild = element("build-recap");
+const recapDownload = element("download-recap");
+let recapUrl, recapGeneration = 0;
+
+function clearRecapDownload() {
+  if (recapUrl) URL.revokeObjectURL(recapUrl);
+  recapUrl = undefined;
+  recapDownload.hidden = true;
+  recapDownload.removeAttribute("href");
+}
+
+function recapRequest(body, boardState = state) {
+  return request("/api/player-recap", {encounter_id: boardState.encounter_id,
+    expected_revision: boardState.revision, ...body});
+}
+
+async function loadRecapRounds() {
+  const generation = ++recapGeneration;
+  recapBuild.disabled = true;
+  recapStatus.textContent = "Checking recorded turns…";
+  recapScope.replaceChildren(new Option("Entire combat", "combat"));
+  try {
+    const recap = await recapRequest({});
+    if (generation !== recapGeneration || !playerDialog.open) return;
+    recap.rounds.forEach(({turns, finished}, index) => {
+      const label = `Round ${index + 1}${finished ? "" : " (in progress)"} · ${turns} ${turns === 1 ? "turn" : "turns"}`;
+      recapScope.add(new Option(label, index + 1));
+    });
+    recapStatus.textContent = !recap.rounds.length ? "No recorded turns yet."
+      : recap.from_start ? "" : "This combat began before recording was available. Earlier turns are missing.";
+    recapBuild.disabled = !recap.rounds.length;
+  } catch (error) {
+    if (generation === recapGeneration) recapStatus.textContent = error.message;
+  }
+}
+
+recapControls.addEventListener("change", clearRecapDownload);
+for (const id of ["player-map-view", "player-crop", "player-legend"]) {
+  element(id).addEventListener("change", clearRecapDownload);
+}
+recapBuild.addEventListener("click", async () => {
+  const generation = recapGeneration;
+  clearRecapDownload();
+  recapBuild.disabled = true;
+  const scope = recapScope.value === "combat" ? "combat" : Number(recapScope.value);
+  const cadence = element("recap-cadence").value;
+  const view = element("player-map-view").value;
+  const settings = {side: view === "side", crop: element("player-crop").checked,
+    legend: element("player-legend").checked};
+  const {grid, showTrails} = board;
+  const boardState = state;
+  const controls = [...recapControls.querySelectorAll("select"), ...["player-map-view", "player-crop", "player-legend"]
+    .map(element)];
+  const prior = controls.map(control => control.disabled);
+  controls.forEach(control => { control.disabled = true; });
+  try {
+    recapStatus.textContent = "Preparing sequence…";
+    const {frames} = await recapRequest({scope, cadence}, boardState);
+    const zip = await buildRecapZip(frames, async (frame) => {
+      if (generation !== recapGeneration || !playerDialog.open) throw new Error("Export closed");
+      recapStatus.textContent = `Rendering image ${frame + 1} of ${frames.length}…`;
+      const snapshot = await recapRequest({scope, cadence, view, frame}, boardState);
+      return makePlayerPng(snapshot, grid, showTrails, settings);
+    });
+    if (generation !== recapGeneration || !playerDialog.open) return;
+    recapUrl = URL.createObjectURL(zip);
+    recapDownload.href = recapUrl;
+    recapDownload.download = `battleboard-${scope === "combat" ? "combat" : "round-" + scope}-by-${cadence}-${view}.zip`;
+    recapDownload.hidden = false;
+    recapStatus.textContent = `${frames.length} ${frames.length === 1 ? "image" : "images"} ready.`;
+  } catch (error) {
+    if (generation === recapGeneration) recapStatus.textContent = error.message;
+  } finally {
+    if (generation === recapGeneration) {
+      controls.forEach((control, index) => { control.disabled = prior[index]; });
+      recapBuild.disabled = false;
+    }
+  }
+});
+
 element("close-player").addEventListener("click", () => playerDialog.close());
 playerDialog.addEventListener("close", () => {
   previewGeneration++;
+  recapGeneration++;
+  for (const id of ["recap-scope", "recap-cadence", "player-map-view", "player-legend"]) element(id).disabled = false;
+  clearRecapDownload();
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = undefined;
   playerImage.hidden = playerDownload.hidden = true;

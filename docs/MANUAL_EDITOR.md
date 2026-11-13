@@ -63,7 +63,18 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 
 Choose **Overhead** or **Side view** under **Map view** in Player preview. The side view uses shared altitude and token height. To include the uploaded side map, enable **Show side map to players** and save its alignment under **Arena**.
 
-Mark one character as **Player token for round HP** and save the token. In **Initiative**, enable **Per round HP** to see the damage and healing accumulated from the start of that player's last turn to the start of their next turn. The completed interval appears as their turn begins. Leave the checkbox off for per-turn HP. In Player preview, **Turn by turn** and **Round by round** choose the HP interval for the current PNG independently of the editor setting. Download a PNG after each turn or at the start of the marked player's turn to build a sequence.
+Mark one character as **Player token for round HP** and save the token. In **Initiative**, enable **Per round HP** to see the damage and healing accumulated from the start of that player's last turn to the start of their next turn. The completed interval appears as their turn begins. Leave the checkbox off for per-turn HP. In Player preview, **Turn by turn** and **Round by round** choose the HP interval for the current PNG independently of the editor setting. To export a sequence, expand **Export combat sequence** in Player preview. Choose a saved round or **Entire combat**,
+then select **One per turn** or **One per round**. **Build PNG ZIP** prepares the numbered PNGs in the selected map
+view. **Download PNG ZIP** saves the archive. Turn images show the battlefield and HP at the end of each turn,
+including a snapshot of the current turn if combat is still underway. Round images show the last frame in each
+round and the total damage and healing during that round. Recap rounds close when initiative reaches the marked
+player or, if no player is marked, when the numbered initiative round changes. The opening group can be shorter
+if the player acts later in the initiative order.
+
+Recap history is saved with the encounter, independently of the undo limit. Starting combat begins a new recap.
+Download the previous combat before starting another. A combat that was already in progress when recording became
+available can only include turns recorded from that point onward. Each image uses the player visibility settings
+saved at the time of that frame. Review historical images before sharing them with players.
 
 **Player preview** offers **Crop to tokens** and **Legend**. Crop uses the visible tokens' footprints with a two-square margin. Enable **Show template to players** in **Effects** to include an active spell template in the PNG. **DM notes** stay in the token editor.
 
