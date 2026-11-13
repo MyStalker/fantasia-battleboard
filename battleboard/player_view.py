@@ -93,7 +93,7 @@ def player_view(state, load_art):
                 public_token["ac"] = token["ac"]
             if token.get("hp") is not None and is_public(token, "hp"):
                 public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
-                if state["combat"]["turn_token_id"] and token["id"] in state.get("turn_hp", {}):
+                if token["id"] in state.get("turn_hp", {}):
                     public_token["hp_change"] = {field: state["turn_hp"][token["id"]][field]
                                                  for field in ("lost", "gained")}
             if is_public(token, "altitude"):

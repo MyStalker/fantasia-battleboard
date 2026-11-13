@@ -1,5 +1,6 @@
 import {drawPortrait, regionColor} from "./renderer.js";
 import {drawMapConditions} from "./conditions.js";
+import {drawHealthBar} from "./player-labels.js";
 import {drawTrails} from "./tactical-map.js";
 import {formatDistance, spatialDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT, tokenHeight, verticalGap} from "./reach.js";
@@ -225,7 +226,17 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected, e
       ctx.lineTo(x - size / 4, y + size / 4);
       ctx.stroke();
     }
-    if (!object) drawMapConditions(ctx, token.conditions, state.combat?.elapsed_rounds, x, foot + 3, width);
+    if (!object) {
+      let below = foot + 3;
+      if (token.hp?.current != null && token.hp.max > 0) {
+        const barWidth = Math.min(width, Math.max(28, Math.min(w, 78)));
+        const change = state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id];
+        drawHealthBar(ctx, token.hp, Math.max(0, Math.min(width - barWidth, x - barWidth / 2)),
+          below, barWidth, change?.lost, change?.gained);
+        below += 8;
+      }
+      drawMapConditions(ctx, token.conditions, state.combat?.elapsed_rounds, x, below, width);
+    }
     if (name && (unit >= 14 || token.id === selected)) {
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.textAlign = "left";

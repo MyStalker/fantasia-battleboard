@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {layoutPlayerLabels} from "../battleboard/web/player-labels.js";
+import {drawHealthBar, layoutPlayerLabels} from "../battleboard/web/player-labels.js";
+
+test("health bar shades the net change from starting HP", () => {
+  const calls = [];
+  const ctx = {fillRect(...rect) { calls.push([this.fillStyle, ...rect]); }};
+  drawHealthBar(ctx, {current: 8, max: 20}, 0, 0, 100, 6, 2);
+  assert.match(calls.at(-1)[0], /rgba\(255, 105, 105/);
+  assert.equal(calls.at(-1)[1], 40);
+  assert.ok(Math.abs(calls.at(-1)[3] - 20) < 1e-9);
+  drawHealthBar(ctx, {current: 12, max: 20}, 0, 0, 100, 2, 6);
+  assert.match(calls.at(-1)[0], /rgba\(122, 245, 134/);
+  assert.equal(calls.at(-1)[1], 40);
+});
 import {playerMapLayout} from "../battleboard/web/player.js";
 
 test("export crop zooms around the full visible footprint and preserves map coordinates", () => {
