@@ -19,6 +19,7 @@ const historySteps = element("history-steps");
 const historyStatus = element("history-status");
 const initiativePanel = element("initiative-panel");
 const initiativeForm = element("initiative-form");
+const conditionForm = element("condition-form");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude", "initiative"];
 const tokenStatShareFields = ["hp", "ac", "altitude", "initiative"];
 let state, key, selectedToken, selectedTerrain, busy = false;
@@ -26,7 +27,7 @@ let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 let initiativeOrder = [];
 
-for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing]) {
+for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
   form.addEventListener("input", () => { draft = true; });
 }
 
@@ -260,7 +261,8 @@ function renderInitiative() {
       row.append(portrait);
     }
     const label = document.createElement("span");
-    label.textContent = `${token.name} · ${token.initiative}${id === turn_token_id ? " · Current turn" : ""}`;
+    label.textContent = [token.name, token.initiative, ...(id === turn_token_id ? ["Current turn"] : []),
+      ...(token.conditions ?? []).filter(condition => remainingRounds(condition) !== 0).map(conditionLabel)].join(" · ");
     row.append(label);
     const index = indexes.get(id);
     for (const [delta, symbol, direction] of [[-1, "↑", "earlier"], [1, "↓", "later"]]) {
@@ -358,12 +360,58 @@ function renderPortrait() {
   }
 }
 
+function remainingRounds(record) {
+  return record.expires_at_round === undefined ? null
+    : Math.max(0, record.expires_at_round - (state.combat.elapsed_rounds ?? 0));
+}
+
+function conditionLabel(condition) {
+  if (typeof condition === "string") return condition;
+  const rounds = remainingRounds(condition);
+  return `${condition.name} (${rounds === 0 ? "expired" : rounds === 1 ? "1 round" : rounds + " rounds"})`;
+}
+
+function renderConditions(token) {
+  element("token-conditions").hidden = !token || token.kind === "object";
+  conditionForm.reset();
+  element("condition-list").replaceChildren(...(token?.conditions ?? []).map((condition, index) => {
+    const row = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = conditionLabel(condition);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", `Remove ${label.textContent}`);
+    remove.addEventListener("click", () => saveConditions(token.conditions.filter((_, i) => i !== index)));
+    row.append(label, remove);
+    return row;
+  }));
+}
+
+function saveConditions(conditions) {
+  change([{...tokenProperties({conditions}), dm_confirmed: true}], "Conditions saved");
+}
+
+conditionForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const token = currentToken();
+  const {condition_name, condition_rounds} = values(conditionForm, ["condition_name", "condition_rounds"]);
+  const name = condition_name.trim();
+  if (!token || token.kind === "object" || !name) return;
+  const conditions = token.conditions ?? [];
+  if (conditions.length >= 100) return status("Remove a condition before adding another.", true);
+  const condition = condition_rounds === null ? name
+    : {name, expires_at_round: (state.combat.elapsed_rounds ?? 0) + condition_rounds};
+  saveConditions([...conditions, condition]);
+});
+
 function render() {
   draft = false;
   const {arena, terrain, tokens, revision} = state;
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
+  renderConditions(token);
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -572,12 +620,16 @@ element("remove-terrain").addEventListener("click", () =>
   change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
 
 function effectOptions() {
-  const {radius_ft, highlight_tokens, shape, center_z_ft} = effectForm.elements;
+  const {radius_ft, highlight_tokens, shape, center_z_ft, rounds_remaining} = effectForm.elements;
   const spherical = shape.value === "sphere";
   element("effect-elevation").hidden = center_z_ft.disabled = !spherical;
-  if (!radius_ft.validity.valid || !center_z_ft.validity.valid) return null;
+  if (!radius_ft.validity.valid || !center_z_ft.validity.valid || !rounds_remaining.validity.valid) return null;
+  const rounds = rounds_remaining.valueAsNumber;
+  const expires_at_round = rounds === 0 ? state.effects.find(({id}) => id === selectedEffect)?.expires_at_round
+    : (state.combat.elapsed_rounds ?? 0) + rounds;
   return {...(selectedEffect && {id: selectedEffect}),
     ...(spherical && {center_z_ft: center_z_ft.valueAsNumber}),
+    ...(Number.isFinite(expires_at_round) && {expires_at_round}),
     radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked};
 }
 
@@ -589,11 +641,13 @@ function renderEffects(reset = false) {
     effectForm.elements.shape.value = effect?.center_z_ft === undefined ? "flat" : "sphere";
     effectForm.elements.center_z_ft.value = effect?.center_z_ft ?? 0;
     effectForm.elements.highlight_tokens.checked = effect?.highlight_tokens !== false;
+    effectForm.elements.rounds_remaining.value = effect ? remainingRounds(effect) ?? "" : "";
   }
+  effectForm.elements.rounds_remaining.min = effect && remainingRounds(effect) === 0 ? 0 : 1;
   selectedEffect = effect?.id ?? "";
   const select = element("effect-list");
   select.replaceChildren(new Option("New burst", ""), ...effects.map((item, index) =>
-    new Option(`${item.center_z_ft === undefined ? "Burst" : "Sphere"} ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})`, item.id)));
+    new Option(`${item.center_z_ft === undefined ? "Burst" : "Sphere"} ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})${remainingRounds(item) === 0 ? " · Expired" : ""}`, item.id)));
   select.value = selectedEffect;
   element("remove-effect").hidden = !effect;
   updateEffectButton();

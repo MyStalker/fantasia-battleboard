@@ -171,6 +171,34 @@ class EditorTests(unittest.TestCase):
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
 
+    def test_round_durations_survive_round_reversal_undo_and_combat_restart(self):
+        def turn(round_number, token_id):
+            return {"type": "set_combat", "dm_confirmed": True,
+                    "combat": {"round": round_number, "turn_token_id": token_id}}
+
+        conditions = ["Prone", {"name": "Stunned", "expires_at_round": 1}]
+        burst = {"id": "smoke", "x": 2, "y": 2, "radius_ft": 10, "expires_at_round": 1}
+        self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                    "properties": {"conditions": conditions}}, {"type": "put_effect", "effect": burst},
+                   turn(1, "scout"))
+        self.apply(turn(1, "sentinel"))
+        self.assertEqual(0, self.state["combat"].get("elapsed_rounds", 0))
+        self.apply(turn(2, "scout"))
+        self.assertEqual(1, self.state["combat"]["elapsed_rounds"])
+        self.apply(turn(1, "sentinel"))
+        self.assertEqual(0, self.state["combat"]["elapsed_rounds"])
+        code, undo = self.json_request("POST", "/api/undo", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.state = undo["state"]
+        self.assertEqual(1, self.state["combat"]["elapsed_rounds"])
+        self.apply(turn(None, None), turn(1, "scout"))
+        saved = EncounterEngine.open(self.path).snapshot()
+        self.assertEqual(1, saved["combat"]["elapsed_rounds"])
+        self.assertEqual([burst], saved["effects"])
+        self.assertEqual(conditions, saved["tokens"][0]["conditions"])
+
     def test_out_of_combat_clears_active_turn_and_only_shows_public_tokens(self):
         turn = {"type": "set_combat", "combat": {"round": 2, "turn_token_id": "scout"}, "dm_confirmed": True}
         self.apply(turn, {"type": "set_token_properties", "token_id": "scout",

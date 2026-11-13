@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {Board} from "../battleboard/web/board.js";
 import {test} from "node:test";
 import {burstOrigin, burstRows, touchesBurst} from "../battleboard/web/effects.js";
 
@@ -6,6 +7,15 @@ const arena = {width_squares: 18, height_squares: 13, feet_per_square: 5};
 const effect = (radius_ft) => ({x: 8, y: 6, radius_ft});
 const token = (x, y, w = 1, h = 1) => ({x, y, height_ft: 0, footprint: {w, h}});
 const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x && x <= row.right);
+
+test("expired bursts stop drawing and highlighting and return when a round is reversed", () => {
+  const permanent = {...effect(10), id: "permanent"};
+  const timed = {...effect(10), id: "timed", expires_at_round: 2};
+  const board = {state: {effects: [permanent, timed], combat: {elapsed_rounds: 2}}, dragPosition: () => null};
+  assert.deepEqual(Board.prototype.effectsForView.call(board), [permanent]);
+  board.state.combat.elapsed_rounds = 1;
+  assert.deepEqual(Board.prototype.effectsForView.call(board), [permanent, timed]);
+});
 
 test("bursts count from a grid intersection to the far edge of each square", () => {
   for (const [radius, count] of [[4, 0], [5, 4], [10, 12], [15, 24], [20, 44]]) {

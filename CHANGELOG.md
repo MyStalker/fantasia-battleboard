@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Conditions and durations
+
+- Track ongoing and timed token conditions and burst effects. Initiative round transitions advance timers, and reversing a round restores expired entries.
+
 ## Unreleased - Projectile range
 
 - Range labels the 3D projectile distance between tokens and centers it in the footer. The bridge exposes the same measurement through a read-only tool.
