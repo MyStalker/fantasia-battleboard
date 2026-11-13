@@ -26,7 +26,7 @@ export function tokenOutline(ctx, kind, x, y, width, height) {
 
 export function renderBoard(ctx, state, view, {
   image, grid, matte, tokens = state.tokens, selected = null, selectedTerrain = null,
-  dragPosition = () => null, drawOverlay, highlightedTokens, reachableTokens, labelScale = 1,
+  dragPosition = () => null, drawOverlay, highlightedTokens, reachableTokens, labelScale = 1, tokenLabels = true,
 }) {
   const {width, height, unit, left, top, columns, rows} = view;
   ctx.clearRect(0, 0, width, height);
@@ -68,7 +68,7 @@ export function renderBoard(ctx, state, view, {
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
-    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale,
+    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels,
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }
@@ -89,7 +89,7 @@ function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
 }
 
 function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
-  image, selected, dragPosition, labelScale, highlighted, reachable,
+  image, selected, dragPosition, labelScale, highlighted, reachable, tokenLabels,
 }) {
   const ghost = dragPosition("token", token.id);
   const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
@@ -128,7 +128,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
     ctx.stroke();
   }
   if (token.out_of_combat) drawOutOfCombat(ctx, x, y, Math.min(w, h));
-  if (unit < 14 && token.id !== selected) return;
+  if (!tokenLabels || (unit < 14 && token.id !== selected)) return;
   const labelY = y + h / 2 + 4;
   if (name) drawLabel(ctx, name, x, labelY, "center", 166, viewWidth, labelScale);
   if (object) return;

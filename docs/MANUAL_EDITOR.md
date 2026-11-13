@@ -16,6 +16,8 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Run an encounter
 
+Click **Initiative** again or use **Close** to hide the tracker. You can use the board and editor while the tracker is open. Shared token portraits appear in both the tracker and the exported turn order. Player PNGs place compact labels around nearby tokens and use leader lines when needed to keep names and stats legible.
+
 Open **Initiative**, choose a combatant, enter its initiative score, and click **Save score**. Use the arrows to adjust the order or click **Sort high to low**. Equal scores initially follow token order and can be reordered manually. **Start combat** begins Round 1. **Next turn** and **Previous turn** move through the list, and the round changes when the turn wraps. Objects and out-of-combat tokens are skipped. **End combat** clears the current turn and keeps the scores.
 
 The player PNG includes the turn order and current turn below the map. Player visibility controls who is listed and which names and scores appear. A private combatant's turn appears as **Hidden combatant**. Initiative scores entered in the tracker are player-visible by default for visible tokens unless **Initiative score** was explicitly turned off under **Player visibility**.

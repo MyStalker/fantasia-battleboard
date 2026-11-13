@@ -1,6 +1,7 @@
-import {renderBoard} from "./renderer.js";
+import {drawPortrait, renderBoard} from "./renderer.js";
+import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
 
-function drawInitiative(ctx, tracker, width, top, columns, rowHeight) {
+function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   const {round, entries, hidden_turn} = tracker;
   const current = entries.find((entry) => entry.active);
   const columnWidth = (width - 28) / columns;
@@ -16,14 +17,26 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight) {
   ctx.fillStyle = "#8ce2c3";
   const turn = current ? `Current turn · ${current.name}` : hidden_turn ? "Current turn · Hidden combatant" : "No active turn";
   ctx.fillText(turn, 24, top + 39, width - 48);
-  entries.forEach(({name, initiative, active}, index) => {
+  entries.forEach(({name, initiative, active, portrait_asset_id, portrait_crop}, index) => {
     const x = 14 + Math.floor(index / rows) * columnWidth;
     const y = top + 52 + (index % rows) * rowHeight;
     ctx.fillStyle = active ? "#2a4945" : index % 2 ? "#19282e" : "#202f35";
     ctx.fillRect(x + 3, y, columnWidth - 6, rowHeight - 2);
+    const portrait = artwork.get(portrait_asset_id);
+    if (portrait) {
+      const size = rowHeight - 6;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x + 10 + size / 2, y + 2 + size / 2, size / 2, 0, Math.PI * 2);
+      ctx.clip();
+      drawPortrait(ctx, portrait, portrait_crop, x + 10, y + 2, size, size);
+      ctx.restore();
+    }
+    const indent = portrait ? rowHeight : 0;
     ctx.fillStyle = active ? "#a3f5d9" : "#e1ebea";
     ctx.font = `${active ? "bold " : ""}13px Segoe UI, sans-serif`;
-    ctx.fillText(name, x + 10, y + (rowHeight - 2) / 2, columnWidth - 26 - (initiative === null ? 0 : 42));
+    ctx.fillText(name, x + 10 + indent, y + (rowHeight - 2) / 2,
+      columnWidth - 26 - indent - (initiative === null ? 0 : 52));
     if (initiative !== null) {
       ctx.textAlign = "right";
       ctx.fillText(String(initiative), x + columnWidth - 10, y + (rowHeight - 2) / 2, 56);
@@ -41,7 +54,7 @@ export async function makePlayerPng(view, grid) {
   const unit = Math.min((420 - 28) / columns, (height - 66) / rows);
   const layout = {width, height, unit, columns, rows,
     left: (width - columns * unit) / 2, top: (height - 44 - rows * unit) / 2};
-  const rowHeight = 23;
+  const rowHeight = 25;
   const extraHeight = tracker ? 68 + Math.ceil(tracker.entries.length / trackerColumns) * rowHeight : 0;
   const artwork = new Map();
   try {
@@ -50,16 +63,19 @@ export async function makePlayerPng(view, grid) {
       artwork.set(alias, await createImageBitmap(new Blob([bytes], {type: "image/png"})));
     }
     const canvas = document.createElement("canvas");
-    const scale = height + extraHeight > 5000 ? 2 : 3;
-    canvas.width = width * scale;
-    canvas.height = (height + extraHeight) * scale;
     const ctx = canvas.getContext("2d", {alpha: false});
+    const labels = layoutPlayerLabels(ctx, view.tokens, layout);
+    const totalHeight = labels.height + extraHeight;
+    const scale = Math.min(3, 16000 / totalHeight);
+    canvas.width = width * scale;
+    canvas.height = Math.ceil(totalHeight * scale);
     ctx.scale(scale, scale);
-    renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", labelScale: 1.4});
+    ctx.fillStyle = "#10191d";
+    ctx.fillRect(0, 0, width, totalHeight);
+    renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", tokenLabels: false});
+    drawPlayerLabels(ctx, labels.labels);
     if (tracker) {
-      ctx.fillStyle = "#10191d";
-      ctx.fillRect(0, height, width, extraHeight);
-      drawInitiative(ctx, tracker, width, height, trackerColumns, rowHeight);
+      drawInitiative(ctx, tracker, width, labels.height, trackerColumns, rowHeight, artwork);
     }
     return await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");

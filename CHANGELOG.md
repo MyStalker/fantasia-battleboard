@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Initiative and PNG readability
+
+- Initiative opens alongside the board and shows approved token portraits. Player PNGs include those portraits and place compact stat labels around nearby tokens.
+
 ## Unreleased - Initiative tracker
 
 - Added an editable turn order, round counter, and current-turn marker. Player PNGs include the visibility-filtered tracker.
