@@ -136,7 +136,8 @@ export class Board {
       const origin = this.effectOrigin(this.hoverPoint, view);
       if (origin) effects.push({...settings, ...origin});
     }
-    return effects;
+    return effects.filter(effect => effect.expires_at_round === undefined ||
+      effect.expires_at_round > (this.state.combat.elapsed_rounds ?? 0));
   }
 
   effectOrigin(point, view) {

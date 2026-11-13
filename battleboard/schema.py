@@ -167,7 +167,13 @@ def validate_token(token, path, arena, assets):
         if token.get(field) is not None:
             integer(token[field], f"{path}.{field}", -1_000_000, 1_000_000)
     for index, condition in items(token.get("conditions", []), f"{path}.conditions", 100):
-        text(condition, f"{path}.conditions[{index}]")
+        condition_path = f"{path}.conditions[{index}]"
+        if isinstance(condition, str):
+            text(condition, condition_path)
+        else:
+            fields(condition, condition_path, {"name", "expires_at_round"})
+            text(condition["name"], f"{condition_path}.name")
+            integer(condition["expires_at_round"], f"{condition_path}.expires_at_round", 1, MAX_REVISION)
     visibility(token, path, {"token", "name", "portrait", "hp", "ac", "altitude", "conditions", "initiative"})
 
 
@@ -213,7 +219,9 @@ def validate_arena(arena, assets):
 
 
 def validate_effect(effect, path, arena):
-    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft"})
+    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft", "expires_at_round"})
+    if "expires_at_round" in effect:
+        integer(effect["expires_at_round"], f"{path}.expires_at_round", 1, MAX_REVISION)
     identifier(effect["id"], f"{path}.id")
     integer(effect["x"], f"{path}.x", 0, arena["width_squares"])
     integer(effect["y"], f"{path}.y", 0, arena["height_squares"])
@@ -225,7 +233,8 @@ def validate_effect(effect, path, arena):
 
 
 def validate_combat(combat, token_ids):
-    fields(combat, "combat", {"round", "turn_token_id"}, {"order"})
+    fields(combat, "combat", {"round", "turn_token_id"}, {"order", "elapsed_rounds"})
+    integer(combat.get("elapsed_rounds", 0), "combat.elapsed_rounds", 0, MAX_REVISION)
     order = combat.get("order", [])
     for index, token_id in items(order, "combat.order", 1_000):
         identifier(token_id, f"combat.order[{index}]")

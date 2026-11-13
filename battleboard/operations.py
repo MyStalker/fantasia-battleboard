@@ -147,8 +147,17 @@ def apply_operation(state, operation, path):
         case "set_combat":
             schema.fields(operation, path, {"type", "combat"}, {"dm_confirmed"})
             confirmation(operation, path, required=True)
-            schema.validate_combat(operation["combat"], None)
-            state["combat"] = operation["combat"]
+            combat = operation["combat"]
+            schema.validate_combat(combat, None)
+            previous = state["combat"]
+            elapsed = previous.get("elapsed_rounds", 0)
+            if previous["round"] is not None and combat["round"] is not None:
+                elapsed = max(0, elapsed + combat["round"] - previous["round"])
+            if elapsed or "elapsed_rounds" in previous:
+                combat["elapsed_rounds"] = elapsed
+            else:
+                combat.pop("elapsed_rounds", None)
+            state["combat"] = combat
         case _:
             raise ValidationError(f"{path}.type: unknown operation")
     return kind

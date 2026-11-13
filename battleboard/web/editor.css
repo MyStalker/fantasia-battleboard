@@ -85,7 +85,10 @@ button.primary:hover, a.primary:hover { background: #b3f1da; }
 button.danger { color: #ffc4b8; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .art-tools { padding-top: 12px; border-top: 1px solid var(--line); }
-#token-sharing { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+#token-sharing, #token-conditions { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; }
+#condition-list { padding: 0; list-style: none; }
+#condition-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#condition-list span { overflow-wrap: anywhere; }
 #token-sharing summary { font-size: 13px; cursor: pointer; }
 #token-sharing form { margin-top: 10px; }
 #token-sharing input:disabled + span, #token-sharing label:has(input:disabled) { opacity: .55; }
