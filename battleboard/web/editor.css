@@ -35,6 +35,8 @@ main {
 .board-footer { border-top: 1px solid var(--line); min-height: 39px; }
 .board-size { color: #d0dcdb; font-variant-numeric: tabular-nums; }
 .view-tools { gap: 6px; flex-wrap: wrap; }
+#side-depth-label { display: flex; align-items: center; gap: 6px; }
+#side-depth { width: 70px; }
 .toggle { display: flex; align-items: center; margin-right: 7px; }
 .toggle input { accent-color: var(--accent); width: auto; }
 #board {

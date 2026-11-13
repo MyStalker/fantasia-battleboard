@@ -28,7 +28,7 @@ ARENA_OPTIONAL = {"background_asset_id", "side_map", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "reach_ft", "conditions", "initiative", "support", "visibility"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility"}
 
 
 def fields(value, path, required, optional=()):
@@ -134,6 +134,8 @@ def validate_token(token, path, arena, assets):
         raise ValidationError(f"{path}.out_of_combat: expected a boolean")
     if "reach_ft" in token:
         number(token["reach_ft"], f"{path}.reach_ft", 0, MAX_REACH_FT)
+    if token.get("height_ft") is not None:
+        number(token["height_ft"], f"{path}.height_ft", 0, MAX_ELEVATION)
     width, height = arena["width_squares"], arena["height_squares"]
     footprint = token["footprint"]
     fields(footprint, f"{path}.footprint", {"w", "h"})

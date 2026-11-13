@@ -1,4 +1,5 @@
 import {drawMeasurementLabel, formatDistance, movementSquares, spatialDistance} from "./ruler.js";
+import {tokenHeight, verticalGap} from "./reach.js";
 
 export function burstOrigin(point, view) {
   const x = (point.x - view.left) / view.unit;
@@ -24,7 +25,7 @@ export function touchesBurst(token, effect, feetPerSquare) {
   const dx = farEdgeDistance(effect.x, token.x, token.footprint.w);
   const dy = farEdgeDistance(effect.y, token.y, token.footprint.h);
   if (effect.center_z_ft !== undefined) {
-    const elevation = (token.absolute_z_ft ?? 0) - effect.center_z_ft;
+    const elevation = verticalGap(token.absolute_z_ft ?? 0, tokenHeight(token, feetPerSquare), effect.center_z_ft, 0);
     return spatialDistance(dx, dy, elevation, feetPerSquare) <= effect.radius_ft + 1e-9;
   }
   return includesSquare(dx, dy, effect, feetPerSquare);

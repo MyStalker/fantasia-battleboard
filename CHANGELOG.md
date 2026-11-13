@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Side view editing
+
+- Added physical token height, side-view token and burst placement and dragging, and live reach and burst highlights based on token volume.
+
 ## Unreleased - Side view
 
 - Added a battlefield elevation view with token support and height above local ground, plus an optional encounter-specific side map with elevation alignment.

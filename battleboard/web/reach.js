@@ -2,6 +2,14 @@ import {measurePath, spatialDistance} from "./ruler.js";
 
 export const DEFAULT_REACH_FT = 5;
 
+export function tokenHeight(token, scale) {
+  return token.height_ft ?? scale;
+}
+
+export function verticalGap(firstBase, firstHeight, secondBase, secondHeight) {
+  return Math.max(0, secondBase - firstBase - firstHeight, firstBase - secondBase - secondHeight);
+}
+
 export function tokenSquares(token, arena) {
   const width = Math.ceil(token.footprint.w), height = Math.ceil(token.footprint.h);
   const left = Math.max(0, Math.min(arena.width_squares - width, Math.round(token.x - width / 2)));
@@ -23,7 +31,10 @@ export function measureRange(source, target, arena) {
   const scale = arena.feet_per_square;
   const horizontal = measurePath([{x: fromX + .5, y: fromY + .5}, {x: toX + .5, y: toY + .5}], scale);
   const elevationFeet = (target.absolute_z_ft ?? 0) - (source.absolute_z_ft ?? 0);
-  return {...horizontal, elevationFeet,
+  const gap = verticalGap(source.absolute_z_ft ?? 0, tokenHeight(source, scale),
+    target.absolute_z_ft ?? 0, tokenHeight(target, scale));
+  return {...horizontal, elevationFeet, gap,
+    reachFeet: spatialDistance(Math.abs(toX - fromX), Math.abs(toY - fromY), gap, scale),
     spatialFeet: spatialDistance(Math.abs(toX - fromX), Math.abs(toY - fromY), elevationFeet, scale)};
 }
 
@@ -36,15 +47,17 @@ function withinReach(dx, dy, elevationFeet, distanceFeet, reachFeet, feetPerSqua
 export function rangeIsWithinReach(source, measurement, arena) {
   const {from, to} = measurement.segments[0];
   return withinReach(Math.abs(to.x - from.x), Math.abs(to.y - from.y),
-    measurement.elevationFeet, measurement.spatialFeet, source.reach_ft ?? DEFAULT_REACH_FT, arena.feet_per_square);
+    measurement.gap, measurement.reachFeet ?? measurement.spatialFeet,
+    source.reach_ft ?? DEFAULT_REACH_FT, arena.feet_per_square);
 }
 
 export function* reachRows(token, arena, firstVisibleRow = 0, lastVisibleRow = arena.height_squares - 1, elevationFeet = 0) {
   const footprint = tokenSquares(token, arena);
   const reachFeet = token.reach_ft ?? DEFAULT_REACH_FT;
   const feetPerSquare = arena.feet_per_square;
-  const canReach = (dx, dy) => withinReach(dx, dy, elevationFeet,
-    spatialDistance(dx, dy, elevationFeet, feetPerSquare), reachFeet, feetPerSquare);
+  const gap = verticalGap(0, tokenHeight(token, feetPerSquare), elevationFeet, 0);
+  const canReach = (dx, dy) => withinReach(dx, dy, gap,
+    spatialDistance(dx, dy, gap, feetPerSquare), reachFeet, feetPerSquare);
   if (!canReach(0, 0)) return;
   const limit = Math.ceil(reachFeet / feetPerSquare);
   const first = Math.max(0, firstVisibleRow, footprint.top - limit);

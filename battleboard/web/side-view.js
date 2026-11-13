@@ -1,5 +1,7 @@
-import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
-import {formatDistance} from "./ruler.js";
+import {drawPortrait, regionColor} from "./renderer.js";
+import {formatDistance, spatialDistance} from "./ruler.js";
+import {DEFAULT_REACH_FT, tokenHeight, verticalGap} from "./reach.js";
+import {burstRows} from "./effects.js";
 
 const supportLabels = {ground: "Ground", terrain: "Elevated terrain", air: "Flying"};
 
@@ -11,9 +13,17 @@ export function sideBounds(state) {
     bottom = Math.min(bottom, elevation_ft - scale);
     top = Math.max(top, elevation_ft + scale);
   }
-  for (const {absolute_z_ft} of state.tokens) {
-    bottom = Math.min(bottom, absolute_z_ft - scale);
-    top = Math.max(top, absolute_z_ft + scale * 2);
+  for (const token of state.tokens) {
+    const {absolute_z_ft} = token;
+    const reach = token.kind === "object" || token.out_of_combat ? 0 : token.reach_ft ?? DEFAULT_REACH_FT;
+    bottom = Math.min(bottom, absolute_z_ft - Math.max(scale, reach));
+    top = Math.max(top, absolute_z_ft + tokenHeight(token, scale) + Math.max(scale, reach));
+  }
+  for (const effect of state.effects ?? []) {
+    if (effect.center_z_ft === undefined) continue;
+    const radius = Math.min(effect.radius_ft, 200000);
+    bottom = Math.min(bottom, effect.center_z_ft - radius);
+    top = Math.max(top, effect.center_z_ft + radius);
   }
   return {bottom, top};
 }
@@ -30,23 +40,54 @@ export function localGround(token, terrain) {
   return surface === -Infinity ? 0 : surface;
 }
 
-export function sideTokenText(token, terrain) {
+export function sideTokenText(token, terrain, scale) {
   if (!token) return "X position and elevation. Select a token for details.";
-  if (token.kind === "object") return token.hide_name ? "Object" : token.name;
+  const size = formatDistance(tokenHeight(token, scale));
+  if (token.kind === "object") return `${token.hide_name ? "Object" : token.name} · ${size} tall · ${formatDistance(token.absolute_z_ft)} altitude`;
   const height = token.absolute_z_ft - localGround(token, terrain);
-  return [token.name, `${formatDistance(token.absolute_z_ft)} altitude`,
+  return [token.name, `${size} tall`, `${formatDistance(token.absolute_z_ft)} altitude`,
     `${formatDistance(height)} above local ground`, supportLabels[token.support]].filter(Boolean).join(" · ");
 }
 
 export function sideMarkers(tokens, view, scale) {
   return tokens.map((token) => {
     const foot = view.top + (view.upper - token.absolute_z_ft) / scale * view.unit;
-    const size = Math.max(16, Math.min(36, view.unit * .82));
-    return {token, x: view.left + token.x * view.unit, y: foot - size / 2, foot, size};
+    const height = tokenHeight(token, scale) / scale * view.unit;
+    const width = token.footprint.w * view.unit;
+    return {token, x: view.left + token.x * view.unit, y: foot - height / 2, foot, width, height};
   });
 }
 
-export function drawSideView(ctx, state, view, {image, grid, tokens, selected}) {
+export function sidePoint(point, view, scale) {
+  return {x: (point.x - view.left) / view.unit, z: view.upper - (point.y - view.top) / view.unit * scale};
+}
+
+export function sideSupport(token, terrain) {
+  const ground = localGround(token, terrain);
+  if (Math.abs(ground - token.absolute_z_ft) > 1e-6) return "air";
+  return ground === 0 ? "ground" : "terrain";
+}
+
+// Sample the visible elevation rows and find each row's horizontal boundary.
+function drawVolume(ctx, view, scale, low, high, limit, horizontalDistance, paint) {
+  const top = Math.max(0, Math.floor(view.top + (view.upper - high) / scale * view.unit));
+  const bottom = Math.min(view.height, Math.ceil(view.top + (view.upper - low) / scale * view.unit));
+  const pixels = 3;
+  for (let y = top; y < bottom; y += pixels) {
+    const height = Math.min(pixels, bottom - y);
+    const {z} = sidePoint({x: view.left, y: y + height / 2}, view, scale);
+    if (!horizontalDistance(0, z)) continue;
+    let left = 0, right = limit;
+    while (left < right) {
+      const middle = Math.ceil((left + right) / 2);
+      if (horizontalDistance(middle, z)) left = middle;
+      else right = middle - 1;
+    }
+    paint(left, y, height);
+  }
+}
+
+export function drawSideView(ctx, state, view, {image, grid, tokens, selected, effects = [], reach, reachable, highlighted}) {
   const {width, height, left, top, unit, columns, rows, upper} = view;
   const scale = state.arena.feet_per_square;
   const right = left + columns * unit;
@@ -94,12 +135,38 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected}) 
     ctx.fillStyle = regionColor(region);
     ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft), region.width * unit, 3);
   }
+  if (reach) {
+    const radius = reach.reach_ft ?? DEFAULT_REACH_FT;
+    const base = reach.absolute_z_ft, bodyHeight = tokenHeight(reach, scale);
+    const x = left + reach.x * unit, half = reach.footprint.w / 2;
+    ctx.fillStyle = "#8ce2c340";
+    drawVolume(ctx, view, scale, base - radius, base + bodyHeight + radius,
+      Math.min(columns, Math.ceil(radius / scale)),
+      (dx, z) => spatialDistance(dx, 0, verticalGap(base, bodyHeight, z, 0), scale) <= radius + 1e-9,
+      (dx, y, h) => ctx.fillRect(x - (half + dx) * unit, y, 2 * (half + dx) * unit, h));
+  }
+  for (const effect of effects) {
+    const center = effect.center_z_ft;
+    const x = left + effect.x * unit;
+    ctx.fillStyle = "#eeb56a55";
+    if (center === undefined) {
+      const row = [...burstRows(effect, state.arena, Math.min(effect.y, state.arena.height_squares - 1), Math.min(effect.y, state.arena.height_squares - 1))][0];
+      if (row) ctx.fillRect(left + row.left * unit, altitudeY(0) - 2, (row.right - row.left + 1) * unit, 4);
+    } else {
+      drawVolume(ctx, view, scale, center - effect.radius_ft, center + effect.radius_ft,
+        Math.min(columns, Math.ceil(effect.radius_ft / scale)),
+        (dx, z) => spatialDistance(Math.max(1, dx), 1, z - center, scale) <= effect.radius_ft + 1e-9,
+        (dx, y, h) => ctx.fillRect(x - dx * unit, y, dx * unit * 2, h));
+    }
+  }
   ctx.restore();
   ctx.strokeStyle = "#6a8186";
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, right - left, bottom - top);
 
-  for (const {token, x, y, foot, size} of sideMarkers(tokens, view, scale)) {
+  for (const {token, x, y, foot, width: bodyWidth, height: bodyHeight} of sideMarkers(tokens, view, scale)) {
+    const w = Math.max(4, bodyWidth), h = Math.max(4, bodyHeight);
+    const size = Math.min(w, h);
     const object = token.kind === "object";
     const name = object && token.hide_name ? "" : token.name;
     const flying = !object && token.support === "air";
@@ -115,12 +182,13 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected}) 
       ctx.restore();
     }
     ctx.save();
-    tokenOutline(ctx, token.kind, x, y, size, size);
+    ctx.beginPath();
+    ctx.rect(x - w / 2, y - h / 2, w, h);
     ctx.fillStyle = flying ? "#575179" : "#1a3038";
     ctx.fill();
     ctx.clip();
     const portrait = image(token.portrait_asset_id);
-    if (portrait) drawPortrait(ctx, portrait, token.portrait_crop, x - size / 2, y - size / 2, size, size);
+    if (portrait) drawPortrait(ctx, portrait, token.portrait_crop, x - w / 2, y - h / 2, w, h);
     else if (name) {
       ctx.fillStyle = "#f0f7f6";
       ctx.font = "650 14px Segoe UI, sans-serif";
@@ -128,10 +196,19 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected}) 
       ctx.textBaseline = "middle";
       ctx.fillText(Array.from(name.trim())[0]?.toUpperCase() ?? "?", x, y);
     }
+    if (highlighted?.has(token.id)) {
+      ctx.fillStyle = "#e5464666";
+      ctx.fillRect(x - w / 2, y - h / 2, w, h);
+    }
     ctx.restore();
-    ctx.strokeStyle = token.id === selected ? "#9ff5d6" : flying ? "#c8bdf5" : "#b3c8ce";
-    ctx.lineWidth = token.id === selected ? 3 : 1.5;
+    ctx.strokeStyle = highlighted?.has(token.id) ? "#ff7773" : token.id === selected ? "#9ff5d6" : flying ? "#c8bdf5" : "#b3c8ce";
+    ctx.lineWidth = highlighted?.has(token.id) || token.id === selected ? 3 : 1.5;
     ctx.stroke();
+    if (reachable?.has(token.id)) {
+      ctx.strokeStyle = "#8ce2c3";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - w / 2 - 4, y - h / 2 - 4, w + 8, h + 8);
+    }
     if (token.out_of_combat) {
       ctx.strokeStyle = "#ff4c58";
       ctx.lineWidth = 3;
@@ -148,11 +225,17 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected}) 
       ctx.textBaseline = "bottom";
       const labelWidth = Math.min(160, ctx.measureText(name).width);
       const labelX = Math.max(4, Math.min(width - labelWidth - 4, x - labelWidth / 2));
-      const labelY = y - size / 2 - 3;
+      const labelY = y - h / 2 - 3;
       ctx.fillStyle = "#10191ddd";
       ctx.fillRect(labelX - 4, labelY - 15, labelWidth + 8, 17);
       ctx.fillStyle = "#e1ebea";
       ctx.fillText(name, labelX, labelY, 160);
     }
+  }
+  for (const effect of effects) {
+    const x = left + effect.x * unit, y = altitudeY(effect.center_z_ft ?? 0);
+    ctx.fillStyle = "#ffd193";
+    ctx.fillRect(x - 6, y - 1, 12, 2);
+    ctx.fillRect(x - 1, y - 6, 2, 12);
   }
 }
