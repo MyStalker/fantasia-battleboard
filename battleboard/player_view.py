@@ -54,6 +54,7 @@ def player_view(state, load_art):
                              ("x", "y", "width", "height", "elevation_ft", "shape", "color") if field in region}
             view["terrain"].append(public_region)
 
+    public_tokens = {}
     for token in state["tokens"]:
         if not is_public(token, "token"):
             continue
@@ -86,6 +87,7 @@ def player_view(state, load_art):
                 if token.get("portrait_crop") is not None:
                     public_token["portrait_crop"] = {field: token["portrait_crop"][field] for field in ("x", "y", "zoom")}
         view["tokens"].append(public_token)
+        public_tokens[token["id"]] = public_token
 
     round_number = state["combat"]["round"]
     active = state["combat"]["turn_token_id"]
@@ -98,12 +100,17 @@ def player_view(state, load_art):
     index = next((index for index, token in enumerate(order) if token["id"] == active), 0)
     entries = []
     for token in order[index:] + order[:index]:
-        if is_public(token, "token"):
-            entries.append({
+        public_token = public_tokens.get(token["id"])
+        if public_token is not None:
+            entry = {
                 "name": token["name"] if is_public(token, "name") else "Unnamed token",
                 "initiative": token.get("initiative") if is_public(token, "initiative") else None,
                 "active": token["id"] == active,
-            })
+            }
+            for field in ("portrait_asset_id", "portrait_crop"):
+                if field in public_token:
+                    entry[field] = public_token[field]
+            entries.append(entry)
     if entries or round_number is not None:
         view["initiative"] = {"round": round_number, "entries": entries,
                               "hidden_turn": active is not None and not any(row["active"] for row in entries)}

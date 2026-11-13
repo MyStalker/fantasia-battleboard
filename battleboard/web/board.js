@@ -79,7 +79,7 @@ export class Board {
   }
 
   image(id) {
-    if (!id || !Object.hasOwn(this.state.assets, id)) return null;
+    if (!id || !this.state || !Object.hasOwn(this.state.assets, id)) return null;
     if (!this.artwork.has(id)) {
       const image = new Image();
       this.artwork.set(id, image);

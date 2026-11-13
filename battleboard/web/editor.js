@@ -17,7 +17,7 @@ const playerDialog = element("player-dialog");
 const historyDialog = element("history-dialog");
 const historySteps = element("history-steps");
 const historyStatus = element("history-status");
-const initiativeDialog = element("initiative-dialog");
+const initiativePanel = element("initiative-panel");
 const initiativeForm = element("initiative-form");
 const tokenShareFields = ["name", "portrait", "hp", "ac", "altitude", "initiative"];
 const tokenStatShareFields = ["hp", "ac", "altitude", "initiative"];
@@ -42,7 +42,7 @@ const board = new Board(element("board"), {
     if (kind === "effect") return change([{type: "put_effect", effect: {...target, ...position}}], "Burst moved", revision);
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
   },
-  artChanged: renderPortrait,
+  artChanged: () => { renderPortrait(); drawInitiativePortraits(); },
   placeEffect: placeBurst,
   placeToken: addToken,
   sideDetails: (token) => {
@@ -111,7 +111,7 @@ async function edit(action) {
     await action();
   } catch (error) {
     status(error.message, true);
-    if (initiativeDialog.open) element("initiative-status").textContent = error.message;
+    if (!initiativePanel.hidden) element("initiative-status").textContent = error.message;
   } finally {
     busy = false;
   }
@@ -252,6 +252,13 @@ function renderInitiative() {
     const token = byId.get(id);
     const row = document.createElement("li");
     if (id === turn_token_id) row.setAttribute("aria-current", "true");
+    if (token.portrait_asset_id && classified(token, "token") && sharesArtwork(token, "portrait", token.portrait_asset_id)) {
+      const portrait = document.createElement("canvas");
+      portrait.width = portrait.height = 72;
+      portrait.dataset.token = id;
+      portrait.setAttribute("aria-hidden", "true");
+      row.append(portrait);
+    }
     const label = document.createElement("span");
     label.textContent = `${token.name} · ${token.initiative}${id === turn_token_id ? " · Current turn" : ""}`;
     row.append(label);
@@ -272,15 +279,35 @@ function renderInitiative() {
     return row;
   });
   element("initiative-order").replaceChildren(...rows);
+  drawInitiativePortraits();
 }
 
-element("open-initiative").addEventListener("click", () => {
+function drawInitiativePortraits() {
+  if (initiativePanel.hidden) return;
+  for (const canvas of initiativePanel.querySelectorAll("canvas[data-token]")) {
+    const token = state.tokens.find(({id}) => id === canvas.dataset.token);
+    if (!token || !classified(token, "token") || !sharesArtwork(token, "portrait", token.portrait_asset_id)) continue;
+    const image = board.image(token.portrait_asset_id);
+    if (image) drawPortrait(canvas.getContext("2d"), image, token.portrait_crop, 0, 0, canvas.width, canvas.height);
+  }
+}
+
+function toggleInitiative(open) {
+  initiativePanel.hidden = !open;
+  element("open-initiative").setAttribute("aria-expanded", open);
+  if (!open) return;
   element("initiative-status").textContent = "";
   initiativeForm.elements.token_id.value = selectedToken ?? "";
   renderInitiative();
-  initiativeDialog.showModal();
+}
+
+element("open-initiative").addEventListener("click", () => {
+  toggleInitiative(initiativePanel.hidden);
 });
-element("close-initiative").addEventListener("click", () => initiativeDialog.close());
+element("close-initiative").addEventListener("click", () => {
+  toggleInitiative(false);
+  element("open-initiative").focus();
+});
 initiativeForm.elements.token_id.addEventListener("change", renderInitiative);
 initiativeForm.elements.score.addEventListener("input", () => { draft = true; });
 function saveInitiativeScore(initiative) {
@@ -348,7 +375,6 @@ function render() {
   const turn = element("current-turn");
   turn.hidden = state.combat.round === null;
   turn.textContent = turn.hidden ? "" : `Round ${state.combat.round} · ${active ? active.name + "’s turn" : "No active turn"}`;
-  if (initiativeDialog.open) renderInitiative();
   element("side-view").disabled = false;
   element("ruler").disabled = board.side;
   element("range").disabled = board.side;
@@ -402,6 +428,7 @@ function render() {
   }
   renderEffects();
   board.update(state, selectedToken, selectedTerrain);
+  if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
 }
 
@@ -731,7 +758,7 @@ element("history-form").addEventListener("submit", (event) => {
   edit(() => restoreHistory("undo", Number(historySteps.value)));
 });
 document.addEventListener("keydown", (event) => {
-  if (playerDialog.open || historyDialog.open || initiativeDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
+  if (playerDialog.open || historyDialog.open || event.defaultPrevented || event.isComposing || !event.ctrlKey ||
       event.altKey || event.shiftKey || event.metaKey) return;
   const field = event.target;
   if (field instanceof HTMLElement && (field.isContentEditable ||

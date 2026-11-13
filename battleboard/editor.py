@@ -30,6 +30,7 @@ STATIC = {
     "/side-view.js": ("side-view.js", "text/javascript; charset=utf-8"),
     "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
+    "/player-labels.js": ("player-labels.js", "text/javascript; charset=utf-8"),
 }
 MAX_JSON = 256 * 1024
 
