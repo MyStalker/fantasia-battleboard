@@ -62,7 +62,8 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 ## Import files directly
 
 In **Saved tokens & encounters**, click **Browse files…** or drag a file onto the drop area. Select an existing
-token preset JSON from the local preset folders to add a copy at the center of the battlefield. Token JSON
+token preset JSON from the local preset folders to add a copy at the center of the battlefield. Token exports use
+the saved name as the filename, with a number for duplicates. Older ID-named files still work. Token JSON
 files use portraits from the local preset artwork folder.
 
 Click **Download encounter ZIP** in the same dialog to create a portable copy of the current battlefield,
