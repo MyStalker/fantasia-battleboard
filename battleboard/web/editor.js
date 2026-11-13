@@ -89,7 +89,7 @@ async function request(path, body, contentType = "application/json") {
   const headers = key ? {"X-Battleboard-Key": key} : {};
   const options = body === undefined ? {headers} : {
     method: "POST", headers: {...headers, "Content-Type": contentType},
-    body: contentType === "application/json" ? JSON.stringify(body) : body,
+    body: contentType === "application/json" && !(body instanceof Blob) ? JSON.stringify(body) : body,
   };
   const response = await fetch("." + path, options);
   const data = await response.json();

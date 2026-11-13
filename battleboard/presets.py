@@ -13,6 +13,20 @@ from .storage import reject_constant, replace_file, unique_object
 
 FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,63}")
 PRESET_ID = re.compile(r"[0-9a-f]{32}")
+INVALID_FILENAME = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def preset_filename(directory, name):
+    stem = INVALID_FILENAME.sub("_", name).strip(" .")[:64].rstrip(" .") or "Token"
+    if stem.split(".")[0].rstrip().upper() in schema.WINDOWS_DEVICES:
+        stem = "_" + stem
+    used = {item.name.casefold() for item in directory.iterdir()}
+    candidate = directory / (stem + ".json")
+    index = 2
+    while candidate.name.casefold() in used:
+        candidate = directory / f"{stem} ({index}).json"
+        index += 1
+    return candidate
 
 
 class Presets:
@@ -41,11 +55,19 @@ class Presets:
         folders = sorted(item.name for item in base.iterdir()
                          if item.is_dir() and FOLDER.fullmatch(item.name)) if base.is_dir() else []
         entries = []
-        for item in directory.glob("*.json"):
-            if PRESET_ID.fullmatch(item.stem):
-                preset = self.read(item)
-                entries.append({"id": item.stem, "name": preset["name"], "folder": folder})
+        for _, preset_id, preset in self.records(kind, directory):
+            entries.append({"id": preset_id, "name": preset["name"], "folder": folder})
         return {"folders": folders, "entries": sorted(entries, key=lambda entry: entry["name"].casefold())}
+
+    def records(self, kind, directory):
+        for item in sorted(directory.glob("*.json")):
+            legacy_id = item.stem if PRESET_ID.fullmatch(item.stem) else None
+            if legacy_id is None and kind != "token":
+                continue
+            preset = self.read(item)
+            preset_id = preset.get("id", legacy_id)
+            if preset_id is not None:
+                yield item, preset_id, preset
 
     def read(self, path):
         if path.is_symlink():
@@ -61,7 +83,9 @@ class Presets:
 
     @staticmethod
     def validate(preset):
-        schema.fields(preset, "preset", {"version", "name", "state"})
+        schema.fields(preset, "preset", {"version", "name", "state"}, {"id"})
+        if "id" in preset and (not isinstance(preset["id"], str) or not PRESET_ID.fullmatch(preset["id"])):
+            raise schema.ValidationError("Invalid preset ID")
         schema.version(preset["version"], "preset version", 1)
         schema.text(preset["name"], "preset name")
         schema.validate_state(preset["state"])
@@ -101,15 +125,41 @@ class Presets:
         directory.mkdir(parents=True, exist_ok=True)
         self.copy_art(state["assets"], artwork.load, self.art)
         preset_id = uuid4().hex
-        raw = json.dumps({"version": 1, "name": name, "state": state}, ensure_ascii=False, allow_nan=False)
-        replace_file(directory / (preset_id + ".json"), raw.encode("utf-8"))
+        preset = {"version": 1, "name": name, "state": state}
+        if kind == "token":
+            preset["id"] = preset_id
+            self.write_named_token(directory, preset)
+        else:
+            raw = json.dumps(preset, ensure_ascii=False, allow_nan=False)
+            replace_file(directory / (preset_id + ".json"), raw.encode("utf-8"))
         return {"id": preset_id, "name": name, "folder": folder}
+
+    @staticmethod
+    def write_named_token(directory, preset):
+        raw = json.dumps(preset, ensure_ascii=False, allow_nan=False).encode("utf-8")
+        # Exclusive creation prevents a concurrent export from replacing an existing token.
+        while True:
+            path = preset_filename(directory, preset["name"])
+            try:
+                handle = path.open("xb")
+            except FileExistsError:
+                continue
+            try:
+                with handle:
+                    handle.write(raw)
+            except OSError:
+                path.unlink(missing_ok=True)
+                raise
+            return path
 
     def load(self, engine, artwork, kind, folder, preset_id, arguments):
         directory = self.directory(kind, folder)
         if not isinstance(preset_id, str) or not PRESET_ID.fullmatch(preset_id):
             raise schema.ValidationError("Choose a saved preset")
-        saved = self.read(directory / (preset_id + ".json"))["state"]
+        saved = next((preset["state"] for _, record_id, preset in self.records(kind, directory)
+                      if record_id == preset_id), None)
+        if saved is None:
+            raise schema.ValidationError("Saved preset was not found")
         return self.import_state(engine, artwork, kind, saved, arguments, self.art.load)
 
     def import_state(self, engine, artwork, kind, saved, arguments, load_art):
