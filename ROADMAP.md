@@ -10,11 +10,11 @@
 | 3. PNG projection | Implemented and tested | DM/player visibility rules, player preview, sanitized PNG export | Negative secret-leak and image fidelity tests |
 | 4. Connected bridge | Local and remote demo round trips verified | Restricted API, authentication, direct edits, undo history, remote connector | Verified local and remote ChatGPT round trips |
 | 5. Tactics | Movement, range, reach, and burst templates implemented | Movement/range/reach/AoE, PF1e diagonals, 3D side view, initiative and durations | Pathfinder fixtures and edge-case tests |
-| 6. Hardening | Approved goal, not implemented | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
+| 6. Hardening | Windows startup and recovery checks in place | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
 
 ## Recommended next development step
 
-Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles, PNG recovery, and direct file imports are implemented. Release testing and Windows setup are next.
+Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles, PNG recovery, and direct file imports are implemented. The [Windows setup and release checks](docs/WINDOWS_RELEASE.md) cover startup, persistence, and rollback.
 
 ## Branch and merge policy
 

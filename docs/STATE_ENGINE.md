@@ -76,4 +76,11 @@ Each durable commit writes the current encounter, undo/redo stacks, and audit hi
 
 If the primary is missing or corrupt, `EncounterEngine.recover(path)` explicitly restores the backup, when available. Recovery advances the backup revision by two to skip a potentially lost primary revision and records a recovery event. A readable save with an unsupported version is preserved. Restarting after process interruption and handling corrupt JSON are covered by tests. Power-loss behavior is unverified.
 
+To recover from PowerShell, stop the editor for that save, then run the following with your encounter path.
+The command restores the backup and exits. Start Battleboard again afterward.
+
+```powershell
+py -3.10 -m battleboard.editor --file "local-data/remote-mcp-demo.json" --recover-backup
+```
+
 The [manual editor](MANUAL_EDITOR.md) uses this engine over a localhost HTTP connection and stores normalized PNG artwork beside the save. Remote bridge authentication and request deduplication, Pathfinder calculations, and player PNG projection are later milestones.
