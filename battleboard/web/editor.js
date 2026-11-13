@@ -1043,13 +1043,17 @@ savePreset.addEventListener("click", async () => {
     savePreset.disabled = false;
   }
 });
-loadPreset.addEventListener("click", async () => {
-  loadPreset.disabled = true;
+let importingPreset = false;
+const browsePresetFiles = element("browse-preset-files");
+
+async function importPreset(load) {
+  if (importingPreset) return;
+  importingPreset = true;
+  loadPreset.disabled = browsePresetFiles.disabled = true;
   presetLink.hidden = true;
-  const token = presetKind.value === "token";
   try {
-    const loaded = await presetRequest("load", {id: presetItem.value, ...(token && {expected_revision: state.revision})});
-    if (token) {
+    const loaded = await load();
+    if (loaded.token_id) {
       const latest = await request("/api/state");
       acceptEditorView(latest);
       selectedToken = loaded.token_id;
@@ -1065,7 +1069,60 @@ loadPreset.addEventListener("click", async () => {
   } catch (error) {
     presetStatus.textContent = error.message;
   } finally {
+    importingPreset = false;
+    browsePresetFiles.disabled = false;
     loadPreset.disabled = !presetItem.value;
+  }
+}
+
+loadPreset.addEventListener("click", () => importPreset(() => presetRequest("load", {
+  id: presetItem.value, ...(presetKind.value === "token" && {expected_revision: state.revision}),
+})));
+
+function importPresetFile(file) {
+  if (!file) return;
+  if (/\.json$/i.test(file.name)) {
+    importPreset(() => request("/api/import-token-file?revision=" + state.revision, file, "application/json"));
+  } else if (/\.zip$/i.test(file.name)) {
+    importPreset(() => request("/api/import-encounter-bundle", file, "application/zip"));
+  } else {
+    presetStatus.textContent = "Choose a token JSON or encounter ZIP.";
+  }
+}
+
+const presetFiles = element("preset-files");
+const presetDrop = element("preset-drop");
+browsePresetFiles.addEventListener("click", () => presetFiles.click());
+presetFiles.addEventListener("change", () => {
+  importPresetFile(presetFiles.files[0]);
+  presetFiles.value = "";
+});
+presetsDialog.addEventListener("dragover", event => event.preventDefault());
+presetsDialog.addEventListener("drop", event => event.preventDefault());
+presetDrop.addEventListener("drop", event => {
+  event.preventDefault();
+  if (event.dataTransfer.files.length === 1) importPresetFile(event.dataTransfer.files[0]);
+  else presetStatus.textContent = "Drop one preset file at a time.";
+});
+
+const downloadBundle = element("download-encounter-bundle");
+downloadBundle.addEventListener("click", async () => {
+  downloadBundle.disabled = true;
+  presetStatus.textContent = "Preparing encounter ZIP…";
+  try {
+    const response = await fetch("./api/encounter-bundle", {headers: {"X-Battleboard-Key": key}});
+    if (!response.ok) throw new Error((await response.json()).error);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "battleboard-encounter.zip";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    presetStatus.textContent = "Encounter ZIP ready.";
+  } catch (error) {
+    presetStatus.textContent = error.message;
+  } finally {
+    downloadBundle.disabled = false;
   }
 });
 

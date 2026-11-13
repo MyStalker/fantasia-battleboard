@@ -14,7 +14,7 @@
 
 ## Recommended next development step
 
-Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles and recovery are next, followed by release testing and Windows setup.
+Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles, PNG recovery, and direct file imports are implemented. Release testing and Windows setup are next.
 
 ## Branch and merge policy
 

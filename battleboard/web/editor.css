@@ -143,3 +143,14 @@ textarea { width: 100%; resize: vertical; font: inherit; color: inherit; backgro
 @media (max-width: 480px) {
   .top { height: auto; min-height: 64px; padding-block: 10px; flex-wrap: wrap; gap: 8px; }
 }
+
+.preset-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  border: 1px dashed currentColor;
+  border-radius: .45rem;
+  padding: .75rem;
+  margin: .75rem 0;
+}
