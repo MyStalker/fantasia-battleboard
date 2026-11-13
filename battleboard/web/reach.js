@@ -1,4 +1,4 @@
-import {measurePath, movementSquares} from "./ruler.js";
+import {measurePath, spatialDistance} from "./ruler.js";
 
 export const DEFAULT_REACH_FT = 5;
 
@@ -14,21 +14,6 @@ function nearestAxis(firstStart, firstEnd, secondStart, secondEnd) {
   if (secondEnd < firstStart) return [firstStart, secondEnd];
   const shared = Math.max(firstStart, secondStart);
   return [shared, shared];
-}
-
-function spatialDistance(dx, dy, elevation, scale) {
-  const verticalSquares = Math.abs(elevation) / scale;
-  const whole = Math.floor(verticalSquares);
-  const fraction = verticalSquares - whole;
-
-  // A step along two or three axes is one diagonal under the Battleboard grid rule.
-  const gridCost = (dz) => {
-    const [longest, middle] = [dx, dy, dz].sort((a, b) => b - a);
-    return movementSquares(longest - middle, middle);
-  };
-  const lower = gridCost(whole);
-  if (fraction === 0) return lower * scale;
-  return (lower + fraction * (gridCost(whole + 1) - lower)) * scale;
 }
 
 export function measureRange(source, target, arena) {

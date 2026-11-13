@@ -123,7 +123,7 @@ export class Board {
   effectsForView(view) {
     const settings = this.effectOptions;
     const effects = (this.state.effects ?? []).map((effect) =>
-      effect.id === settings?.id ? {...effect, ...settings} : effect);
+      effect.id === settings?.id ? {x: effect.x, y: effect.y, ...settings} : effect);
     if (this.measureMode === "burst" && !this.pointer && this.hoverPoint && settings) {
       const origin = burstOrigin(this.hoverPoint, view);
       if (origin) effects.push({...settings, ...origin});

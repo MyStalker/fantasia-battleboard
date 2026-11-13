@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Spherical bursts
+
+- Added a Sphere option with an editable center elevation, a center-plane preview, and token highlights that account for altitude.
+
 ## Unreleased - Altitude-aware melee reach
 
 - Hovering over a character outlines tokens within 3D reach. The grid overlay shows reach at the source's elevation, or at the target's elevation when using Range.

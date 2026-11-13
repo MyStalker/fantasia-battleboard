@@ -39,3 +39,17 @@ test("placement snaps to intersections, including edges, and clips covered squar
   const scaled = {...arena, feet_per_square: 2.5};
   assert.equal([...burstRows(corner, scaled)].length, 2);
 });
+
+test("spherical bursts use the 3D grid distance and the token footprint at its elevation", () => {
+  const burst = {...effect(10), center_z_ft: -2.5};
+  const near = token(8.5, 6.5);
+  for (const [offset, expected] of [[-10.01, false], [-10, true], [0, true], [10, true], [10.01, false]]) {
+    assert.equal(touchesBurst({...near, absolute_z_ft: burst.center_z_ft + offset}, burst, 5), expected);
+  }
+  const diagonal = {...token(9.5, 7.5), absolute_z_ft: 7.5};
+  assert.equal(touchesBurst(diagonal, {...burst, radius_ft: 15}, 5), true);
+  assert.equal(touchesBurst(diagonal, {...burst, radius_ft: 14.99}, 5), false);
+  assert.equal(touchesBurst({...near, absolute_z_ft: 100}, effect(10), 5), true);
+  assert.equal(touchesBurst({...near, absolute_z_ft: 7.5}, {...effect(5), center_z_ft: 0}, 2.5), false);
+  assert.deepEqual([...burstRows(burst, arena)], [...burstRows(effect(10), arena)]);
+});

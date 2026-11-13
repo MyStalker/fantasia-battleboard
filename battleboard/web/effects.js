@@ -1,4 +1,4 @@
-import {movementSquares} from "./ruler.js";
+import {drawMeasurementLabel, formatDistance, movementSquares, spatialDistance} from "./ruler.js";
 
 export function burstOrigin(point, view) {
   const x = (point.x - view.left) / view.unit;
@@ -23,6 +23,10 @@ function farEdgeDistance(origin, center, size) {
 export function touchesBurst(token, effect, feetPerSquare) {
   const dx = farEdgeDistance(effect.x, token.x, token.footprint.w);
   const dy = farEdgeDistance(effect.y, token.y, token.footprint.h);
+  if (effect.center_z_ft !== undefined) {
+    const elevation = (token.absolute_z_ft ?? 0) - effect.center_z_ft;
+    return spatialDistance(dx, dy, elevation, feetPerSquare) <= effect.radius_ft + 1e-9;
+  }
   return includesSquare(dx, dy, effect, feetPerSquare);
 }
 
@@ -56,4 +60,7 @@ export function drawBurst(ctx, effect, arena, view, emphasized) {
   ctx.fillStyle = "#ffd193";
   ctx.fillRect(x - 4, y - 1, 8, 2);
   ctx.fillRect(x - 1, y - 4, 2, 8);
+  if (effect.center_z_ft !== undefined) {
+    drawMeasurementLabel(ctx, `Sphere at ${formatDistance(effect.center_z_ft)}`, {x, y}, view);
+  }
 }

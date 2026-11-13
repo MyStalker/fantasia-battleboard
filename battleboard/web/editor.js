@@ -410,9 +410,12 @@ element("remove-terrain").addEventListener("click", () =>
   change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
 
 function effectOptions() {
-  const {radius_ft, highlight_tokens} = effectForm.elements;
-  if (!radius_ft.validity.valid) return null;
+  const {radius_ft, highlight_tokens, shape, center_z_ft} = effectForm.elements;
+  const spherical = shape.value === "sphere";
+  element("effect-elevation").hidden = center_z_ft.disabled = !spherical;
+  if (!radius_ft.validity.valid || !center_z_ft.validity.valid) return null;
   return {...(selectedEffect && {id: selectedEffect}),
+    ...(spherical && {center_z_ft: center_z_ft.valueAsNumber}),
     radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked};
 }
 
@@ -421,12 +424,14 @@ function renderEffects(reset = false) {
   const effect = effects.find(({id}) => id === selectedEffect);
   if (effect || reset || selectedEffect) {
     effectForm.elements.radius_ft.value = effect?.radius_ft ?? 20;
+    effectForm.elements.shape.value = effect?.center_z_ft === undefined ? "flat" : "sphere";
+    effectForm.elements.center_z_ft.value = effect?.center_z_ft ?? 0;
     effectForm.elements.highlight_tokens.checked = effect?.highlight_tokens !== false;
   }
   selectedEffect = effect?.id ?? "";
   const select = element("effect-list");
   select.replaceChildren(new Option("New burst", ""), ...effects.map((item, index) =>
-    new Option(`Burst ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})`, item.id)));
+    new Option(`${item.center_z_ft === undefined ? "Burst" : "Sphere"} ${index + 1} · ${formatDistance(item.radius_ft)} at (${item.x}, ${item.y})`, item.id)));
   select.value = selectedEffect;
   element("remove-effect").hidden = !effect;
   updateEffectButton();
@@ -463,8 +468,8 @@ effectForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!state || busy) return;
   if (selectedEffect) {
-    const effect = state.effects.find(({id}) => id === selectedEffect);
-    change([{type: "put_effect", effect: {...effect, ...effectOptions()}}], "Burst saved");
+    const {x, y} = state.effects.find(({id}) => id === selectedEffect);
+    change([{type: "put_effect", effect: {x, y, ...effectOptions()}}], "Burst saved");
   } else {
     setMeasureMode(board.measureMode === "burst" ? null : "burst");
   }
