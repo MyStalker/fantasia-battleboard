@@ -64,6 +64,9 @@ def apply_operation(state, operation, path):
     assets = state["assets"]
 
     match kind:
+        case "clear_movement":
+            schema.fields(operation, path, {"type"})
+            state.pop("movement", None)
         case "move_token":
             schema.fields(operation, path, {"type", "token_id", "position"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")

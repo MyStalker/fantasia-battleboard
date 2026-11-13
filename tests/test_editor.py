@@ -184,7 +184,16 @@ class EditorTests(unittest.TestCase):
         combat(1, "scout")
         self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
                     "properties": {"hp": {"current": 15, "max": 18}}})
+        move = {"type": "move_token", "token_id": "scout", "position": {"x": 6.5, "y": 6.5, "z_ft": 0}}
+        self.apply(move)
+        self.assertIn("movement", self.state)
+        self.apply({"type": "clear_movement"})
+        self.assertNotIn("movement", self.state)
+        self.apply({**move, "position": {**move["position"], "x": 7.5}})
+        combat(1, "scout")
+        self.assertIn("movement", self.state)
         combat(1, "wyvern")
+        self.assertNotIn("movement", self.state)
         self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
                     "properties": {"hp": {"current": 13, "max": 18}}})
         combat(2, "scout")
@@ -197,6 +206,8 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(2, len(recap(scope="combat", cadence="round")["frames"]))
         first = recap(scope=1, cadence="turn", frame=0, view="side")
         self.assertEqual(15, first["tokens"][0]["hp"]["current"])
+        self.assertEqual(1, len(first["movement"]))
+        self.assertEqual(7.5, first["movement"][0]["to"]["x"])
         self.assertEqual(15, first["backup"]["state"]["tokens"][0]["hp"]["current"])
         self.assertEqual(1, len(first["tokens"]))
         last = recap(scope=1, cadence="round", frame=0)
