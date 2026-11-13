@@ -1,13 +1,13 @@
 # Fantasia Battleboard
 
-A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based, player-safe PNG snapshots shared with a mobile player.
+A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based PNG snapshots with embedded tactical recovery data.
 
-**Status:** The offline editor, encounter state engine, and player-safe PNG export are implemented and tested.
+**Status:** The offline editor, encounter state engine, and PNG export and recovery are implemented and tested.
 
 ## Foundations
 - Browser battlefield editor, configurable maps, portrait tokens, HP/AC, terrain, flight and altitude.
 - Authoritative versioned encounter state, independent of rendering.
-- DM/player projection separation: exports fail closed for unclassified information.
+- DM/player projection separation: the rendered map shows classified player information.
 - Restricted authenticated command API for local ChatGPT Work token edits and remote ChatGPT moves.
 - Offline manual operation without a connected AI.
 - GitHub feature branches, acceptance criteria, ADRs, and verified handoff notes.
@@ -26,7 +26,8 @@ py -3.10 -m battleboard.editor --demo --open
 
 The editor runs locally and saves after each committed edit. See the [manual editor guide](docs/MANUAL_EDITOR.md) to create a blank encounter, choose a save path, or move a save with its artwork.
 
-Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download the exact PNG you can share with a player.
+Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download a player-facing PNG. Original
+exports embed the full tactical state for recovery, including DM-only fields.
 
 Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to apply token edits from ChatGPT Work, or [connect remote ChatGPT](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) for direct moves. The editor's **Undo history** can restore several saved changes at once.
 

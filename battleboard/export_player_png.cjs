@@ -124,6 +124,7 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
       const zip = path.join(directory, "recap.zip");
       await until(async () => (await fs.stat(zip)).size === result.bytes, "Chrome did not finish downloading the recap");
       await checkBoard();
+      await fs.rename(zip, path.join(directory, "player-recap.zip"));
       return result;
     }
 

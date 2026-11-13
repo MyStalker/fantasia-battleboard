@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Tactical PNG recovery
+
+- Embed a tactical save in every exported PNG, including recap frames, and recover it as a separate encounter.
+
 ## Unreleased - Combat recap exports
 
 - Save turn snapshots independently of undo and export player-facing PNG sequences for one round or the entire combat.

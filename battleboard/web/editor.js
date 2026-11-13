@@ -977,6 +977,24 @@ element("fit").addEventListener("click", () => board.fit());
 element("zoom-in").addEventListener("click", () => board.changeZoom(1.25));
 element("zoom-out").addEventListener("click", () => board.changeZoom(.8));
 
+const restorePngFile = element("restore-png-file");
+element("restore-png").addEventListener("click", () => restorePngFile.click());
+restorePngFile.addEventListener("change", async () => {
+  const file = restorePngFile.files[0];
+  if (!file) return;
+  restorePngFile.value = "";
+  const button = element("restore-png");
+  button.disabled = true;
+  try {
+    const recovered = await request("/api/restore-png", file, "image/png");
+    status(`Recovered a new encounter at ${recovered.file}`);
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const playerImage = element("player-image");
 const playerDownload = element("download-player");
 const playerStatus = element("player-status");

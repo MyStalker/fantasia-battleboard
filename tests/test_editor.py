@@ -89,6 +89,38 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(404, self.request("GET", "/api/art?id=" + asset_id)[0])
         return asset_id, {"type": "put_asset", "asset_id": asset_id, "asset": result["asset"]}
 
+    def test_png_recovers_exact_tactics_into_a_new_encounter(self):
+        self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
+                    "properties": {"height_ft": 12, "conditions": [{"name": "Poison", "icon": "poison",
+                                                                    "expires_at_round": 4}],
+                                   "notes": "Omit this note", "footprint": {"w": 2, "h": 3}}},
+                   {"type": "put_terrain", "terrain": {"id": "wall", "x": 2, "y": 3, "width": 4,
+                                                         "height": 5, "elevation_ft": 1, "height_ft": 6}})
+        _, preview = self.json_request("POST", "/api/player-preview", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"], "view": "side",
+        })
+        self.assertEqual([], preview["tokens"])
+        backup = preview["backup"]
+        chunk = b"iTXtFantasia Battleboard" + bytes(5) + json.dumps(backup).encode()
+        image = png(bytes(3))
+        tagged = (image[:-12] + struct.pack(">I", len(chunk) - 4) + chunk
+                  + struct.pack(">I", zlib.crc32(chunk)) + image[-12:])
+        headers = {**self.headers, "Content-Type": "image/png"}
+        code, result, _ = self.request("POST", "/api/restore-png", tagged, headers)
+        self.assertEqual(201, code, result)
+        restored = EncounterEngine.open(Path(json.loads(result)["file"])).snapshot()
+        self.assertNotEqual(self.state["encounter_id"], restored["encounter_id"])
+        self.assertEqual(0, restored["revision"])
+        token = restored["tokens"][0]
+        self.assertEqual({"w": 2, "h": 3}, token["footprint"])
+        self.assertEqual(12, token["height_ft"])
+        self.assertEqual(4, token["conditions"][0]["expires_at_round"])
+        self.assertEqual(self.state["tokens"][0]["hp"], token["hp"])
+        self.assertNotIn("notes", token)
+        self.assertEqual(self.state["terrain"], restored["terrain"])
+        self.assertEqual(self.state, self.server.engine.snapshot())
+        self.assertEqual(422, self.request("POST", "/api/restore-png", image, headers)[0])
+
     def test_recap_survives_undo_redo_and_reopening(self):
         def combat(round_number, token_id):
             self.apply({"type": "set_combat", "combat": {"round": round_number, "turn_token_id": token_id},
@@ -122,6 +154,7 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(2, len(recap(scope="combat", cadence="round")["frames"]))
         first = recap(scope=1, cadence="turn", frame=0, view="side")
         self.assertEqual(15, first["tokens"][0]["hp"]["current"])
+        self.assertEqual(15, first["backup"]["state"]["tokens"][0]["hp"]["current"])
         self.assertEqual(1, len(first["tokens"]))
         last = recap(scope=1, cadence="round", frame=0)
         self.assertEqual({"lost": 5, "gained": 0}, last["tokens"][0]["hp_change"])
@@ -475,7 +508,9 @@ class EditorTests(unittest.TestCase):
         status, view = self.preview()
         self.assertEqual(200, status)
         self.assertEqual({"arena": {"width_squares": 18, "height_squares": 13, "feet_per_square": 5},
-                          "tokens": [], "terrain": [], "assets": {}}, view)
+                          "tokens": [], "terrain": [], "assets": {}},
+                         {field: value for field, value in view.items() if field != "backup"})
+        self.assertEqual(3, len(view["backup"]["state"]["tokens"]))
         status, result = self.preview(revision=1)
         self.assertEqual(409, status)
         self.assertEqual({"error"}, result.keys())

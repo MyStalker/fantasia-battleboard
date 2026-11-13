@@ -113,7 +113,7 @@ def export_player_png(args, key, *, recap=None, encounter=None):
             message = run.stderr.strip().splitlines()
             raise ValidationError(message[0] if message else "Chrome could not finish the export")
         rendered = json.loads(run.stdout)
-        raw = (Path(directory) / ("recap.zip" if recap else "player.png")).read_bytes()
+        raw = (Path(directory) / ("player-recap.zip" if recap else "player.png")).read_bytes()
         replace_file(output, raw)
     return {"file": str(output), "encounter_id": board["encounter_id"], "revision": board["revision"],
             **rendered, "bytes": len(raw)}

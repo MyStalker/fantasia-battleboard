@@ -9,11 +9,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
+from uuid import uuid4
 
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
 from .player_view import player_view
+from .png_backup import MAX_BACKUP_PNG, read_backup, tactical_backup
 from .recap import recap_plan, recap_state
 from .schema import ValidationError, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
@@ -31,6 +33,7 @@ STATIC = {
     "/side-view.js": ("side-view.js", "text/javascript; charset=utf-8"),
     "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
+    "/png-backup.js": ("png-backup.js", "text/javascript; charset=utf-8"),
     "/recap.js": ("recap.js", "text/javascript; charset=utf-8"),
     "/player-labels.js": ("player-labels.js", "text/javascript; charset=utf-8"),
     "/conditions.js": ("conditions.js", "text/javascript; charset=utf-8"),
@@ -67,6 +70,7 @@ class EditorServer(ThreadingHTTPServer):
     def __init__(self, port, engine, save_path, bridge=None):
         super().__init__(("127.0.0.1", port), EditorHandler)
         self.engine = engine
+        self.save_path = save_path
         self.bridge = bridge
         self.artwork = Artwork(save_path.with_name(save_path.name + ".assets"))
         self.session_key = secrets.token_urlsafe(24)
@@ -256,7 +260,8 @@ class EditorHandler(LocalHandler):
             hp_mode = body.get("hp_mode")
             if view not in ("overhead", "side") or hp_mode not in (None, "turn", "round"):
                 raise ValidationError("Unknown player view or HP mode")
-            self.send_json(200, player_view(state, self.server.artwork.load, side=view == "side", hp_mode=hp_mode))
+            preview = player_view(state, self.server.artwork.load, side=view == "side", hp_mode=hp_mode)
+            self.send_json(200, {**preview, "backup": tactical_backup(state)})
             return
         elif url.path == "/api/player-recap":
             body = self.read_json()
@@ -277,9 +282,16 @@ class EditorHandler(LocalHandler):
             view = body.get("view", "overhead")
             if type(index) is not int or not 0 <= index < len(plan) or view not in ("overhead", "side"):
                 raise ValidationError("Unknown recap frame or map view")
-            snapshot = recap_state(plan[index][1], cadence)
-            self.send_json(200, player_view(snapshot, self.server.artwork.load,
-                                           side=view == "side", hp_mode=cadence))
+            frames = plan[index][1]
+            preview = player_view(recap_state(frames, cadence), self.server.artwork.load,
+                                  side=view == "side", hp_mode=cadence)
+            self.send_json(200, {**preview, "backup": tactical_backup(frames[-1]["state"])})
+            return
+        elif url.path == "/api/restore-png":
+            state = read_backup(self.read_body("image/png", MAX_BACKUP_PNG))
+            path = self.server.save_path.with_name(f"recovered-{uuid4().hex[:12]}.json")
+            EncounterEngine.create(path, state)
+            self.send_json(201, {"file": str(path), "encounter_id": state["encounter_id"]})
             return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()
@@ -304,14 +316,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--file", type=Path, help="JSON encounter file to open or create")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--restore-png", type=Path,
+                        help="Recover an original Battleboard PNG into a new save at --file")
     parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
     parser.add_argument("--bridge-key-file", type=Path, help="Enable the local token bridge with this private key file")
     parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
     args = parser.parse_args()
+    if args.restore_png and (not args.file or args.demo):
+        parser.error("--restore-png requires a new --file and cannot be combined with --demo")
     path = (args.file or Path("local-data", "demo.json" if args.demo else "encounter.json")).resolve()
     try:
-        if path.exists():
+        if args.restore_png:
+            with args.restore_png.open("rb") as source:
+                state = read_backup(source.read(MAX_BACKUP_PNG + 1))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            engine = EncounterEngine.create(path, state)
+            print(f"Recovered encounter to {path}", flush=True)
+            if not args.open:
+                return
+        elif path.exists():
             engine = EncounterEngine.open(path)
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
