@@ -108,7 +108,21 @@ class EditorTests(unittest.TestCase):
         headers = {**self.headers, "Content-Type": "image/png"}
         code, result, _ = self.request("POST", "/api/restore-png", tagged, headers)
         self.assertEqual(201, code, result)
-        restored = EncounterEngine.open(Path(json.loads(result)["file"])).snapshot()
+        recovery = json.loads(result)
+        restored = EncounterEngine.open(Path(recovery["file"])).snapshot()
+        url = recovery["url"]
+        self.assertEqual(200, self.request("GET", url)[0])
+        code, opened = self.json_request("GET", url + "api/state")
+        self.assertEqual(200, code)
+        self.assertEqual(restored, opened["state"])
+        self.assertFalse(opened["bridge_enabled"])
+        code, edited = self.json_request("POST", url + "api/commands", {
+            "encounter_id": restored["encounter_id"], "expected_revision": 0, "request_id": str(uuid4()),
+            "operations": [{"type": "set_token_properties", "token_id": "scout", "properties": {"name": "Recovered Scout"}}],
+        })
+        self.assertEqual(200, code, edited)
+        self.assertEqual("Recovered Scout", edited["state"]["tokens"][0]["name"])
+        self.assertEqual(404, self.request("GET", "/recovered/000000000000/api/state")[0])
         self.assertNotEqual(self.state["encounter_id"], restored["encounter_id"])
         self.assertEqual(0, restored["revision"])
         token = restored["tokens"][0]

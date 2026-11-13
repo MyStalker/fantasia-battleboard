@@ -2,12 +2,13 @@
 
 import argparse
 import json
+import re
 import secrets
 import webbrowser
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -40,6 +41,7 @@ STATIC = {
     "/tactical-map.js": ("tactical-map.js", "text/javascript; charset=utf-8"),
 }
 MAX_JSON = 256 * 1024
+RECOVERED_ROUTE = re.compile(r"/recovered/([0-9a-f]{12})(/.*)")
 
 
 def demo_encounter():
@@ -71,6 +73,8 @@ class EditorServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), EditorHandler)
         self.engine = engine
         self.save_path = save_path
+        self.recovered = {}
+        self.recovered_lock = Lock()
         self.bridge = bridge
         self.artwork = Artwork(save_path.with_name(save_path.name + ".assets"))
         self.session_key = secrets.token_urlsafe(24)
@@ -200,8 +204,31 @@ class BridgeHandler(LocalHandler):
 
 
 class EditorHandler(LocalHandler):
+    def dispatch(self, action):
+        self.engine = self.server.engine
+        self.artwork = self.server.artwork
+        self.recovered_id = None
+
+        def scoped(url):
+            match = RECOVERED_ROUTE.fullmatch(url.path)
+            if match:
+                recovery_id, path = match.groups()
+                save_path = self.server.save_path.with_name(f"recovered-{recovery_id}.json")
+                with self.server.recovered_lock:
+                    if recovery_id not in self.server.recovered:
+                        if not save_path.is_file():
+                            raise RequestError(404, "Recovered encounter was not found")
+                        self.server.recovered[recovery_id] = (
+                            EncounterEngine.open(save_path), Artwork(save_path.with_name(save_path.name + ".assets")))
+                    self.engine, self.artwork = self.server.recovered[recovery_id]
+                self.recovered_id = recovery_id
+                url = url._replace(path=path)
+            action(url)
+
+        super().dispatch(scoped)
+
     def revision_error(self, error):
-        return {"error": str(error), **self.server.engine.editor_view()}
+        return {"error": str(error), **self.engine.editor_view()}
 
     def has_editor_key(self):
         return secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
@@ -221,15 +248,15 @@ class EditorHandler(LocalHandler):
                 revision(after_revision, "after_revision")
                 if not self.has_editor_key():
                     after_revision = None
-            self.send_json(200, {**self.server.engine.editor_view(after_revision),
-                                 "key": self.server.session_key, "bridge_enabled": self.server.bridge is not None})
+            self.send_json(200, {**self.engine.editor_view(after_revision),
+                                 "key": self.server.session_key, "bridge_enabled": self.recovered_id is None and self.server.bridge is not None})
         elif url.path == "/api/art":
             asset_id = parse_qs(url.query).get("id", [""])[0]
-            asset = self.server.engine.snapshot()["assets"].get(asset_id)
+            asset = self.engine.snapshot()["assets"].get(asset_id)
             try:
                 if asset is None:
                     raise FileNotFoundError(asset_id)
-                raw = self.server.artwork.load(asset["filename"])
+                raw = self.artwork.load(asset["filename"])
             except (FileNotFoundError, ValidationError) as error:
                 raise RequestError(404, "Artwork is unavailable") from error
             self.reply(200, raw, "image/png")
@@ -239,7 +266,7 @@ class EditorHandler(LocalHandler):
     def post(self, url):
         if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
-        engine = self.server.engine
+        engine = self.engine
         if url.path == "/api/commands":
             body = self.read_json()
             state = engine.submit(body)
@@ -260,7 +287,7 @@ class EditorHandler(LocalHandler):
             hp_mode = body.get("hp_mode")
             if view not in ("overhead", "side") or hp_mode not in (None, "turn", "round"):
                 raise ValidationError("Unknown player view or HP mode")
-            preview = player_view(state, self.server.artwork.load, side=view == "side", hp_mode=hp_mode)
+            preview = player_view(state, self.artwork.load, side=view == "side", hp_mode=hp_mode)
             self.send_json(200, {**preview, "backup": tactical_backup(state)})
             return
         elif url.path == "/api/player-recap":
@@ -283,15 +310,17 @@ class EditorHandler(LocalHandler):
             if type(index) is not int or not 0 <= index < len(plan) or view not in ("overhead", "side"):
                 raise ValidationError("Unknown recap frame or map view")
             frames = plan[index][1]
-            preview = player_view(recap_state(frames, cadence), self.server.artwork.load,
+            preview = player_view(recap_state(frames, cadence), self.artwork.load,
                                   side=view == "side", hp_mode=cadence)
             self.send_json(200, {**preview, "backup": tactical_backup(frames[-1]["state"])})
             return
         elif url.path == "/api/restore-png":
             state = read_backup(self.read_body("image/png", MAX_BACKUP_PNG))
-            path = self.server.save_path.with_name(f"recovered-{uuid4().hex[:12]}.json")
+            recovery_id = uuid4().hex[:12]
+            path = self.server.save_path.with_name(f"recovered-{recovery_id}.json")
             EncounterEngine.create(path, state)
-            self.send_json(201, {"file": str(path), "encounter_id": state["encounter_id"]})
+            self.send_json(201, {"file": str(path), "encounter_id": state["encounter_id"],
+                                 "url": f"/recovered/{recovery_id}/"})
             return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()
@@ -304,7 +333,7 @@ class EditorHandler(LocalHandler):
             kind = parse_qs(url.query).get("kind", [""])[0]
             if kind not in ("background", "portrait", "side-map"):
                 raise RequestError(400, "Choose a background, portrait, or side map")
-            asset_id, asset = self.server.artwork.save(self.read_body("image/png", MAX_BYTES), kind)
+            asset_id, asset = self.artwork.save(self.read_body("image/png", MAX_BYTES), kind)
             self.send_json(201, {"id": asset_id, "asset": asset})
             return
         else:

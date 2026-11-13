@@ -87,7 +87,7 @@ export class Board {
       this.artwork.set(id, image);
       image.onload = () => { this.draw(); this.artChanged(); };
       image.onerror = () => { image.failed = true; this.artChanged(); };
-      image.src = "/api/art?id=" + encodeURIComponent(id);
+      image.src = "./api/art?id=" + encodeURIComponent(id);
     }
     const image = this.artwork.get(id);
     return image.naturalWidth ? image : null;

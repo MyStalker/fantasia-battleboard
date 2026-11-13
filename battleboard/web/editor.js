@@ -91,7 +91,7 @@ async function request(path, body, contentType = "application/json") {
     method: "POST", headers: {...headers, "Content-Type": contentType},
     body: contentType === "application/json" ? JSON.stringify(body) : body,
   };
-  const response = await fetch(path, options);
+  const response = await fetch("." + path, options);
   const data = await response.json();
   if (!response.ok) {
     if (data.state) {
@@ -987,7 +987,10 @@ restorePngFile.addEventListener("change", async () => {
   button.disabled = true;
   try {
     const recovered = await request("/api/restore-png", file, "image/png");
-    status(`Recovered a new encounter at ${recovered.file}`);
+    status("PNG recovered.");
+    const link = element("open-recovered");
+    link.href = recovered.url;
+    link.hidden = false;
   } catch (error) {
     status(error.message, true);
   } finally {
