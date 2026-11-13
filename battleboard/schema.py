@@ -276,21 +276,25 @@ def validate_combat(combat, token_ids):
             raise ValidationError("combat.round: required when a turn is active")
 
 
+def validate_hp_changes(changes_by_token, path):
+    if not isinstance(changes_by_token, dict) or len(changes_by_token) > 1000:
+        raise ValidationError(f"{path}: expected up to 1000 token records")
+    for token_id, changes in changes_by_token.items():
+        identifier(token_id, f"{path} key")
+        fields(changes, path, {"lost", "gained"})
+        for field in ("lost", "gained"):
+            integer(changes[field], f"{path}.{field}", 0, MAX_REVISION)
+
+
 def validate_state(state):
     if isinstance(state, dict) and "schema_version" in state:
         version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", "turn_hp"})
+                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", "turn_hp", "dm_turn_hp"})
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
-    turn_hp = state.get("turn_hp", {})
-    if not isinstance(turn_hp, dict) or len(turn_hp) > 1000:
-        raise ValidationError("turn_hp: expected up to 1000 token records")
-    for token_id, changes in turn_hp.items():
-        identifier(token_id, "turn_hp key")
-        fields(changes, "turn_hp record", {"lost", "gained"})
-        for field in ("lost", "gained"):
-            integer(changes[field], f"turn_hp.{field}", 0, MAX_REVISION)
+    for field in ("turn_hp", "dm_turn_hp"):
+        validate_hp_changes(state.get(field, {}), field)
     for index, move in items(state.get("movement", []), "movement", 64):
         path = f"movement[{index}]"
         costs = {"horizontal_ft", "vertical_ft", "difficult_extra_ft", "public_difficult_extra_ft", "movement_ft"}

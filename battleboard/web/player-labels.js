@@ -123,9 +123,9 @@ export function drawHealthBar(ctx, hp, x, y, width, lost = 0, gained = 0) {
   ctx.fillStyle = "#354a53";
   ctx.fillRect(x, y, width, 5);
   ctx.fillStyle = "#8ce2c3";
-  ctx.fillRect(x, y, width * now, 5);
+  ctx.fillRect(x, y, width * Math.min(now, before), 5);
   if (before !== now) {
-    ctx.fillStyle = now < before ? "#f18a83" : "#c4f6b4";
+    ctx.fillStyle = now < before ? "rgba(255, 105, 105, .55)" : "rgba(122, 245, 134, .55)";
     ctx.fillRect(x + width * Math.min(before, now), y, width * Math.abs(before - now), 5);
   }
 }

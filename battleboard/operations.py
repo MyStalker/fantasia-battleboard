@@ -1,5 +1,7 @@
 """Allowlisted state changes used by the encounter engine."""
 
+from copy import deepcopy
+
 from . import schema
 from .schema import ValidationError
 from .tactics import movement_record
@@ -93,6 +95,7 @@ def apply_operation(state, operation, path):
             if "movement" in state:
                 state["movement"] = [move for move in state["movement"] if move["token_id"] != operation["token_id"]]
             state.get("turn_hp", {}).pop(operation["token_id"], None)
+            state.get("dm_turn_hp", {}).pop(operation["token_id"], None)
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
@@ -106,17 +109,21 @@ def apply_operation(state, operation, path):
             schema.validate_token(token, f"{path}.properties", arena, None)
             after_hp = (token.get("hp") or {}).get("current")
             public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
-            if not public or not was_public or after_hp is None or token.get("kind") == "object":
-                state.get("turn_hp", {}).pop(token["id"], None)
-            elif state["combat"]["turn_token_id"] and before_hp is not None and after_hp != before_hp:
-                change = after_hp - before_hp
-                totals = state.setdefault("turn_hp", {}).setdefault(token["id"], {"lost": 0, "gained": 0})
-                totals["gained" if change > 0 else "lost"] += abs(change)
+            if "dm_turn_hp" not in state and state.get("turn_hp"):
+                state["dm_turn_hp"] = deepcopy(state["turn_hp"])
+            for field, visible in (("dm_turn_hp", True), ("turn_hp", public and was_public)):
+                if not visible or after_hp is None or token.get("kind") == "object":
+                    state.get(field, {}).pop(token["id"], None)
+                elif before_hp is not None and after_hp != before_hp:
+                    change = after_hp - before_hp
+                    totals = state.setdefault(field, {}).setdefault(token["id"], {"lost": 0, "gained": 0})
+                    totals["gained" if change > 0 else "lost"] += abs(change)
             leaves_tracker = token.get("out_of_combat") or token.get("kind") == "object" or (
                 "initiative" in properties and token.get("initiative") is None)
             if leaves_tracker and state["combat"]["turn_token_id"] == token["id"]:
                 state["combat"]["turn_token_id"] = None
                 state.pop("turn_hp", None)
+                state.pop("dm_turn_hp", None)
         case "set_arena":
             schema.fields(operation, path, {"type", "changes"})
             changes = operation["changes"]
@@ -171,6 +178,7 @@ def apply_operation(state, operation, path):
             previous = state["combat"]
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)
+                state.pop("dm_turn_hp", None)
             elapsed = previous.get("elapsed_rounds", 0)
             if previous["round"] is not None and combat["round"] is not None:
                 elapsed = max(0, elapsed + combat["round"] - previous["round"])

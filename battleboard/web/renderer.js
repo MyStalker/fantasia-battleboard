@@ -73,6 +73,7 @@ export function renderBoard(ctx, state, view, {
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
     drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
+      hpChange: state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id],
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }
@@ -93,7 +94,7 @@ function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
 }
 
 function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
-  image, selected, dragPosition, labelScale, highlighted, reachable, tokenLabels, elapsed,
+  image, selected, dragPosition, labelScale, highlighted, reachable, tokenLabels, elapsed, hpChange,
 }) {
   const ghost = dragPosition("token", token.id);
   const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
@@ -148,7 +149,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   let below = labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale;
   if (token.hp?.current != null && token.hp.max > 0) {
     const width = Math.min(viewWidth, Math.max(28, Math.min(w, 78)));
-    drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width);
+    drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width, hpChange?.lost, hpChange?.gained);
     below += 8;
   }
   drawMapConditions(ctx, token.conditions, elapsed, x, below, viewWidth);

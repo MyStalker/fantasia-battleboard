@@ -198,6 +198,11 @@ class EditorTests(unittest.TestCase):
         update(hp={"current": 8, "max": 18}, visibility={"token": "player", "hp": "dm"})
         update(visibility={"token": "player", "hp": "player"})
         self.assertNotIn("hp_change", projected()["tokens"][0])
+        self.assertEqual({"lost": 6, "gained": 0}, self.state["dm_turn_hp"]["scout"])
+        self.apply({"type": "set_combat", "dm_confirmed": True,
+                    "combat": {"round": 2, "turn_token_id": None}})
+        update(hp={"current": 12, "max": 18})
+        self.assertEqual({"lost": 0, "gained": 4}, projected()["tokens"][0]["hp_change"])
 
     def test_movement_recaps_count_difficult_terrain_and_filter_player_cost(self):
         token = self.state["tokens"][0]

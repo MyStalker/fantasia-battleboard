@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Live movement and health changes
+
+- Show movement cost while dragging and translucent health changes on DM maps and player PNGs.
+
 ## Unreleased - Token and player-map polish
 
 - Added private token notes and health bars. Player PNGs show separately tracked HP gains and losses for the current turn, plus optional cropping, a legend, and explicitly shared spell templates.

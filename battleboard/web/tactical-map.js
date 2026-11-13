@@ -6,6 +6,36 @@ export function movementText(move) {
   return `${move.name} · ${formatDistance(move.movement_ft)} movement${extra}`;
 }
 
+// Match the committed route in tactics.py so dropping the token preserves the quoted cost.
+export function dragMovement(token, position, {arena, terrain}) {
+  const target = {...token, ...position};
+  const x = Math.floor(token.x), y = Math.floor(token.y);
+  const dx = Math.floor(target.x) - x, dy = Math.floor(target.y) - y;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy));
+  const dz = target.absolute_z_ft - token.absolute_z_ft;
+  const difficult = token.support === "air" || target.support === "air"
+    ? [] : terrain.filter(region => region.tactical === "difficult");
+  let lastX = x, lastY = y, diagonals = 0, distance = 0, surcharge = 0;
+  for (let step = 1; step <= steps; step++) {
+    const px = Math.floor(x + dx * step / steps + .5), py = Math.floor(y + dy * step / steps + .5);
+    const diagonal = px !== lastX && py !== lastY;
+    if (diagonal) diagonals++;
+    const cost = diagonal && diagonals % 2 === 0 ? 2 : 1;
+    distance += cost;
+    const z = token.absolute_z_ft + dz * step / steps;
+    if (difficult.some(region => {
+      if (Math.abs(region.elevation_ft - z) > 1e-6) return false;
+      const u = (px + .5 - region.x) / region.width, v = (py + .5 - region.y) / region.height;
+      return region.shape === "circle" ? (u - .5) ** 2 + (v - .5) ** 2 <= .25
+        : u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    })) surcharge += cost;
+    lastX = px;
+    lastY = py;
+  }
+  return {name: token.name, movement_ft: (distance + surcharge) * arena.feet_per_square + Math.abs(dz),
+    difficult_extra_ft: surcharge * arena.feet_per_square};
+}
+
 export function drawTrails(ctx, moves, view, sideScale) {
   if (!moves.length) return;
   const {left, top, unit} = view;

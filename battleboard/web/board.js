@@ -3,7 +3,7 @@ import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
 import {drawSideView, sideBounds, sideMarkers, sidePoint, sideSupport} from "./side-view.js";
-import {drawSight, drawTrails, sightStatus} from "./tactical-map.js";
+import {dragMovement, drawSight, drawTrails, movementText, sightStatus} from "./tactical-map.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -207,6 +207,7 @@ export class Board {
         tokens, selected: this.selected, effects, reach, reachable, highlighted,
         moves: this.showTrails ? this.state.movement ?? [] : []});
       this.sideDetails(tokens.find(({id}) => id === this.selected));
+      this.drawDragMovement(view);
       return;
     }
     const [source, target] = this.rangeTokens.map((id) => this.state.tokens.find((token) => token.id === id));
@@ -269,6 +270,19 @@ export class Board {
       drawRuler(ctx, measurement, view);
       this.measured(measurement, this.ruler.length > 0);
     }
+    this.drawDragMovement(view);
+  }
+
+  drawDragMovement(view) {
+    const pointer = this.pointer;
+    if (pointer?.kind !== "token" || !pointer.position || pointer.target.kind === "object") return;
+    const {target, position} = pointer;
+    const cost = dragMovement(target, position, this.state);
+    const x = view.left + position.x * view.unit;
+    const y = this.side
+      ? view.top + (view.upper - position.absolute_z_ft) / this.state.arena.feet_per_square * view.unit
+      : view.top + position.y * view.unit;
+    drawMeasurementLabel(this.context, movementText(cost), {x, y}, view);
   }
 
   orderedTokens() {
