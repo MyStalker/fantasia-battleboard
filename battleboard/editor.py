@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
+from .dice import RollLog
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -86,9 +87,10 @@ class EditorServer(ThreadingHTTPServer):
 
 
 class BridgeServer(ThreadingHTTPServer):
-    def __init__(self, port, bridge, key):
+    def __init__(self, port, bridge, key, save_path=None):
         super().__init__(("127.0.0.1", port), BridgeHandler)
         self.bridge = bridge
+        self.save_path = save_path
         self.authorization = f"Bearer {key}".encode()
         self.authority = f"127.0.0.1:{self.server_port}"
 
@@ -196,6 +198,17 @@ class BridgeHandler(LocalHandler):
 
     def post(self, url):
         self.authorize()
+        if url.path in ("/bridge/dice", "/bridge/dice/attack"):
+            if self.server.save_path is None:
+                raise RequestError(503, "The encounter dice log is unavailable")
+            body = self.read_json()
+            fields(body, "bridge dice request", {"encounter_id", "request_id", "arguments"})
+            encounter = self.server.bridge.engine.snapshot()["encounter_id"]
+            if body.pop("encounter_id") != encounter:
+                raise RequestError(409, "The bridge is serving a different encounter")
+            log = RollLog(self.server.save_path, encounter)
+            self.send_json(200, log.record("attack" if url.path.endswith("/attack") else "roll", body, "ChatGPT"))
+            return
         if url.path in ("/bridge/presets/list", "/bridge/presets/save", "/bridge/presets/load", "/bridge/hypothetical"):
             bridge = self.server.bridge
             body = self.read_json()
@@ -259,6 +272,12 @@ class EditorHandler(LocalHandler):
         return secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
                                       self.server.session_key.encode())
 
+    def dice_log(self):
+        path = self.server.save_path
+        if self.recovered_id:
+            path = path.with_name(f"recovered-{self.recovered_id}.json")
+        return RollLog(path, self.engine.snapshot()["encounter_id"])
+
     def get(self, url):
         if url.path in STATIC:
             name, mime = STATIC[url.path]
@@ -275,6 +294,10 @@ class EditorHandler(LocalHandler):
                     after_revision = None
             self.send_json(200, {**self.engine.editor_view(after_revision),
                                  "key": self.server.session_key, "bridge_enabled": self.recovered_id is None and self.server.bridge is not None})
+        elif url.path == "/api/dice":
+            if not self.has_editor_key():
+                raise RequestError(403, "Open the editor directly to view rolls")
+            self.send_json(200, {"entries": self.dice_log().recent()})
         elif url.path == "/api/encounter-bundle":
             if not self.has_editor_key():
                 raise RequestError(403, "Open the editor directly to export a bundle")
@@ -296,6 +319,9 @@ class EditorHandler(LocalHandler):
         if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.engine
+        if url.path == "/api/dice":
+            self.send_json(200, self.dice_log().record("roll", self.read_json(), "DM"))
+            return
         if url.path == "/api/import-token-file":
             expected = parse_qs(url.query).get("revision", [""])[0]
             if not expected.isascii() or not expected.isdecimal() or len(expected) > 16:
@@ -432,7 +458,7 @@ def main():
             if args.bridge_key_file:
                 server.bridge = MoveBridge(engine, server.artwork, presets=server.presets)
                 bridge_key = open_bridge_key(args.bridge_key_file)
-                listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key))
+                listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key, path))
                 thread = Thread(target=listener.serve_forever, name="battleboard-bridge", daemon=True)
                 thread.start()
                 stack.callback(thread.join)

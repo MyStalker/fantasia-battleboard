@@ -40,7 +40,7 @@ class MoveBridgeTests(unittest.TestCase):
         self.bridge = MoveBridge(self.engine, self.artwork, presets=Presets(self.path))
         self.key_path = self.path.with_name("move.bridge-key")
         key = open_bridge_key(self.key_path)
-        self.client = self.serve(BridgeServer(0, self.bridge, key))
+        self.client = self.serve(BridgeServer(0, self.bridge, key, self.path))
         self.editor = self.serve(EditorServer(0, self.engine, self.path, self.bridge))
         self.auth = {"Authorization": f"Bearer {key}"}
         self.dm = {"Origin": self.editor.url, "X-Battleboard-Key": self.editor.session_key}
@@ -202,7 +202,7 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual({"read_board", "measure_range", "apply_move", "set_token_kind", "place_object",
                           "set_object_name_hidden", "set_token_out_of_combat", "export_combat_recap", "edit_status",
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
-                          "clear_hypothetical"},
+                          "clear_hypothetical", "roll_dice", "resolve_attack"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
@@ -213,6 +213,7 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(("applied", 1), (receipt["status"], receipt["applied_revision"]))
         self.assertEqual(receipt, results[5]["result"]["structuredContent"])
         self.assertEqual(1, self.engine.snapshot()["revision"])
+
         replies = self.remote_messages([
             {"id": 2, "method": "tools/call", "params": {
                 "name": "edit_status", "arguments": {"request_id": self.move["request_id"]},
@@ -229,6 +230,28 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertTrue(replies[3]["result"]["isError"])
         self.assertTrue(replies[4]["result"]["isError"])
         self.assertEqual(12.5, EncounterEngine.open(self.path).snapshot()["tokens"][2]["x"])
+
+    def test_dm_and_remote_share_private_persistent_dice_log(self):
+        path = "/api/dice"
+        request_id = str(uuid4())
+        arguments = {"rolls": [{"formula": "1d100", "label": "Percentile"}]}
+        dm_body = {"request_id": request_id, "arguments": arguments}
+        self.assertEqual(403, self.call(self.editor, "GET", path)[0])
+        self.assertEqual(403, self.call(self.editor, "POST", path, payload=dm_body)[0])
+        status, dm_roll = self.call(self.editor, "POST", path, self.dm, dm_body)
+        self.assertEqual(200, status)
+        remote = RemoteBridge(self.client.server_port, read_bridge_key(self.key_path), self.state["encounter_id"])
+        self.assertEqual(dm_roll, remote.call("roll_dice", {"request_id": request_id, **arguments}))
+        args = {"request_id": str(uuid4()), "attack_bonus": 20, "ac": 15, "damage": [
+            {"formula": "1d2", "type": "fire", "multiplied_on_crit": True}
+        ]}
+        attack = remote.call("resolve_attack", args)
+        self.assertEqual(attack, remote.call("resolve_attack", args))
+        self.assertEqual((200, {"entries": [attack, dm_roll]}), self.call(self.editor, "GET", path, self.dm))
+        self.assertEqual("ChatGPT", attack["source"])
+        self.assertEqual(0, self.engine.snapshot()["revision"])
+        wrong_board = {**dm_body, "encounter_id": str(uuid4())}
+        self.assertEqual(409, self.call(self.client, "POST", "/bridge/dice", self.auth, wrong_board)[0])
 
     def test_remote_mcp_cannot_read_or_edit_another_encounter(self):
         results = self.remote_messages([
