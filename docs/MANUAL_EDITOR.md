@@ -16,6 +16,14 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Run an encounter
 
+In **Terrain**, set **Terrain type** to Difficult terrain, Hazard, Wall, or Obstacle. Walls and obstacles have a blocking height above their elevation. Use **Range** to see whether the target has clear sight, cover, or fully blocked sight. The preview checks rays from the source's mid-height to the target's center and footprint corners at mid-height. Hazards are map markers for DM adjudication.
+
+After a token moves, the map footer shows the movement cost and any difficult-terrain surcharge. Each move follows a straight grid route between the starting and ending squares, with alternating diagonal costs calculated per move. Ground movement pays double for entered squares whose centers are inside difficult terrain at the token's elevation. Overlapping difficult regions count once. Flight bypasses difficult terrain, and vertical movement adds its elevation change. Use several drags to record a route with turns.
+
+**Trails** toggles arrows for the last 64 saved moves. Player PNGs include visible token trails and a recap of the last five shared moves. The recap reflects terrain that was shared when the move happened and respects the token's altitude visibility. ChatGPT can read recent movement and full costs through the DM bridge.
+
+In **Effects**, choose **Cone** or **Line**, set a distance and direction, and place the template at a grid intersection. Direction 0 points east and 90 points south. The 90° cone and one-square-wide line use square-center coverage. They share the burst controls for highlighting touched tokens and round durations.
+
 In **Conditions**, choose an icon, enter a name, and optionally set a duration in rounds. **Show countdown** controls the badge number independently of the duration. Sparkle, Wave, and Anchor can represent spells with custom names. Active badges appear on the DM map and in Initiative. Use **Player visibility → Conditions** to show or hide the badges next to the token's stats in the player PNG.
 
 Open **Conditions** under a character to add or remove a condition. Leave its duration blank for an ongoing condition. In **Effects**, set **Rounds remaining** to time a burst or leave it blank for an ongoing effect. Timers count down when initiative wraps to a new round. Ending combat pauses the timers. An expired burst stops drawing and highlighting, and an expired condition drops out of Initiative. Both remain editable. Stepping back across a round boundary or using Undo restores the corresponding timers.

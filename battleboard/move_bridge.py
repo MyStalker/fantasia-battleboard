@@ -73,6 +73,7 @@ class MoveBridge:
             "revision": state["revision"],
             "arena": {field: state["arena"][field] for field in arena_fields},
             "tokens": [token_view(state, token) for token in state["tokens"]],
+            **({"movement": state["movement"]} if state.get("movement") else {}),
         }
 
     def measure_range(self, source_token_id, target_token_id):

@@ -3,7 +3,8 @@ import {drawMapConditions} from "./conditions.js";
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
 export function regionColor(region) {
-  return region.color ?? (region.elevation_ft < 0 ? "#b67d4e" : "#42a79e");
+  const tacticalColors = {difficult: "#c39e5d", hazard: "#dc7676", wall: "#8697a6", obstacle: "#9c87b8"};
+  return region.color ?? tacticalColors[region.tactical] ?? (region.elevation_ft < 0 ? "#b67d4e" : "#42a79e");
 }
 
 export function drawPortrait(ctx, image, crop, x, y, width, height) {

@@ -185,7 +185,11 @@ def validate_token(token, path, arena, assets):
 
 
 def validate_terrain(region, path, arena):
-    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility", "shape", "color"})
+    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility", "shape", "color", "tactical", "height_ft"})
+    if region.get("tactical", "normal") not in ("normal", "difficult", "hazard", "wall", "obstacle"):
+        raise ValidationError(f"{path}.tactical: unknown terrain type")
+    if "height_ft" in region:
+        number(region["height_ft"], f"{path}.height_ft", .001, MAX_ELEVATION)
     identifier(region["id"], f"{path}.id")
     number(region["width"], f"{path}.width", 0.001, arena["width_squares"])
     number(region["height"], f"{path}.height", 0.001, arena["height_squares"])
@@ -226,7 +230,16 @@ def validate_arena(arena, assets):
 
 
 def validate_effect(effect, path, arena):
-    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft", "expires_at_round"})
+    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft", "expires_at_round", "shape", "direction_deg"})
+    shape = effect.get("shape")
+    if "shape" in effect and shape not in ("cone", "line"):
+        raise ValidationError(f"{path}.shape: unknown template shape")
+    if shape:
+        number(effect.get("direction_deg"), f"{path}.direction_deg", 0, 359)
+        if "center_z_ft" in effect:
+            raise ValidationError(f"{path}.center_z_ft: only spherical bursts use elevation")
+    elif "direction_deg" in effect:
+        raise ValidationError(f"{path}.direction_deg: requires a cone or line")
     if "expires_at_round" in effect:
         integer(effect["expires_at_round"], f"{path}.expires_at_round", 1, MAX_REVISION)
     identifier(effect["id"], f"{path}.id")
@@ -264,9 +277,24 @@ def validate_state(state):
     if isinstance(state, dict) and "schema_version" in state:
         version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"}, {"effects"})
+                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement"})
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
+    for index, move in items(state.get("movement", []), "movement", 64):
+        path = f"movement[{index}]"
+        costs = {"horizontal_ft", "vertical_ft", "difficult_extra_ft", "public_difficult_extra_ft", "movement_ft"}
+        fields(move, path, {"token_id", "from", "to", "public"} | costs)
+        identifier(move["token_id"], f"{path}.token_id")
+        if type(move["public"]) is not bool:
+            raise ValidationError(f"{path}.public: expected a boolean")
+        for field in costs:
+            number(move[field], f"{path}.{field}", 0, 1_000_000_000)
+        for endpoint in ("from", "to"):
+            point = move[endpoint]
+            fields(point, f"{path}.{endpoint}", {"x", "y", "absolute_z_ft"})
+            for axis in ("x", "y"):
+                number(point[axis], f"{path}.{endpoint}.{axis}", 0, MAX_SQUARES)
+            number(point["absolute_z_ft"], f"{path}.{endpoint}.absolute_z_ft", -MAX_ELEVATION, MAX_ELEVATION)
 
     assets = state["assets"]
     if not isinstance(assets, dict) or len(assets) > 1_000:

@@ -32,6 +32,7 @@ STATIC = {
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
     "/player-labels.js": ("player-labels.js", "text/javascript; charset=utf-8"),
     "/conditions.js": ("conditions.js", "text/javascript; charset=utf-8"),
+    "/tactical-map.js": ("tactical-map.js", "text/javascript; charset=utf-8"),
 }
 MAX_JSON = 256 * 1024
 

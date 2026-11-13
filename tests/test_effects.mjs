@@ -17,6 +17,25 @@ test("expired bursts stop drawing and highlighting and return when a round is re
   assert.deepEqual(Board.prototype.effectsForView.call(board), [permanent, timed]);
 });
 
+test("directional templates highlight the same squares they draw", () => {
+  for (const shape of ["cone", "line"]) {
+    for (const direction_deg of [0, 30, 45, 90, 155, 180, 225, 270, 315]) {
+      const template = {...effect(20), shape, direction_deg};
+      const rows = [...burstRows(template, arena)];
+      assert.ok(rows.length);
+      for (let y = 0; y < arena.height_squares; y++) {
+        for (let x = 0; x < arena.width_squares; x++) {
+          assert.equal(touchesBurst(token(x + .5, y + .5), template, 5), covered(rows, x, y));
+        }
+      }
+    }
+  }
+  const line = {...effect(20), shape: "line", direction_deg: 0};
+  assert.equal(touchesBurst(token(10.5, 5.5), line, 5), true);
+  assert.equal(touchesBurst(token(10.5, 6.5), line, 5), false);
+  assert.equal(touchesBurst(token(6.5, 5.5), line, 5), false);
+});
+
 test("bursts count from a grid intersection to the far edge of each square", () => {
   for (const [radius, count] of [[4, 0], [5, 4], [10, 12], [15, 24], [20, 44]]) {
     const rows = [...burstRows(effect(radius), arena)];

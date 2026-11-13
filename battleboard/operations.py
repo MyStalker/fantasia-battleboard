@@ -2,6 +2,7 @@
 
 from . import schema
 from .schema import ValidationError
+from .tactics import movement_record
 
 
 MAX_OPERATIONS = 100
@@ -65,6 +66,7 @@ def apply_operation(state, operation, path):
             schema.fields(operation, path, {"type", "token_id", "position"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
             position = operation["position"]
+            before = token.copy()
             schema.fields(position, f"{path}.position", {"x", "y", "z_ft"}, {"support", "footprint"})
             token.update(x=position["x"], y=position["y"], absolute_z_ft=position["z_ft"])
             if "support" in position:
@@ -72,6 +74,9 @@ def apply_operation(state, operation, path):
             if "footprint" in position:
                 token["footprint"] = position["footprint"]
             schema.validate_token(token, f"{path}.position", arena, None)
+            movement = movement_record(before, token, state)
+            if movement:
+                state["movement"] = (state.get("movement", []) + [movement])[-64:]
         case "add_token":
             schema.fields(operation, path, {"type", "token"})
             token = operation["token"]
@@ -85,6 +90,8 @@ def apply_operation(state, operation, path):
             order = state["combat"].get("order", [])
             if operation["token_id"] in order:
                 order.remove(operation["token_id"])
+            if "movement" in state:
+                state["movement"] = [move for move in state["movement"] if move["token_id"] != operation["token_id"]]
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")

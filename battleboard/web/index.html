@@ -28,6 +28,7 @@
           <button id="ruler" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Ruler</button>
           <button id="clear-ruler" type="button" hidden>Clear ruler</button>
           <button id="range" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Range</button>
+          <label class="toggle"><input type="checkbox" id="show-trails" checked> Trails</label>
           <button id="snap-token" type="button" aria-pressed="false" title="Align dragged tokens to grid squares">Snap tokens</button>
           <button id="snap-region" type="button" aria-pressed="false" title="Align dragged regions to grid lines">Snap regions</button>
           <label class="toggle"><input type="checkbox" id="grid" checked> Grid</label>
@@ -42,6 +43,7 @@
         <output id="ruler-distance" aria-live="polite" hidden></output>
         <output id="range-distance" aria-live="polite" hidden></output>
         <span id="revision"></span>
+        <output id="movement-recap" aria-live="polite" hidden></output>
         <span id="current-turn" aria-live="polite" hidden></span>
       </footer>
     </section>
@@ -180,6 +182,8 @@
             <label id="region-depth">Depth · sq<input name="height" type="number" min=".001" step="any" required></label>
           </div>
           <label>Elevation · ft<input name="elevation_ft" type="number" step="any" required></label>
+          <label>Terrain type<select name="tactical"><option value="normal">Normal</option><option value="difficult">Difficult terrain</option><option value="hazard">Hazard</option><option value="wall">Wall</option><option value="obstacle">Obstacle</option></select></label>
+          <label id="terrain-height" hidden>Blocking height · ft<input name="height_ft" type="number" min=".001" max="100000" step="any" value="5" disabled required></label>
           <div class="two">
             <label>Region color<input name="color" type="color"></label>
             <label class="toggle"><input name="custom_color" type="checkbox"> Custom color</label>
@@ -193,14 +197,15 @@
         <label class="sr-only" for="effect-list">Selected effect</label>
         <select id="effect-list"><option value="">New burst</option></select>
         <form id="effect-form">
-          <label>Shape<select name="shape"><option value="flat">Flat burst</option><option value="sphere">Sphere</option></select></label>
+          <label>Shape<select name="shape"><option value="flat">Flat burst</option><option value="sphere">Sphere</option><option value="cone">Cone</option><option value="line">Line</option></select></label>
+          <label id="effect-direction" hidden>Direction · ° (0 east, 90 south)<input name="direction_deg" type="number" min="0" max="359" step="1" value="0" disabled required></label>
           <label id="effect-elevation" hidden>Center elevation · ft<input name="center_z_ft" type="number" value="0" min="-100000" max="100000" step="any" required disabled></label>
           <label>Radius · ft<input name="radius_ft" type="number" value="20" min=".001" max="200000000" step="any" required></label>
           <label class="toggle"><input name="highlight_tokens" type="checkbox" checked> Highlight touched tokens</label>
           <label>Rounds remaining<input name="rounds_remaining" type="number" min="0" max="1000000" placeholder="Ongoing"></label>
           <div class="row">
-            <button id="save-effect" type="submit" class="primary">Place burst</button>
-            <button id="remove-effect" type="button" class="danger" hidden>Remove burst</button>
+            <button id="save-effect" type="submit" class="primary">Place template</button>
+            <button id="remove-effect" type="button" class="danger" hidden>Remove template</button>
           </div>
         </form>
       </section>

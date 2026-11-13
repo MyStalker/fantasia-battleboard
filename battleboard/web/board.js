@@ -3,6 +3,7 @@ import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
 import {drawSideView, sideBounds, sideMarkers, sidePoint, sideSupport} from "./side-view.js";
+import {drawSight, drawTrails, sightStatus} from "./tactical-map.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -34,6 +35,7 @@ export class Board {
     this.hoveredToken = null;
     this.artwork = new Map();
     this.grid = true;
+    this.showTrails = true;
     this.side = false;
     this.snap = {token: false, region: false};
     this.pan = {x: 0, y: 0};
@@ -202,7 +204,8 @@ export class Board {
         if (effects.some((effect) => effect.highlight_tokens !== false && touchesBurst(token, effect, arena.feet_per_square))) highlighted.add(token.id);
       }
       drawSideView(ctx, this.state, view, {image: (id) => this.image(id), grid: this.grid,
-        tokens, selected: this.selected, effects, reach, reachable, highlighted});
+        tokens, selected: this.selected, effects, reach, reachable, highlighted,
+        moves: this.showTrails ? this.state.movement ?? [] : []});
       this.sideDetails(tokens.find(({id}) => id === this.selected));
       return;
     }
@@ -213,6 +216,7 @@ export class Board {
     const reachToken = !this.pointer ? source ?? hovered : null;
     const showReach = reachToken && reachToken.kind !== "object" && !reachToken.out_of_combat;
     const measurement = target ? measureRange(source, target, arena) : null;
+    const sight = target ? sightStatus(source, target, this.state.terrain, arena.feet_per_square) : null;
     const reachElevation = measurement?.elevationFeet ?? 0;
     const reachableTokens = new Set();
     if (showReach) {
@@ -240,6 +244,7 @@ export class Board {
       dragPosition: (kind, id) => this.dragPosition(kind, id),
       highlightedTokens, reachableTokens,
       drawOverlay: () => {
+        if (this.showTrails) drawTrails(ctx, this.state.movement ?? [], view);
         if (showReach) drawReach(ctx, reachToken, arena, view, reachElevation);
         for (const effect of effects) {
           drawBurst(ctx, effect, arena, view, !effect.id || effect.id === this.effectOptions?.id);
@@ -254,10 +259,11 @@ export class Board {
       drawMeasurementLabel(ctx, `${distance} reach at ${altitude}`, position, view, "#8ce2c3");
     }
     if (this.measureMode === "range") {
+      if (sight) drawSight(ctx, sight, view);
       if (measurement) drawRuler(ctx, measurement, view, `Projectile ${formatDistance(measurement.spatialFeet)}`);
       const within = measurement && source.kind !== "object" && !source.out_of_combat
         ? rangeIsWithinReach(source, measurement, arena) : null;
-      this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true);
+      this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true, sight?.label);
     } else {
       const measurement = measurePath(this.ruler, arena.feet_per_square);
       drawRuler(ctx, measurement, view);

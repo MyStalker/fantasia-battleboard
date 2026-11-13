@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Tactical tools
+
+- Added directional cone and line templates, terrain types, sight and cover previews, difficult terrain movement accounting, and saved movement trails and recaps.
+
 ## Unreleased - Condition badges
 
 - Added ten monochrome condition icons with optional countdowns, editable names, and visibility-filtered player PNG badges.
