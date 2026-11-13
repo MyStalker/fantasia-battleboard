@@ -3,7 +3,7 @@ import {test} from "node:test";
 import {measureRange, rangeIsWithinReach, reachRows, tokenSquares} from "../battleboard/web/reach.js";
 
 const arena = {width_squares: 30, height_squares: 25, feet_per_square: 5};
-const token = (x, y, w = 1, h = 1, reach_ft = 5) => ({x, y, absolute_z_ft: 0, footprint: {w, h}, reach_ft});
+const token = (x, y, w = 1, h = 1, reach_ft = 5) => ({x, y, absolute_z_ft: 0, height_ft: 0, footprint: {w, h}, reach_ft});
 const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x && x <= row.right);
 
 test("range measures from the nearest squares of rectangular and overlapping footprints", () => {
@@ -67,6 +67,16 @@ test("melee reach checks stacked tokens above and below an elevated source", () 
     const rows = [...reachRows(source, arena, 0, arena.height_squares - 1, height - source.absolute_z_ft)];
     assert.equal(covered(rows, 6, 8), expected);
   }
+});
+
+test("height extends reach upward and Range still measures base-to-base", () => {
+  const source = {...token(6.5, 8.5), height_ft: 15};
+  const target = {...token(6.5, 8.5), absolute_z_ft: 20};
+  const range = measureRange(source, target, arena);
+  assert.equal(range.spatialFeet, 20);
+  assert.equal(range.reachFeet, 5);
+  assert.equal(rangeIsWithinReach(source, range, arena), true);
+  assert.equal(rangeIsWithinReach(source, measureRange(source, {...target, absolute_z_ft: 20.1}, arena), arena), false);
 });
 
 test("elevated reach overlays match target checks across the grid", () => {

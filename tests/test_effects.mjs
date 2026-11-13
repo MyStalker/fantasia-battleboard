@@ -4,7 +4,7 @@ import {burstOrigin, burstRows, touchesBurst} from "../battleboard/web/effects.j
 
 const arena = {width_squares: 18, height_squares: 13, feet_per_square: 5};
 const effect = (radius_ft) => ({x: 8, y: 6, radius_ft});
-const token = (x, y, w = 1, h = 1) => ({x, y, footprint: {w, h}});
+const token = (x, y, w = 1, h = 1) => ({x, y, height_ft: 0, footprint: {w, h}});
 const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x && x <= row.right);
 
 test("bursts count from a grid intersection to the far edge of each square", () => {
@@ -52,4 +52,11 @@ test("spherical bursts use the 3D grid distance and the token footprint at its e
   assert.equal(touchesBurst({...near, absolute_z_ft: 100}, effect(10), 5), true);
   assert.equal(touchesBurst({...near, absolute_z_ft: 7.5}, {...effect(5), center_z_ft: 0}, 2.5), false);
   assert.deepEqual([...burstRows(burst, arena)], [...burstRows(effect(10), arena)]);
+});
+
+test("a sphere can touch a tall token whose base is outside its radius", () => {
+  const burst = {...effect(5), center_z_ft: 20};
+  const near = token(8.5, 6.5);
+  assert.equal(touchesBurst({...near, height_ft: 15}, burst, 5), true);
+  assert.equal(touchesBurst({...near, height_ft: 14.9}, burst, 5), false);
 });

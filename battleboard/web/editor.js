@@ -3,7 +3,7 @@ import {makePlayerPng} from "./player.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
-import {sideTokenText} from "./side-view.js";
+import {sideSupport, sideTokenText} from "./side-view.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
@@ -31,13 +31,24 @@ const board = new Board(element("board"), {
   select: (kind, id) => (kind === "token" ? selectToken(id) : selectRegion(id)),
   move: (kind, target, position, revision) => {
     if (kind === "token") {
-      const operation = {type: "move_token", token_id: target.id, position: {...position, z_ft: target.absolute_z_ft}};
+      const {absolute_z_ft = target.absolute_z_ft, support, x, y} = position;
+      const operation = {type: "move_token", token_id: target.id,
+        position: {x, y, z_ft: absolute_z_ft, ...(support !== undefined && {support})}};
       return change([operation], "Token moved", revision);
     }
+    if (kind === "effect") return change([{type: "put_effect", effect: {...target, ...position}}], "Burst moved", revision);
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
   },
   artChanged: renderPortrait,
   placeEffect: placeBurst,
+  placeToken: addToken,
+  sideDetails: (token) => {
+    const help = element("board-help");
+    const message = board.placeTokenKind ? "Click to place at X and elevation. Esc cancels."
+      : board.measureMode === "burst" ? measureHelp.burst
+      : sideTokenText(token, state.terrain, state.arena.feet_per_square);
+    if (help.textContent !== message) help.textContent = message;
+  },
   measured: (measurement, active) => {
     const output = element("ruler-distance");
     const unit = measurement.squares === 1 ? "movement square" : "movement squares";
@@ -181,8 +192,8 @@ function updateTokenKind() {
   const object = tokenForm.elements.kind.value === "object";
   element("object-hide-name").hidden = !object;
   tokenForm.elements.hide_name.disabled = !object;
-  for (const id of ["token-altitude", "token-support", "token-combat"]) element(id).hidden = object;
-  for (const field of ["z", "support", "hp", "max", "ac", "reach_ft"]) tokenForm.elements[field].disabled = object;
+  for (const id of ["token-support", "token-combat"]) element(id).hidden = object;
+  for (const field of ["support", "hp", "max", "ac", "reach_ft"]) tokenForm.elements[field].disabled = object;
   renderPortrait();
 }
 
@@ -237,7 +248,11 @@ function render() {
   element("side-view").disabled = false;
   element("ruler").disabled = board.side;
   element("range").disabled = board.side;
-  if (board.side) element("board-help").textContent = sideTokenText(token, terrain);
+  const depth = element("side-depth");
+  depth.max = arena.height_squares;
+  if (!Number.isFinite(board.sideDepth)) board.sideDepth = Math.floor(arena.height_squares / 2) + .5;
+  board.sideDepth = Math.min(board.sideDepth, arena.height_squares);
+  depth.value = board.sideDepth;
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("use-range-token").disabled = !token;
   element("empty-tokens").hidden = Boolean(token);
@@ -245,7 +260,7 @@ function render() {
   element("token-sharing").hidden = !token;
   if (token) {
     assign(tokenForm, {name: token.name, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
-      w: token.footprint.w, h: token.footprint.h, support: token.support,
+      w: token.footprint.w, h: token.footprint.h, height_ft: token.height_ft, support: token.support,
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac, reach_ft: token.reach_ft ?? DEFAULT_REACH_FT});
     tokenForm.elements.hide_name.checked = token.hide_name === true;
     tokenForm.elements.out_of_combat.checked = token.out_of_combat === true;
@@ -302,7 +317,7 @@ element("token-list").addEventListener("change", (event) => selectToken(event.ta
 element("use-range-token").addEventListener("click", () => board.chooseRangeToken(selectedToken));
 element("terrain-list").addEventListener("change", (event) => selectRegion(event.target.value));
 
-function addToken(kind) {
+function addToken(kind, position) {
   if (!state) return;
   const occupied = new Set(state.tokens.map(({x, y}) => `${Math.floor(x)},${Math.floor(y)}`));
   const {width_squares: width, height_squares: height} = state.arena;
@@ -312,24 +327,31 @@ function addToken(kind) {
   const visibility = Object.fromEntries(["token", ...tokenShareFields].map((field) => [field, "player"]));
   const token = {id, kind, name: kind === "object" ? "New object" : "New token",
     x: slot % width + .5, y: Math.floor(slot / width) + .5,
-    absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility};
+    absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility, ...position};
+  if (position) token.support = sideSupport(token, state.terrain);
   change([{type: "add_token", token}], kind === "object" ? "Object added" : "Token added",
-    state.revision, () => { selectedToken = id; });
+    state.revision, () => { selectedToken = id; board.placeTokenKind = null; });
 }
 
-element("add-token").addEventListener("click", () => addToken("character"));
-element("add-object").addEventListener("click", () => addToken("object"));
+for (const [button, kind] of [["add-token", "character"], ["add-object", "object"]]) {
+  element(button).addEventListener("click", () => {
+    if (!board.side) return addToken(kind);
+    if (!setMeasureMode(null)) return;
+    board.placeTokenKind = kind;
+    board.draw();
+  });
+}
 tokenForm.elements.kind.addEventListener("change", updateTokenKind);
 tokenForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const {name, kind, x, y, z, w, h, support, hp, max, ac, reach_ft} =
-    values(tokenForm, ["name", "kind", "x", "y", "z", "w", "h", "support", "hp", "max", "ac", "reach_ft"]);
+  const {name, kind, x, y, z, w, h, height_ft, support, hp, max, ac, reach_ft} =
+    values(tokenForm, ["name", "kind", "x", "y", "z", "w", "h", "height_ft", "support", "hp", "max", "ac", "reach_ft"]);
   const object = kind === "object";
-  const position = {x, y, z_ft: object ? currentToken().absolute_z_ft : z, footprint: {w, h}};
+  const position = {x, y, z_ft: z, footprint: {w, h}};
   if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
     position};
-  const properties = {name, kind, out_of_combat: tokenForm.elements.out_of_combat.checked,
+  const properties = {name, kind, height_ft, out_of_combat: tokenForm.elements.out_of_combat.checked,
     ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ac, reach_ft})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
@@ -455,7 +477,7 @@ function updateEffectButton() {
 
 function placeBurst(origin) {
   if (!effectForm.reportValidity() || selectedEffect) return;
-  const effect = {id: crypto.randomUUID(), ...origin, ...effectOptions()};
+  const effect = {id: crypto.randomUUID(), ...effectOptions(), ...origin};
   return change([{type: "put_effect", effect}], "Burst placed", state.revision, () => {
     selectedEffect = effect.id;
     setMeasureMode(null);
@@ -623,7 +645,8 @@ const measureHelp = {
 };
 
 function setMeasureMode(mode) {
-  if ((board.side && mode) || !board.setMeasureMode(mode)) return false;
+  if ((board.side && mode && mode !== "burst") || !board.setMeasureMode(mode)) return false;
+  board.placeTokenKind = null;
   for (const tool of ["ruler", "range"]) {
     element(tool).setAttribute("aria-pressed", mode === tool);
     element(tool + "-distance").hidden = mode !== tool;
@@ -631,8 +654,8 @@ function setMeasureMode(mode) {
   element("clear-ruler").hidden = mode !== "ruler";
   element("use-range-token").hidden = mode !== "range";
   updateEffectButton();
-  element("board-help").textContent = board.side ? sideTokenText(currentToken(), state.terrain)
-    : measureHelp[mode] ?? "Drag to move. Hover a character for reach. Alt-drag to pan.";
+  if (board.side) board.draw();
+  else element("board-help").textContent = measureHelp[mode] ?? "Drag to move. Hover a character for reach. Alt-drag to pan.";
   return true;
 }
 
@@ -640,7 +663,8 @@ element("side-view").addEventListener("click", () => {
   if (!setMeasureMode(null)) return;
   board.side = !board.side;
   element("side-view").setAttribute("aria-pressed", board.side);
-  for (const id of ["ruler", "range", "snap-token", "snap-region", "save-effect"]) element(id).disabled = board.side;
+  for (const id of ["ruler", "range", "snap-region"]) element(id).disabled = board.side;
+  element("side-depth-label").hidden = !board.side;
   element("board").setAttribute("aria-label", board.side
     ? "Side view of the battlefield along the X axis. Select tokens for elevation details."
     : "Battlefield map. Edit exact positions in the Tokens and Terrain panels.");
@@ -653,9 +677,14 @@ for (const tool of ["ruler", "range"]) {
 }
 element("clear-ruler").addEventListener("click", () => board.clearRuler());
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && board.measureMode && !playerDialog.open && !historyDialog.open) {
+  if (event.key === "Escape" && (board.measureMode || board.placeTokenKind) && !playerDialog.open && !historyDialog.open) {
     setMeasureMode(null);
   }
+});
+element("side-depth").addEventListener("input", (event) => {
+  if (!event.target.validity.valid || !Number.isFinite(event.target.valueAsNumber)) return;
+  board.sideDepth = event.target.valueAsNumber;
+  board.draw();
 });
 
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });

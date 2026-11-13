@@ -23,6 +23,7 @@
         <div class="board-size" id="board-size">Loading encounter</div>
         <div class="view-tools" aria-label="Map view">
           <button id="side-view" type="button" aria-pressed="false" disabled>Side view</button>
+          <label id="side-depth-label" hidden>Placement depth · Y<input id="side-depth" type="number" min="0" step="any"></label>
           <button id="ruler" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Ruler</button>
           <button id="clear-ruler" type="button" hidden>Clear ruler</button>
           <button id="range" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Range</button>
@@ -36,7 +37,7 @@
       </div>
       <canvas id="board" aria-label="Battlefield map. Edit exact positions in the Tokens and Terrain panels."></canvas>
       <footer class="board-footer">
-        <span id="board-help">Drag to move. Hover a character for reach. Alt-drag to pan.</span>
+        <span id="board-help" aria-live="polite">Drag to move. Hover a character for reach. Alt-drag to pan.</span>
         <output id="ruler-distance" aria-live="polite" hidden></output>
         <output id="range-distance" aria-live="polite" hidden></output>
         <span id="revision"></span>
@@ -69,9 +70,10 @@
               <label id="token-altitude">Altitude · ft<input name="z" type="number" step="any" required></label>
             </div>
           </fieldset>
-          <div class="two">
+          <div class="three">
             <label>Width · sq<input name="w" type="number" min=".001" step="any" required></label>
             <label>Depth · sq<input name="h" type="number" min=".001" step="any" required></label>
+            <label>Height · ft<input name="height_ft" type="number" min="0" max="100000" step="any" placeholder="1 square"></label>
           </div>
           <label id="token-support">Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option></select></label>
           <fieldset id="token-combat"><legend>Combat stats</legend>

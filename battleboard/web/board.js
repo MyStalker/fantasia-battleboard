@@ -2,7 +2,7 @@ import {renderBoard} from "./renderer.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
-import {drawSideView, sideBounds, sideMarkers} from "./side-view.js";
+import {drawSideView, sideBounds, sideMarkers, sidePoint, sideSupport} from "./side-view.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -15,7 +15,7 @@ function placeAxis(value, delta, size, limit, center, snap) {
 }
 
 export class Board {
-  constructor(canvas, {select, move, artChanged, measured, rangeMeasured, placeEffect}) {
+  constructor(canvas, {select, move, artChanged, measured, rangeMeasured, placeEffect, placeToken, sideDetails}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.select = select;
@@ -24,6 +24,8 @@ export class Board {
     this.measured = measured;
     this.rangeMeasured = rangeMeasured;
     this.placeEffect = placeEffect;
+    this.placeToken = placeToken;
+    this.sideDetails = sideDetails;
     this.effectOptions = null;
     this.ruler = [];
     this.rangeTokens = [];
@@ -41,7 +43,7 @@ export class Board {
     canvas.addEventListener("pointermove", (event) => this.drag(event));
     canvas.addEventListener("pointerleave", () => {
       this.hoverPoint = null;
-      if (this.hoveredToken || this.measureMode === "burst") this.draw();
+      if (this.side || this.hoveredToken || this.measureMode === "burst") this.draw();
     });
     canvas.addEventListener("pointerup", (event) => this.end(event, true));
     canvas.addEventListener("pointercancel", (event) => this.end(event, false));
@@ -128,12 +130,39 @@ export class Board {
   effectsForView(view) {
     const settings = this.effectOptions;
     const effects = (this.state.effects ?? []).map((effect) =>
-      effect.id === settings?.id ? {x: effect.x, y: effect.y, ...settings} : effect);
+      ({...(effect.id === settings?.id ? {x: effect.x, y: effect.y, ...settings} : effect),
+        ...this.dragPosition("effect", effect.id)}));
     if (this.measureMode === "burst" && !this.pointer && this.hoverPoint && settings) {
-      const origin = burstOrigin(this.hoverPoint, view);
+      const origin = this.effectOrigin(this.hoverPoint, view);
       if (origin) effects.push({...settings, ...origin});
     }
     return effects;
+  }
+
+  effectOrigin(point, view) {
+    if (!this.side) return burstOrigin(point, view);
+    const {feet_per_square: scale} = this.state.arena;
+    const {x, z} = sidePoint(point, view, scale);
+    if (x < 0 || x > view.columns) return null;
+    return {x: Math.round(x), y: Math.round(this.sideDepth),
+      ...(this.effectOptions?.center_z_ft !== undefined && {center_z_ft: this.sideElevation(z)})};
+  }
+
+  sideElevation(z, snap = true) {
+    const scale = this.state.arena.feet_per_square;
+    const value = snap ? Math.round(z / scale) * scale : z;
+    return clamp(Math.round(value * 1000) / 1000, -100000, 100000);
+  }
+
+  sideTarget(point, view) {
+    const scale = this.state.arena.feet_per_square;
+    const {x, z} = sidePoint(point, view, scale);
+    const effect = this.effectsForView(view).findLast((item) => item.id &&
+      Math.abs(item.x - x) * view.unit <= 9 && Math.abs((item.center_z_ft ?? 0) - z) * view.unit / scale <= 9);
+    if (effect) return {kind: "effect", target: effect};
+    const marker = sideMarkers(this.orderedTokens(), view, scale).findLast(({x, y, width, height}) =>
+      Math.abs(point.x - x) <= Math.max(6, width / 2) && Math.abs(point.y - y) <= Math.max(6, height / 2));
+    return marker ? {kind: "token", target: marker.token} : {};
   }
 
   changeZoom(factor, anchor) {
@@ -161,8 +190,19 @@ export class Board {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const arena = this.state.arena;
     if (this.side) {
+      const tokens = this.orderedTokens().map((token) => ({...token, ...this.dragPosition("token", token.id)}));
+      const hovering = this.hoverPoint && !this.pointer && !this.measureMode ? this.sideTarget(this.hoverPoint, view).target : null;
+      const source = tokens.find(({id}) => id === (this.pointer?.kind === "token" ? this.pointer.target.id : hovering?.id));
+      const reach = source && source.kind !== "object" && !source.out_of_combat ? source : null;
+      const effects = this.effectsForView(view);
+      const reachable = new Set(), highlighted = new Set();
+      for (const token of tokens) {
+        if (reach && reach.id !== token.id && rangeIsWithinReach(reach, measureRange(reach, token, arena), arena)) reachable.add(token.id);
+        if (effects.some((effect) => effect.highlight_tokens !== false && touchesBurst(token, effect, arena.feet_per_square))) highlighted.add(token.id);
+      }
       drawSideView(ctx, this.state, view, {image: (id) => this.image(id), grid: this.grid,
-        tokens: this.orderedTokens(), selected: this.selected});
+        tokens, selected: this.selected, effects, reach, reachable, highlighted});
+      this.sideDetails(tokens.find(({id}) => id === this.selected));
       return;
     }
     const [source, target] = this.rangeTokens.map((id) => this.state.tokens.find((token) => token.id === id));
@@ -272,16 +312,16 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
-    if (this.side && !event.altKey) {
-      const marker = sideMarkers(this.orderedTokens(), view, this.state.arena.feet_per_square)
-        .findLast(({x, y, size}) => Math.abs(start.x - x) <= size / 2 && Math.abs(start.y - y) <= size / 2);
-      if (marker) {
-        this.select("token", marker.token.id);
-        return;
+    if (this.side && this.placeTokenKind && !event.altKey) {
+      const {x, z} = sidePoint(start, view, this.state.arena.feet_per_square);
+      if (x >= 0 && x <= view.columns) {
+        this.placeToken(this.placeTokenKind, {x: clamp(Math.floor(x) + .5, .5, view.columns - .5),
+          y: clamp(this.sideDepth, .5, this.state.arena.height_squares - .5), absolute_z_ft: this.sideElevation(z)});
       }
+      return;
     }
     if (this.measureMode === "burst" && !event.altKey) {
-      const origin = burstOrigin(start, view);
+      const origin = this.effectOrigin(start, view);
       if (origin) this.placeEffect(origin);
       return;
     }
@@ -299,8 +339,8 @@ export class Board {
       this.chooseRangeToken(this.tokenAt(start, view)?.id);
       return;
     }
-    const {kind, target} = event.altKey || this.side ? {} : this.targetAt(start, view);
-    if (target) this.select(kind, target.id);
+    const {kind, target} = event.altKey ? {} : this.side ? this.sideTarget(start, view) : this.targetAt(start, view);
+    if (target && kind !== "effect") this.select(kind, target.id);
     this.pointer = {id: event.pointerId, start, pan: {...this.pan}, kind, target, view,
       revision: this.state.revision, position: null};
     this.canvas.setPointerCapture(event.pointerId);
@@ -310,9 +350,9 @@ export class Board {
   drag(event) {
     const pointer = this.pointer;
     if (!pointer) {
-      if (!this.state || this.side || this.measureMode === "ruler" || event.pointerType === "touch") return;
+      if (!this.state || this.measureMode === "ruler" || event.pointerType === "touch") return;
       this.hoverPoint = this.point(event);
-      if (this.measureMode === "burst") {
+      if (this.side || this.measureMode === "burst") {
         this.draw();
         return;
       }
@@ -330,7 +370,23 @@ export class Board {
     if (!pointer.active && Math.hypot(dx, dy) < 3) return;
     pointer.active = true;
     this.canvas.classList.add("dragging");
-    if (pointer.target) {
+    if (pointer.target && this.side) {
+      const {kind, target, view} = pointer;
+      const scale = this.state.arena.feet_per_square;
+      if (kind === "effect") {
+        pointer.position = {x: clamp(Math.round(target.x + dx / view.unit), 0, view.columns),
+          ...(target.center_z_ft !== undefined && {center_z_ft: dy === 0 ? target.center_z_ft
+            : this.sideElevation(target.center_z_ft - dy / view.unit * scale)})};
+      } else {
+        const x = dx === 0 ? target.x
+          : placeAxis(target.x, dx / view.unit, target.footprint.w, view.columns, true, this.snap.token);
+        const absolute_z_ft = dy === 0 ? target.absolute_z_ft
+          : this.sideElevation(target.absolute_z_ft - dy / view.unit * scale, this.snap.token);
+        const support = x === target.x && absolute_z_ft === target.absolute_z_ft ? target.support
+          : sideSupport({...target, x, absolute_z_ft}, this.state.terrain);
+        pointer.position = {x, y: target.y, absolute_z_ft, support};
+      }
+    } else if (pointer.target) {
       const {kind, target, view} = pointer;
       const center = kind === "token";
       const width = center ? target.footprint.w : target.width;
@@ -364,7 +420,7 @@ export class Board {
     this.hoverPoint = commit && event.pointerType !== "touch" ? this.point(event) : null;
     if (!commit && !pointer.target) this.pan = pointer.pan;
     const {position, target, kind, revision} = pointer;
-    if (commit && position && (position.x !== target.x || position.y !== target.y)) {
+    if (commit && position && Object.entries(position).some(([field, value]) => value !== target[field])) {
       this.move(kind, target, position, revision);
     }
     this.draw();
