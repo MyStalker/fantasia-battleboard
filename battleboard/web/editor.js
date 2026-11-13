@@ -1079,6 +1079,21 @@ element("clear-hypothetical").addEventListener("click", async () => {
   }
 });
 
+// Used by the local headless renderer for the same revision and burst returned to chat.
+export async function captureHypothetical(revision, effect) {
+  if (state?.revision !== revision || !board.hypothetical ||
+      Object.keys(effect).some(key => effect[key] !== board.hypothetical[key])) {
+    throw new Error("The board or preview changed before capture.");
+  }
+  await Promise.all([...board.artwork.values()].map(image => image.decode().catch(() => {})));
+  if (state.revision !== revision || !board.hypothetical ||
+      Object.keys(effect).some(key => effect[key] !== board.hypothetical[key])) {
+    throw new Error("The board or preview changed before capture.");
+  }
+  board.draw();
+  return board.canvas.toDataURL("image/jpeg", 0.86).split(",")[1];
+}
+
 const restorePngFile = element("restore-png-file");
 element("restore-png").addEventListener("click", () => restorePngFile.click());
 restorePngFile.addEventListener("change", async () => {

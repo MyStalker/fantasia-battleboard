@@ -17,6 +17,7 @@ from battleboard.engine import EncounterEngine
 from battleboard.images import Artwork
 from battleboard.move_bridge import BridgeError, MoveBridge, open_bridge_key, read_bridge_key
 from battleboard.presets import Presets
+from battleboard.remote_mcp import McpSession, PREVIEW_URI, RemoteBridge
 from battleboard.storage import SaveError
 from test_editor import png
 
@@ -135,19 +136,39 @@ class MoveBridgeTests(unittest.TestCase):
         code, raw = self.call(self.editor, "GET", route + "api/art?id=" + portrait)
         self.assertEqual((200, png(b"red")), (code, raw))
 
+    def test_remote_hypothetical_returns_image_and_registers_chat_widget(self):
+        session = McpSession(RemoteBridge(self.client.server_port, self.auth["Authorization"].split()[1],
+                                          self.state["encounter_id"]))
+        session.handle("initialize", {"protocolVersion": "2025-11-25"})
+        tools = session.handle("tools/list", {})["tools"]
+        preview = next(tool for tool in tools if tool["name"] == "preview_burst")
+        self.assertEqual(PREVIEW_URI, preview["_meta"]["ui"]["resourceUri"])
+        widget, = session.handle("resources/read", {"uri": PREVIEW_URI})["contents"]
+        self.assertIn("ui/notifications/tool-result", widget["text"])
+        call = {"name": "preview_burst", "arguments": {"radius_ft": 20, "token_id": "scout"}}
+        with patch("battleboard.remote_mcp.render_board", return_value=({}, b"image")) as render:
+            result = session.handle("tools/call", call)
+        self.assertEqual("scout", result["structuredContent"]["hits"][0]["id"])
+        self.assertEqual({"type": "image", "mimeType": "image/jpeg", "data": "aW1hZ2U="}, result["content"][1])
+        self.assertEqual(result["structuredContent"]["effect"], render.call_args.kwargs["hypothetical"])
+        with patch("battleboard.remote_mcp.render_board", side_effect=OSError):
+            fallback = session.handle("tools/call", call)
+        self.assertIn("image_error", fallback["structuredContent"])
+        self.assertEqual(result["structuredContent"]["hits"], fallback["structuredContent"]["hits"])
+
     def test_remote_hypothetical_appears_and_clears_without_saving(self):
         def remote(tool_name, **arguments):
             return self.remote_messages([{"id": 2, "method": "tools/call",
                                           "params": {"name": tool_name, "arguments": arguments}}])[2]["result"]
 
         saved = self.path.read_bytes()
-        hit = remote("preview_burst", token_id="scout", radius_ft=20)["structuredContent"]
+        hit = remote("preview_burst", token_id="scout", radius_ft=20, include_image=False)["structuredContent"]
         self.assertEqual(["scout"], [token["id"] for token in hit["hits"]])
         self.assertEqual(0, hit["revision"])
         _, view = self.call(self.editor, "GET", "/api/state?after_revision=0", self.dm)
         self.assertEqual(hit, view["hypothetical"])
         self.assertTrue(remote("preview_burst", token_id="missing", radius_ft=20)["isError"])
-        other = remote("preview_burst", token_id="wyvern", radius_ft=20)["structuredContent"]
+        other = remote("preview_burst", token_id="wyvern", radius_ft=20, include_image=False)["structuredContent"]
         self.assertEqual(30, other["effect"]["center_z_ft"])
         self.assertTrue(remote("clear_hypothetical")["structuredContent"]["cleared"])
         _, view = self.call(self.editor, "GET", "/api/state?after_revision=0", self.dm)

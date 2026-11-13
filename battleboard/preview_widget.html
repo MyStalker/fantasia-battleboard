@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battleboard preview</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; color: #e4f0ee; background: #152126 }
+  figure { margin: 0 }
+  img { display: block; width: 100%; height: auto }
+  img[hidden] { display: none }
+  figcaption { padding: .7rem 1rem; overflow-wrap: anywhere }
+</style>
+<figure>
+  <img id="board" alt="Live DM battlefield with the hypothetical burst and highlighted targets" hidden>
+  <figcaption id="status" role="status">Loading Battleboard preview…</figcaption>
+</figure>
+<script>
+  const board = document.getElementById("board");
+  const status = document.getElementById("status");
+  function notify(method, params) {
+    parent.postMessage({jsonrpc: "2.0", method, params}, "*");
+  }
+  function render(result) {
+    const picture = result?.content?.find(item => item.type === "image" && item.mimeType === "image/jpeg");
+    const summary = result?.structuredContent;
+    const hits = summary?.hits?.map(token => token.name).join(", ");
+    if (picture) {
+      board.src = "data:image/jpeg;base64," + picture.data;
+      board.hidden = false;
+    } else {
+      board.hidden = true;
+    }
+    status.textContent = summary?.image_error || (hits ? "In range: " + hits :
+      summary ? "No tokens in range." : "Battleboard preview unavailable.");
+    requestAnimationFrame(() => notify("ui/notifications/size-changed", {height: document.body.scrollHeight}));
+  }
+  board.addEventListener("load", () => notify("ui/notifications/size-changed", {height: document.body.scrollHeight}));
+  addEventListener("message", ({source, data}) => {
+    if (source !== parent || data?.jsonrpc !== "2.0") return;
+    if (data.id === 1 && data.result) notify("ui/notifications/initialized", {});
+    if (data.method === "ui/notifications/tool-result") render(data.params);
+  });
+  parent.postMessage({jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {
+    appInfo: {name: "battleboard-preview", version: "1.0.0"},
+    appCapabilities: {}, protocolVersion: "2026-01-26"
+  }}, "*");
+</script>
+</html>

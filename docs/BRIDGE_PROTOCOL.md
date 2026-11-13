@@ -55,7 +55,8 @@ ChatGPT can call `list_saved_presets`, `export_saved_preset`, and `import_saved_
 pass the preset ID and optional X/Y coordinates. Encounter imports return a link to a separate copy.
 The tunnel stays attached to the opted-in encounter.
 
-`preview_burst` draws a temporary effect and returns the contacted tokens. For a fireball, supply a 20-foot
+`preview_burst` draws a temporary effect and returns a DM board screenshot with the contacted tokens.
+For chat usage and a short Project instruction, see [Fantasia Battleboard in ChatGPT](CHATGPT_BATTLEBOARD.md). For a fireball, supply a 20-foot
 radius and the target token ID. The center uses the nearest grid intersection and the target's altitude.
 Contact uses the board's footprint and elevation rules. It does not apply damage, saves, or cover rules.
 A new preview replaces the current one. `clear_hypothetical` removes it. Committed edits also clear it.
