@@ -7,7 +7,7 @@ from . import schema
 from .initiative import initiative_order
 from .hypothetical import burst_preview
 from .operations import apply_operation, validate_envelope
-from .recap import boundary, combat_frames, turn_key
+from .recap import advances_turn, boundary, combat_frames, player_id, turn_key
 from .schema import ValidationError
 from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_digest
 
@@ -122,7 +122,9 @@ class EncounterEngine:
                     "set_combat", "set_token_properties", "remove_token") else None
                 kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]"))
                 if before is not None and turn_key(before) != turn_key(candidate):
-                    candidate.pop("movement", None)
+                    _, outgoing = turn_key(before)
+                    if outgoing is not None and outgoing == player_id(before) and advances_turn(before, candidate):
+                        candidate.pop("movement", None)
                     frame = boundary(before, candidate, current["revision"] + 1)
                     if frame is not None:
                         frames.append(frame)

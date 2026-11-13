@@ -196,7 +196,10 @@ class EditorTests(unittest.TestCase):
         self.assertNotIn("movement", self.state)
         self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
                     "properties": {"hp": {"current": 13, "max": 18}}})
+        self.apply({"type": "move_token", "token_id": "wyvern",
+                    "position": {"x": 11.5, "y": 9.5, "z_ft": 30}})
         combat(2, "scout")
+        self.assertEqual("wyvern", self.state["movement"][-1]["token_id"])
         summary = recap()
         self.assertEqual({"from_start": True, "rounds": [{"turns": 2, "finished": True},
                                                         {"turns": 1, "finished": False}]}, summary)
