@@ -199,11 +199,13 @@ def validate_arena(arena, assets):
 
 
 def validate_effect(effect, path, arena):
-    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens"})
+    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft"})
     identifier(effect["id"], f"{path}.id")
     integer(effect["x"], f"{path}.x", 0, arena["width_squares"])
     integer(effect["y"], f"{path}.y", 0, arena["height_squares"])
     number(effect["radius_ft"], f"{path}.radius_ft", 0.001, 2 * MAX_SQUARES**2)
+    if "center_z_ft" in effect:
+        number(effect["center_z_ft"], f"{path}.center_z_ft", -MAX_ELEVATION, MAX_ELEVATION)
     if type(effect.get("highlight_tokens", True)) is not bool:
         raise ValidationError(f"{path}.highlight_tokens: expected a boolean")
 

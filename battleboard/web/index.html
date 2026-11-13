@@ -158,6 +158,8 @@
         <label class="sr-only" for="effect-list">Selected effect</label>
         <select id="effect-list"><option value="">New burst</option></select>
         <form id="effect-form">
+          <label>Shape<select name="shape"><option value="flat">Flat burst</option><option value="sphere">Sphere</option></select></label>
+          <label id="effect-elevation" hidden>Center elevation · ft<input name="center_z_ft" type="number" value="0" min="-100000" max="100000" step="any" required disabled></label>
           <label>Radius · ft<input name="radius_ft" type="number" value="20" min=".001" max="200000000" step="any" required></label>
           <label class="toggle"><input name="highlight_tokens" type="checkbox" checked> Highlight touched tokens</label>
           <div class="row">

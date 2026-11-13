@@ -6,6 +6,21 @@ export function movementSquares(straight, diagonals) {
   return straight + diagonals + Math.floor(diagonals / 2);
 }
 
+export function spatialDistance(dx, dy, elevation, scale) {
+  const verticalSquares = Math.abs(elevation) / scale;
+  const whole = Math.floor(verticalSquares);
+  const fraction = verticalSquares - whole;
+
+  // A step along two or three axes is one diagonal under the Battleboard grid rule.
+  const gridCost = (dz) => {
+    const [longest, middle] = [dx, dy, dz].sort((a, b) => b - a);
+    return movementSquares(longest - middle, middle);
+  };
+  const lower = gridCost(whole);
+  if (fraction === 0) return lower * scale;
+  return (lower + fraction * (gridCost(whole + 1) - lower)) * scale;
+}
+
 export function measurePath(points, feetPerSquare) {
   let diagonals = 0, straight = 0, squares = 0;
   const segments = [];

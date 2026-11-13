@@ -121,7 +121,7 @@ class EditorTests(unittest.TestCase):
         effect = {"id": "burst", "x": 6, "y": 7, "radius_ft": 20}
         self.apply({"type": "put_effect", "effect": effect})
         self.assertEqual([effect], self.state["effects"])
-        updated = {**effect, "highlight_tokens": False}
+        updated = {**effect, "highlight_tokens": False, "center_z_ft": -7.5}
         self.apply({"type": "put_effect", "effect": updated})
         self.assertEqual([updated], EncounterEngine.open(self.path).snapshot()["effects"])
         code, preview = self.json_request("POST", "/api/player-preview", {
@@ -136,10 +136,14 @@ class EditorTests(unittest.TestCase):
         })
         self.assertEqual(200, code)
         self.assertEqual([updated], undo["state"]["effects"])
+        self.state = undo["state"]
+        self.apply({"type": "put_effect", "effect": effect})
+        self.assertEqual([effect], EncounterEngine.open(self.path).snapshot()["effects"])
 
     def test_invalid_burst_placement_leaves_the_encounter_intact(self):
         effect = {"id": "burst", "x": 6, "y": 7, "radius_ft": 20}
-        for invalid in ({"x": 6.5}, {"y": 14}, {"radius_ft": 0}, {"highlight_tokens": "false"}):
+        for invalid in ({"x": 6.5}, {"y": 14}, {"radius_ft": 0}, {"highlight_tokens": "false"},
+                        {"center_z_ft": True}, {"center_z_ft": None}, {"center_z_ft": -100001}):
             code, _ = self.commands({"type": "put_effect", "effect": {**effect, **invalid}})
             self.assertEqual(422, code)
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
