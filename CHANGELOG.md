@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased - Reusable scenes and effect previews
+
+- Browse, export and import named token and encounter presets with artwork.
+- Preview and clear hypothetical bursts from ChatGPT without changing saved state.
+
 ## Unreleased - Tactical PNG recovery
 
 - Embed a tactical save in every exported PNG, including recap frames, and recover it as a separate encounter.

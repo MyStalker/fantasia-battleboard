@@ -16,6 +16,7 @@ from battleboard.editor import BridgeServer, EditorServer, demo_encounter
 from battleboard.engine import EncounterEngine
 from battleboard.images import Artwork
 from battleboard.move_bridge import BridgeError, MoveBridge, open_bridge_key, read_bridge_key
+from battleboard.presets import Presets
 from battleboard.storage import SaveError
 from test_editor import png
 
@@ -35,7 +36,7 @@ class MoveBridgeTests(unittest.TestCase):
         self.path = Path(directory.name) / "encounter.json"
         self.engine = EncounterEngine.create(self.path, demo_encounter())
         self.artwork = Artwork(self.path.with_name(self.path.name + ".assets"))
-        self.bridge = MoveBridge(self.engine, self.artwork)
+        self.bridge = MoveBridge(self.engine, self.artwork, presets=Presets(self.path))
         self.key_path = self.path.with_name("move.bridge-key")
         key = open_bridge_key(self.key_path)
         self.client = self.serve(BridgeServer(0, self.bridge, key))
@@ -104,6 +105,56 @@ class MoveBridgeTests(unittest.TestCase):
         )
         return {message["id"]: message for message in map(json.loads, result.stdout.splitlines())}
 
+    def test_remote_presets_round_trip_stats_artwork_and_encounter(self):
+        def remote(tool_name, **arguments):
+            result = self.remote_messages([{"id": 2, "method": "tools/call",
+                                           "params": {"name": tool_name, "arguments": arguments}}])[2]["result"]
+            self.assertFalse(result.get("isError"), result)
+            return result["structuredContent"]
+
+        portrait, art = self.artwork.save(png(b"red"), "portrait")
+        self.engine.submit({"encounter_id": self.state["encounter_id"], "expected_revision": 0,
+                            "request_id": str(uuid4()), "operations": [
+            {"type": "put_asset", "asset_id": portrait, "asset": art},
+            {"type": "set_token_properties", "token_id": "scout", "properties": {"portrait_asset_id": portrait}},
+        ]})
+        token = remote("export_saved_preset", kind="token", token_id="scout", folder="Allies")
+        self.assertEqual(["Allies"], remote("list_saved_presets", kind="token")["folders"])
+        self.assertEqual([token], remote("list_saved_presets", kind="token", folder="Allies")["entries"])
+        loaded = remote("import_saved_preset", kind="token", folder="Allies", id=token["id"], x=2.5, y=3.5)
+        clone = self.engine.snapshot()["tokens"][-1]
+        self.assertEqual((loaded["token_id"], 2.5, 3.5, {"current": 18, "max": 18}, portrait),
+                         (clone["id"], clone["x"], clone["y"], clone["hp"], clone["portrait_asset_id"]))
+        scene = remote("export_saved_preset", kind="encounter", name="Forest ambush")
+        result = remote("import_saved_preset", kind="encounter", id=scene["id"])
+        route = "/recovered/" + result["url"].split("/recovered/", 1)[1]
+        code, copied = self.call(self.editor, "GET", route + "api/state")
+        self.assertEqual(200, code)
+        self.assertEqual(4, len(copied["state"]["tokens"]))
+        self.assertNotEqual(self.state["encounter_id"], copied["state"]["encounter_id"])
+        code, raw = self.call(self.editor, "GET", route + "api/art?id=" + portrait)
+        self.assertEqual((200, png(b"red")), (code, raw))
+
+    def test_remote_hypothetical_appears_and_clears_without_saving(self):
+        def remote(tool_name, **arguments):
+            return self.remote_messages([{"id": 2, "method": "tools/call",
+                                          "params": {"name": tool_name, "arguments": arguments}}])[2]["result"]
+
+        saved = self.path.read_bytes()
+        hit = remote("preview_burst", token_id="scout", radius_ft=20)["structuredContent"]
+        self.assertEqual(["scout"], [token["id"] for token in hit["hits"]])
+        self.assertEqual(0, hit["revision"])
+        _, view = self.call(self.editor, "GET", "/api/state?after_revision=0", self.dm)
+        self.assertEqual(hit, view["hypothetical"])
+        self.assertTrue(remote("preview_burst", token_id="missing", radius_ft=20)["isError"])
+        other = remote("preview_burst", token_id="wyvern", radius_ft=20)["structuredContent"]
+        self.assertEqual(30, other["effect"]["center_z_ft"])
+        self.assertTrue(remote("clear_hypothetical")["structuredContent"]["cleared"])
+        _, view = self.call(self.editor, "GET", "/api/state?after_revision=0", self.dm)
+        self.assertIsNone(view["hypothetical"])
+        self.assertEqual(saved, self.path.read_bytes())
+        self.assertEqual([], self.engine.history())
+
     def test_remote_mcp_measures_projectile_distance_without_editing(self):
         arguments = {"source_token_id": "scout", "target_token_id": "wyvern"}
         message = {"id": 2, "method": "tools/call", "params": {"name": "measure_range", "arguments": arguments}}
@@ -128,7 +179,9 @@ class MoveBridgeTests(unittest.TestCase):
         ])
         self.assertEqual("2025-11-25", results[1]["result"]["protocolVersion"])
         self.assertEqual({"read_board", "measure_range", "apply_move", "set_token_kind", "place_object",
-                          "set_object_name_hidden", "set_token_out_of_combat", "export_combat_recap", "edit_status"},
+                          "set_object_name_hidden", "set_token_out_of_combat", "export_combat_recap", "edit_status",
+                          "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
+                          "clear_hypothetical"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])

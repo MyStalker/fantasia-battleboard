@@ -103,7 +103,16 @@ async function request(path, body, contentType = "application/json") {
   return data;
 }
 
+function showHypothetical(preview) {
+  const output = element("hypothetical-status");
+  board.hypothetical = preview?.effect ?? null;
+  output.hidden = element("clear-hypothetical").hidden = !preview;
+  output.textContent = preview
+    ? `Hypothetical · ${preview.hits.map(({name}) => name).join(", ") || "No tokens in range"}` : "";
+}
+
 function acceptEditorView(view) {
+  showHypothetical(view.hypothetical);
   state = view.state;
   undoCount = view.undo_count;
   redoCount = view.redo_count;
@@ -977,6 +986,99 @@ element("fit").addEventListener("click", () => board.fit());
 element("zoom-in").addEventListener("click", () => board.changeZoom(1.25));
 element("zoom-out").addEventListener("click", () => board.changeZoom(.8));
 
+const presetsDialog = element("presets-dialog");
+const presetKind = element("preset-kind");
+const presetFolder = element("preset-folder");
+const presetItem = element("preset-item");
+const presetStatus = element("preset-status");
+const loadPreset = element("load-preset");
+const savePreset = element("save-preset");
+const presetLink = element("open-preset-copy");
+let presetGeneration = 0;
+
+function presetRequest(action, args = {}) {
+  return request("/api/presets/" + action, {kind: presetKind.value, folder: presetFolder.value, ...args});
+}
+
+async function browsePresets(folder = presetFolder.value) {
+  const generation = ++presetGeneration;
+  const kind = presetKind.value;
+  loadPreset.disabled = savePreset.disabled = true;
+  savePreset.textContent = kind === "token" ? "Export selected token" : "Export encounter";
+  try {
+    const {folders, entries} = await presetRequest("list", {folder});
+    if (generation !== presetGeneration) return;
+    presetFolder.replaceChildren(new Option("Root folder", ""), ...folders.map(name => new Option(name, name)));
+    presetFolder.value = folder;
+    presetItem.replaceChildren(...entries.map(({name, id}) => new Option(name, id)));
+    loadPreset.disabled = !entries.length;
+    savePreset.disabled = kind === "token" && !selectedToken;
+    presetStatus.textContent = entries.length ? "" : "This folder is empty.";
+  } catch (error) {
+    if (generation === presetGeneration) presetStatus.textContent = error.message;
+  }
+}
+
+element("open-presets").addEventListener("click", () => {
+  if (!state || busy) return;
+  presetLink.hidden = true;
+  presetsDialog.showModal();
+  browsePresets("");
+});
+element("close-presets").addEventListener("click", () => presetsDialog.close());
+presetKind.addEventListener("change", () => browsePresets(""));
+presetFolder.addEventListener("change", () => browsePresets());
+savePreset.addEventListener("click", async () => {
+  savePreset.disabled = true;
+  const name = element("preset-name").value.trim();
+  const folder = element("preset-target").value.trim() || presetFolder.value;
+  try {
+    const saved = await presetRequest("save", {folder, ...(name && {name}),
+      ...(presetKind.value === "token" && {token_id: selectedToken})});
+    await browsePresets(folder);
+    presetItem.value = saved.id;
+    presetStatus.textContent = `Saved ${saved.name}.`;
+  } catch (error) {
+    presetStatus.textContent = error.message;
+    savePreset.disabled = false;
+  }
+});
+loadPreset.addEventListener("click", async () => {
+  loadPreset.disabled = true;
+  presetLink.hidden = true;
+  const token = presetKind.value === "token";
+  try {
+    const loaded = await presetRequest("load", {id: presetItem.value, ...(token && {expected_revision: state.revision})});
+    if (token) {
+      const latest = await request("/api/state");
+      acceptEditorView(latest);
+      selectedToken = loaded.token_id;
+      showPanel("tokens");
+      render();
+      presetsDialog.close();
+      status(`Placed ${loaded.name} at the center of the board.`);
+    } else {
+      presetLink.href = loaded.url;
+      presetLink.hidden = false;
+      presetStatus.textContent = "Imported an editable copy.";
+    }
+  } catch (error) {
+    presetStatus.textContent = error.message;
+  } finally {
+    loadPreset.disabled = !presetItem.value;
+  }
+});
+
+element("clear-hypothetical").addEventListener("click", async () => {
+  try {
+    await request("/api/hypothetical", {clear: true});
+    showHypothetical(null);
+    board.draw();
+  } catch (error) {
+    status(error.message, true);
+  }
+});
+
 const restorePngFile = element("restore-png-file");
 element("restore-png").addEventListener("click", () => restorePngFile.click());
 restorePngFile.addEventListener("change", async () => {
@@ -1139,7 +1241,7 @@ playerDialog.addEventListener("close", () => {
 
 function canSync() {
   return state && !document.hidden && !busy && !draft && !board.pointer &&
-    !historyDialog.open && !playerDialog.open &&
+    !historyDialog.open && !playerDialog.open && !presetsDialog.open &&
     !document.activeElement?.matches("form :is(input, select, textarea)");
 }
 
@@ -1155,6 +1257,12 @@ async function syncBoard() {
       acceptEditorView(latest);
       render();
       status("Board updated");
+    } else {
+      const effect = latest.hypothetical?.effect ?? null;
+      if (JSON.stringify(effect) !== JSON.stringify(board.hypothetical)) {
+        showHypothetical(latest.hypothetical);
+        board.draw();
+      }
     }
   } catch {
     // Keep the current board visible and retry when the editor is available.

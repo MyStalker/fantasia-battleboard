@@ -57,7 +57,7 @@ RECAP_ARGUMENTS = {
 }
 
 
-def tool(name, description, properties, *, read_only, optional=()):
+def tool(name, description, properties, *, read_only, optional=(), idempotent=True):
     return {
         "name": name,
         "description": description,
@@ -66,12 +66,40 @@ def tool(name, description, properties, *, read_only, optional=()):
             "additionalProperties": False,
         },
         "annotations": {
-            "readOnlyHint": read_only, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False,
+            "readOnlyHint": read_only, "destructiveHint": False, "idempotentHint": idempotent, "openWorldHint": False,
         },
     }
 
 
+PRESET_KIND = {"type": "string", "enum": ["token", "encounter"]}
+PRESET_FOLDER = {"type": "string", "description": "Folder name from list_saved_presets. Omit for the root folder."}
+PRESET_ARGUMENTS = {"kind": PRESET_KIND, "folder": PRESET_FOLDER}
+PRESET_TOOLS = {
+    "list_saved_presets": "/bridge/presets/list",
+    "export_saved_preset": "/bridge/presets/save",
+    "import_saved_preset": "/bridge/presets/load",
+    "preview_burst": "/bridge/hypothetical",
+    "clear_hypothetical": "/bridge/hypothetical",
+}
+
+
 TOOLS = [
+    tool("list_saved_presets", "Browse saved Battleboard token or encounter folders and find exact preset IDs.",
+         PRESET_ARGUMENTS, read_only=True, optional=("folder",)),
+    tool("export_saved_preset", "Save a token with stats and portrait, or the current encounter with artwork. "
+         "Give a token_id for a token, a name for an encounter, and optionally a folder.",
+         {**PRESET_ARGUMENTS, "token_id": TOKEN_ARGUMENTS["token_id"], "name": {"type": "string"}},
+         read_only=False, optional=("folder", "token_id", "name"), idempotent=False),
+    tool("import_saved_preset", "Import a saved token by ID into the current board. Specify x and y in squares, "
+         "or omit them to place it at center. An encounter import creates a separate editable copy and returns its URL.",
+         {**PRESET_ARGUMENTS, "id": {"type": "string"}, "x": COORDINATE, "y": COORDINATE,
+          "z_ft": {"type": "number"}}, read_only=False, optional=("folder", "x", "y", "z_ft"), idempotent=False),
+    tool("preview_burst", "Show a temporary burst on the DM board and list contacted tokens. For a fireball, use a "
+         "20-foot spherical burst. Specify a token ID or grid-intersection x and y. Replaces the previous preview.",
+         {"radius_ft": {"type": "number"}, "token_id": TOKEN_ARGUMENTS["token_id"], "x": COORDINATE, "y": COORDINATE,
+          "center_z_ft": {"type": "number"}, "spherical": {"type": "boolean"}}, read_only=False,
+         optional=("token_id", "x", "y", "center_z_ft", "spherical")),
+    tool("clear_hypothetical", "Remove the temporary effect preview from the DM board.", {}, read_only=False),
     tool("read_board", "Read token IDs, positions, combat status, board dimensions and recent movement costs for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
     tool("measure_range", "Measure 3D projectile range in feet between two token bases, including elevation. "
@@ -115,6 +143,23 @@ class RemoteBridge:
         return state
 
     def call(self, name, arguments):
+        if name in PRESET_TOOLS:
+            if not isinstance(arguments, dict):
+                raise schema.ValidationError("Expected an argument object")
+            state = self.board()
+            if name == "clear_hypothetical":
+                schema.fields(arguments, "arguments", set())
+                arguments = {"clear": True}
+            elif name == "preview_burst" and "clear" in arguments:
+                raise schema.ValidationError("Use clear_hypothetical to remove the preview")
+            elif name == "import_saved_preset" and arguments.get("kind") == "token":
+                arguments = {**arguments, "expected_revision": state["revision"]}
+            result = request(self.port, self.key, "POST", PRESET_TOOLS[name],
+                             {"encounter_id": self.encounter, "arguments": arguments})
+            if "url" in result:
+                port = self.editor_port or self.port - 1
+                result["url"] = f"http://127.0.0.1:{port}{result['url']}"
+            return result
         if name == "measure_range":
             schema.fields(arguments, "arguments", RANGE_ARGUMENTS.keys())
             for key in RANGE_ARGUMENTS:

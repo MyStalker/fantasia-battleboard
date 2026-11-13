@@ -5,6 +5,7 @@ from threading import RLock
 
 from . import schema
 from .initiative import initiative_order
+from .hypothetical import burst_preview
 from .operations import apply_operation, validate_envelope
 from .recap import boundary, combat_frames
 from .schema import ValidationError
@@ -32,6 +33,7 @@ class EncounterEngine:
             "redo": [],
             "history": [],
         }
+        self._hypothetical = None
         self._store = None
         self._lock = RLock()
 
@@ -67,11 +69,18 @@ class EncounterEngine:
     def editor_view(self, after_revision=None):
         with self._lock:
             current = self._session["state"]
+            preview = {"hypothetical": deepcopy(self._hypothetical)}
             if after_revision == current["revision"]:
-                return {"unchanged": True}
-            return {"state": deepcopy(current), "undo_count": len(self._session["undo"]),
+                return {"unchanged": True, **preview}
+            return {**preview, "state": deepcopy(current), "undo_count": len(self._session["undo"]),
                     "redo_count": len(self._session["redo"]),
                     "initiative_order": [token["id"] for token in initiative_order(current)]}
+
+    def preview_effect(self, arguments):
+        with self._lock:
+            current = self._session["state"]
+            self._hypothetical = burst_preview(current, arguments) if arguments else None
+            return deepcopy(self._hypothetical) or {"cleared": True, "revision": current["revision"]}
 
     def history(self):
         with self._lock:
@@ -194,4 +203,5 @@ class EncounterEngine:
         if self._store is not None:
             self._store.commit(self._session, updated)
         self._session = updated
+        self._hypothetical = None
         return deepcopy(state)

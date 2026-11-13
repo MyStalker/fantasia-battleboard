@@ -19,6 +19,12 @@ def measure_range(source, target, arena):
     dy = _axis_gap(source, target, "y", "h", arena["height_squares"])
     scale = arena["feet_per_square"]
     elevation = target["absolute_z_ft"] - source["absolute_z_ft"]
+    distance = grid_distance(dx, dy, elevation, scale)
+    return {"projectile_ft": distance, "horizontal_ft": grid_distance(dx, dy, 0, scale),
+            "elevation_difference_ft": elevation}
+
+
+def grid_distance(dx, dy, elevation, scale):
     vertical = abs(elevation) / scale
     whole = floor(vertical)
 
@@ -27,6 +33,4 @@ def measure_range(source, target, arena):
         return longest + middle // 2
 
     lower = grid_cost(whole)
-    distance = lower + (vertical - whole) * (grid_cost(whole + 1) - lower)
-    return {"projectile_ft": distance * scale, "horizontal_ft": grid_cost(0) * scale,
-            "elevation_difference_ft": elevation}
+    return (lower + (vertical - whole) * (grid_cost(whole + 1) - lower)) * scale

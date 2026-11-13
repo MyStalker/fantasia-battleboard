@@ -16,6 +16,7 @@
       <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
       <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
       <button id="open-player" class="primary">Player preview</button>
+      <button id="open-presets" type="button">Saved tokens &amp; encounters</button>
       <button id="restore-png" type="button">Recover from PNG</button>
       <a id="open-recovered" href="/" target="_blank" rel="noopener" hidden>Open recovered encounter</a>
       <input id="restore-png-file" type="file" accept="image/png,.png" hidden>
@@ -45,6 +46,8 @@
         <span id="board-help" aria-live="polite">Drag to move. Hover a character for reach. Alt-drag to pan.</span>
         <output id="ruler-distance" aria-live="polite" hidden></output>
         <output id="range-distance" aria-live="polite" hidden></output>
+        <output id="hypothetical-status" aria-live="polite" hidden></output>
+        <button id="clear-hypothetical" type="button" hidden>Clear hypothetical</button>
         <span id="revision"></span>
         <output id="movement-recap" aria-live="polite" hidden></output>
         <span id="current-turn" aria-live="polite" hidden></span>
@@ -245,6 +248,25 @@
       <p id="initiative-status" role="status"></p>
     </aside>
   </main>
+  <dialog id="presets-dialog" aria-labelledby="presets-title">
+    <div class="player-header"><h2 id="presets-title">Saved tokens &amp; encounters</h2>
+      <button id="close-presets" type="button">Close</button></div>
+    <div class="row player-export-options">
+      <label>Type<select id="preset-kind"><option value="token">Tokens</option><option value="encounter">Encounters</option></select></label>
+      <label>Browse folder<select id="preset-folder"></select></label>
+      <label>Saved item<select id="preset-item"></select></label>
+    </div>
+    <div class="player-actions">
+      <button id="load-preset" type="button" disabled>Import selected</button>
+      <a id="open-preset-copy" target="_blank" rel="noopener" hidden>Open imported encounter</a>
+    </div>
+    <div class="row player-export-options">
+      <label>Save as<input id="preset-name" maxlength="160"></label>
+      <label>Export folder<input id="preset-target" maxlength="64" placeholder="Current folder"></label>
+    </div>
+    <div class="player-actions"><button id="save-preset" type="button">Export selected token</button></div>
+    <p id="preset-status" role="status"></p>
+  </dialog>
   <dialog id="player-dialog" aria-labelledby="player-title">
     <div class="player-header">
       <h2 id="player-title">Player preview</h2>
