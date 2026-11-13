@@ -13,6 +13,19 @@ def player_id(state):
     return next((token["id"] for token in state["tokens"] if token.get("player_character")), None)
 
 
+def advances_turn(before, after):
+    old_round, old_turn = turn_key(before)
+    new_round, new_turn = turn_key(after)
+    if old_round is None or old_turn is None:
+        return False
+    if new_round is None or new_round > old_round:
+        return True
+    if new_round != old_round:
+        return False
+    order = [token["id"] for token in initiative_order(before)]
+    return new_turn in order and (old_turn not in order or order.index(new_turn) > order.index(old_turn))
+
+
 def boundary(before, after, revision):
     old_round, old_turn = turn_key(before)
     new_round, new_turn = turn_key(after)
@@ -26,10 +39,7 @@ def boundary(before, after, revision):
     anchor = player_id(before)
     order = [token["id"] for token in initiative_order(before)]
     # Stepping back moves the initiative pointer without closing the round.
-    forward = new_round is None or new_round > old_round or (
-        new_round == old_round and new_turn in order and
-        (old_turn not in order or order.index(new_turn) > order.index(old_turn)))
-    closes_round = forward and (
+    closes_round = advances_turn(before, after) and (
         new_round is None or (new_turn == anchor if anchor in order else new_round != old_round))
     return {"revision": revision, "state": before, "closes_round": closes_round}
 

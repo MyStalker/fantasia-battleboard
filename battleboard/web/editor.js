@@ -490,6 +490,7 @@ function render() {
   const recap = element("movement-recap");
   const latestMove = state.movement?.at(-1);
   recap.hidden = !latestMove;
+  element("clear-trails").disabled = !latestMove;
   recap.textContent = latestMove ? movementText({...latestMove,
     name: tokens.find(({id}) => id === latestMove.token_id)?.name ?? "Token"}) : "";
   element("undo").disabled = !undoCount;
@@ -971,6 +972,7 @@ element("side-depth").addEventListener("input", (event) => {
 
 element("grid").addEventListener("change", (event) => { board.grid = event.target.checked; board.draw(); });
 element("show-trails").addEventListener("change", (event) => { board.showTrails = event.target.checked; board.draw(); });
+element("clear-trails").addEventListener("click", () => change([{type: "clear_movement"}], "Movement trails cleared"));
 for (const kind of ["token", "region"]) {
   const button = element("snap-" + kind);
   const preference = "battleboard.snap." + kind;
