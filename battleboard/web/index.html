@@ -22,6 +22,7 @@
       <div class="board-tools">
         <div class="board-size" id="board-size">Loading encounter</div>
         <div class="view-tools" aria-label="Map view">
+          <button id="side-view" type="button" aria-pressed="false" disabled>Side view</button>
           <button id="ruler" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Ruler</button>
           <button id="clear-ruler" type="button" hidden>Clear ruler</button>
           <button id="range" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Range</button>
@@ -127,6 +128,17 @@
           <label>Upload map<input id="background-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
           <label class="toggle"><input id="share-background" type="checkbox"> Show background to players</label>
           <button id="clear-background">Clear background</button>
+        </div>
+        <div class="art-tools">
+          <h3>Side view map</h3>
+          <label>Upload side view map<input id="side-map-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <form id="side-map-form" hidden>
+            <div class="two">
+              <label>Bottom elevation · ft<input name="bottom_ft" type="number" min="-100000" max="100000" step="any" required></label>
+              <label>Top elevation · ft<input name="top_ft" type="number" min="-100000" max="100000" step="any" required></label>
+            </div>
+            <div class="row"><button type="submit">Save alignment</button><button id="clear-side-map" type="button">Clear side map</button></div>
+          </form>
         </div>
       </section>
       <section id="terrain" class="panel" hidden>

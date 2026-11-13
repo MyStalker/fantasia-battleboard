@@ -27,6 +27,7 @@ STATIC = {
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),
     "/reach.js": ("reach.js", "text/javascript; charset=utf-8"),
     "/effects.js": ("effects.js", "text/javascript; charset=utf-8"),
+    "/side-view.js": ("side-view.js", "text/javascript; charset=utf-8"),
     "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
     "/player.js": ("player.js", "text/javascript; charset=utf-8"),
 }
@@ -251,8 +252,8 @@ class EditorHandler(LocalHandler):
             edit(expected_revision=body["expected_revision"], steps=body.get("steps", 1))
         elif url.path == "/api/art":
             kind = parse_qs(url.query).get("kind", [""])[0]
-            if kind not in ("background", "portrait"):
-                raise RequestError(400, "Choose a background or portrait")
+            if kind not in ("background", "portrait", "side-map"):
+                raise RequestError(400, "Choose a background, portrait, or side map")
             asset_id, asset = self.server.artwork.save(self.read_body("image/png", MAX_BYTES), kind)
             self.send_json(201, {"id": asset_id, "asset": asset})
             return

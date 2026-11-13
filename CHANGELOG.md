@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Side view
+
+- Added a battlefield elevation view with token support and height above local ground, plus an optional encounter-specific side map with elevation alignment.
+
 ## Unreleased - Spherical bursts
 
 - Added a Sphere option with an editable center elevation, a center-plane preview, and token highlights that account for altitude.

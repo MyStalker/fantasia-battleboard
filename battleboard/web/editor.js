@@ -3,10 +3,12 @@ import {makePlayerPng} from "./player.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
+import {sideTokenText} from "./side-view.js";
 
 const element = (id) => document.getElementById(id);
 const tokenForm = element("token-form");
 const arenaForm = element("arena-form");
+const sideMapForm = element("side-map-form");
 const terrainForm = element("terrain-form");
 const effectForm = element("effect-form");
 const cropForm = element("crop-form");
@@ -21,7 +23,7 @@ let state, key, selectedToken, selectedTerrain, busy = false;
 let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 
-for (const form of [tokenForm, arenaForm, terrainForm, cropForm, tokenSharing]) {
+for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing]) {
   form.addEventListener("input", () => { draft = true; });
 }
 
@@ -232,8 +234,10 @@ function render() {
   element("undo").disabled = !undoCount;
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
-  element("ruler").disabled = false;
-  element("range").disabled = false;
+  element("side-view").disabled = false;
+  element("ruler").disabled = board.side;
+  element("range").disabled = board.side;
+  if (board.side) element("board-help").textContent = sideTokenText(token, terrain);
   options(element("token-list"), tokens, selectedToken, (item) => item.name);
   element("use-range-token").disabled = !token;
   element("empty-tokens").hidden = Boolean(token);
@@ -257,6 +261,11 @@ function render() {
     updateTokenKind();
   }
   assign(arenaForm, arenaFields(arena));
+  sideMapForm.hidden = !arena.side_map;
+  if (arena.side_map) {
+    const {bottom_ft, top_ft} = arena.side_map;
+    assign(sideMapForm, {bottom_ft, top_ft});
+  }
   element("clear-background").disabled = !arena.background_asset_id;
   const background = element("share-background");
   background.disabled = !arena.background_asset_id;
@@ -496,6 +505,16 @@ element("clear-background").addEventListener("click", () => {
   change([{type: "set_arena", changes: {background_asset_id: null, visibility}}], "Background cleared");
 });
 
+sideMapForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const {bottom_ft, top_ft} = values(sideMapForm, ["bottom_ft", "top_ft"]);
+  if (top_ft <= bottom_ft) return status("Top elevation must be above bottom elevation.", true);
+  const side_map = {...state.arena.side_map, bottom_ft, top_ft};
+  change([{type: "set_arena", changes: {side_map}}], "Side map alignment saved");
+});
+element("clear-side-map").addEventListener("click", () =>
+  change([{type: "set_arena", changes: {side_map: null}}], "Side map cleared"));
+
 async function prepareImage(file) {
   if (file.size > 32 * 1024 * 1024) throw new Error("Choose an image under 32 MB.");
   const image = await createImageBitmap(file);
@@ -513,28 +532,34 @@ async function prepareImage(file) {
   }
 }
 
-for (const kind of ["portrait", "background"]) {
+for (const kind of ["portrait", "background", "side-map"]) {
   element(kind + "-file").addEventListener("change", (event) => {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file || !state) return;
     const portrait = kind === "portrait";
+    const sideMap = kind === "side-map";
     const record = portrait ? currentToken() : state.arena;
+    if (!record) return;
     const previousArt = portrait ? record.portrait_asset_id : record.background_asset_id;
-    const shared = previousArt ? sharesArtwork(record, kind, previousArt) : record.visibility?.[kind] !== "dm";
+    const shared = !sideMap && (previousArt ? sharesArtwork(record, kind, previousArt) : record.visibility?.[kind] !== "dm");
     const visibility = setClassification(record, kind, shared);
     const revision = state.revision;
     edit(async () => {
       status("Preparing image…");
       const png = await prepareImage(file);
       const {id, asset} = await request("/api/art?kind=" + kind, png, "image/png");
-      const link = portrait ? tokenProperties({portrait_asset_id: id, portrait_crop: null, visibility}, record.id)
-        : {type: "set_arena", changes: {background_asset_id: id, visibility}};
+      let link;
+      if (portrait) link = tokenProperties({portrait_asset_id: id, portrait_crop: null, visibility}, record.id);
+      else if (sideMap) {
+        const side_map = {...(record.side_map ?? {bottom_ft: 0, top_ft: record.feet_per_square * 6}), asset_id: id};
+        link = {type: "set_arena", changes: {side_map}};
+      } else link = {type: "set_arena", changes: {background_asset_id: id, visibility}};
       const existingAsset = state.assets[id];
       const operations = [link];
       if (shared) operations.unshift(approveAsset(id, existingAsset ?? asset));
       else if (!existingAsset) operations.unshift({type: "put_asset", asset_id: id, asset});
-      await commit(operations, portrait ? "Portrait saved" : "Background saved", revision);
+      await commit(operations, {portrait: "Portrait saved", background: "Background saved", "side-map": "Side map saved"}[kind], revision);
     });
   });
 }
@@ -598,7 +623,7 @@ const measureHelp = {
 };
 
 function setMeasureMode(mode) {
-  if (!board.setMeasureMode(mode)) return;
+  if ((board.side && mode) || !board.setMeasureMode(mode)) return false;
   for (const tool of ["ruler", "range"]) {
     element(tool).setAttribute("aria-pressed", mode === tool);
     element(tool + "-distance").hidden = mode !== tool;
@@ -606,9 +631,22 @@ function setMeasureMode(mode) {
   element("clear-ruler").hidden = mode !== "ruler";
   element("use-range-token").hidden = mode !== "range";
   updateEffectButton();
-  element("board-help").textContent = measureHelp[mode] ??
-    "Drag to move. Hover a character for reach. Alt-drag to pan.";
+  element("board-help").textContent = board.side ? sideTokenText(currentToken(), state.terrain)
+    : measureHelp[mode] ?? "Drag to move. Hover a character for reach. Alt-drag to pan.";
+  return true;
 }
+
+element("side-view").addEventListener("click", () => {
+  if (!setMeasureMode(null)) return;
+  board.side = !board.side;
+  element("side-view").setAttribute("aria-pressed", board.side);
+  for (const id of ["ruler", "range", "snap-token", "snap-region", "save-effect"]) element(id).disabled = board.side;
+  element("board").setAttribute("aria-label", board.side
+    ? "Side view of the battlefield along the X axis. Select tokens for elevation details."
+    : "Battlefield map. Edit exact positions in the Tokens and Terrain panels.");
+  setMeasureMode(null);
+  board.fit();
+});
 
 for (const tool of ["ruler", "range"]) {
   element(tool).addEventListener("click", () => setMeasureMode(board.measureMode === tool ? null : tool));

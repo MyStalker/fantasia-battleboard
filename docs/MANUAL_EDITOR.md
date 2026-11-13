@@ -16,6 +16,10 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Run an encounter
 
+Click **Side view** in the map toolbar to see the battlefield along the X axis, with elevation on the vertical axis. Terrain appears as ledges. Select a token on the map or in **Tokens** to see its absolute altitude, height above local ground, and whether it is grounded, on elevated terrain, or flying. Height above local ground uses the highest terrain surface beneath the token's center, with the arena datum as the fallback. Tokens with the same X position and elevation can overlap in this projection. Use the **Tokens** list to select either one.
+
+In **Arena → Side view map**, upload an optional image and set its bottom and top elevations relative to the arena datum. The image spans the encounter's full X width. Its alignment is saved with the encounter and works with Undo. The side view and its artwork are available in the DM editor. Player preview and PNG export use the overhead view.
+
 - **Tokens** — Add a token, drag it on the board, or select it by name to edit exact position, footprint, support, altitude, HP, and AC. The altitude field is in feet relative to the arena datum.
 - **Out of combat** - Select any token, check **Out of combat**, and click **Save token**. The token stays in place with a red X. Player-visible tokens also show the X in the player PNG. Clear the checkbox and save to return the token to combat. Marking the active token clears its turn. The DM can still move the token and measure its distance to other tokens.
 - **Objects** - Use **Add object**, or set an existing token's **Token type** to **Object** and save. Check **Hide name on maps** and save to remove the label and initial from the DM map and player PNG. The name stays in the token list. Objects use rectangular artwork and hide HP, AC, altitude, and support in the editor and player preview. Switch back to **Character** to show the round portrait and any saved stats again. Position, footprint, portrait crop, and player visibility remain editable for objects.

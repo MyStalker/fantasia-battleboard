@@ -190,6 +190,32 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(expected_count, len(self.state["tokens"]))
         self.assertEqual(self.state, EncounterEngine.open(self.path).snapshot())
 
+    def test_side_map_is_saved_independently_and_excluded_from_player_preview(self):
+        overhead_id, overhead = self.register("background", png(b"abc"))
+        side_id, side = self.register("side-map", png(b"xyz"))
+        side_map = {"asset_id": side_id, "bottom_ft": -10, "top_ft": 30}
+        self.apply(overhead, side, {"type": "set_arena", "changes": {
+            "background_asset_id": overhead_id, "side_map": side_map,
+        }})
+        arena = EncounterEngine.open(self.path).snapshot()["arena"]
+        self.assertEqual(overhead_id, arena["background_asset_id"])
+        self.assertEqual(side_map, arena["side_map"])
+        for changes in ({"top_ft": -10}, {"bottom_ft": True}, {"asset_id": overhead_id}):
+            status, _ = self.commands({"type": "set_arena", "changes": {"side_map": {**side_map, **changes}}})
+            self.assertEqual(422, status)
+        code, preview = self.json_request("POST", "/api/player-preview", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.assertNotIn("side_map", preview["arena"])
+        self.assertEqual({}, preview["assets"])
+        self.apply({"type": "set_arena", "changes": {"side_map": None}})
+        code, undo = self.json_request("POST", "/api/undo", {
+            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"],
+        })
+        self.assertEqual(200, code)
+        self.assertEqual(side_map, undo["state"]["arena"]["side_map"])
+
     def test_background_replacement_and_nondestructive_crop(self):
         original_positions = [(token["x"], token["y"]) for token in self.state["tokens"]]
         for color in (b"abc", b"def"):

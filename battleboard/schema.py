@@ -24,7 +24,7 @@ WINDOWS_DEVICES = {"CON", "PRN", "AUX", "NUL"} | {
 }
 
 ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
-ARENA_OPTIONAL = {"background_asset_id", "visibility"}
+ARENA_OPTIONAL = {"background_asset_id", "side_map", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
@@ -102,8 +102,8 @@ def visibility(record, path, allowed):
 
 def validate_asset(asset, path):
     fields(asset, path, {"kind", "filename"}, {"visibility"})
-    if asset["kind"] not in ("portrait", "background"):
-        raise ValidationError(f"{path}.kind: expected 'portrait' or 'background'")
+    if asset["kind"] not in ("portrait", "background", "side-map"):
+        raise ValidationError(f"{path}.kind: expected 'portrait', 'background', or 'side-map'")
     name = asset["filename"]
     if (
         not isinstance(name, str)
@@ -196,6 +196,18 @@ def validate_arena(arena, assets):
     number(arena["feet_per_square"], "arena.feet_per_square", 0.001, MAX_SQUARES)
     visibility(arena, "arena", {"background"})
     asset_reference(arena.get("background_asset_id"), assets, "background", "arena.background_asset_id")
+    side_map = arena.get("side_map")
+    if side_map is not None:
+        path = "arena.side_map"
+        fields(side_map, path, {"asset_id", "bottom_ft", "top_ft"})
+        identifier(side_map["asset_id"], f"{path}.asset_id")
+        asset_reference(side_map["asset_id"], assets, "side-map", f"{path}.asset_id")
+        bottom = side_map["bottom_ft"]
+        top = side_map["top_ft"]
+        number(bottom, f"{path}.bottom_ft", -MAX_ELEVATION, MAX_ELEVATION)
+        number(top, f"{path}.top_ft", -MAX_ELEVATION, MAX_ELEVATION)
+        if top <= bottom:
+            raise ValidationError(f"{path}.top_ft: must be above the bottom elevation")
 
 
 def validate_effect(effect, path, arena):
