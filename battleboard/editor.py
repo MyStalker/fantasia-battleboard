@@ -12,6 +12,7 @@ from threading import Lock, Thread
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -274,6 +275,10 @@ class EditorHandler(LocalHandler):
                     after_revision = None
             self.send_json(200, {**self.engine.editor_view(after_revision),
                                  "key": self.server.session_key, "bridge_enabled": self.recovered_id is None and self.server.bridge is not None})
+        elif url.path == "/api/encounter-bundle":
+            if not self.has_editor_key():
+                raise RequestError(403, "Open the editor directly to export a bundle")
+            self.reply(200, write_bundle(self.engine.snapshot(), self.artwork.load), "application/zip")
         elif url.path == "/api/art":
             asset_id = parse_qs(url.query).get("id", [""])[0]
             asset = self.engine.snapshot()["assets"].get(asset_id)
@@ -291,6 +296,20 @@ class EditorHandler(LocalHandler):
         if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.engine
+        if url.path == "/api/import-token-file":
+            expected = parse_qs(url.query).get("revision", [""])[0]
+            if not expected.isascii() or not expected.isdecimal() or len(expected) > 16:
+                raise ValidationError("Expected an encounter revision")
+            saved = token_from_file(self.read_body("application/json", MAX_BUNDLE_JSON))
+            result = self.server.presets.import_state(engine, self.artwork, "token", saved,
+                                                      {"expected_revision": int(expected)}, self.server.presets.art.load)
+            self.send_json(200, result)
+            return
+        if url.path == "/api/import-encounter-bundle":
+            saved, artwork = read_bundle(self.read_body("application/zip", MAX_BUNDLE))
+            result = self.server.presets.import_state(engine, self.artwork, "encounter", saved, {}, artwork.__getitem__)
+            self.send_json(200, result)
+            return
         if url.path in ("/api/presets/list", "/api/presets/save", "/api/presets/load"):
             result = self.server.presets.dispatch(url.path.rsplit("/", 1)[1], engine, self.artwork, self.read_json())
             self.send_json(200, result)

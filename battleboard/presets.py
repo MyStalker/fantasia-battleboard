@@ -57,6 +57,10 @@ class Presets:
             raise schema.ValidationError("Saved preset was not found") from error
         except (ValueError, RecursionError) as error:
             raise schema.ValidationError("Invalid preset file") from error
+        return self.validate(preset)
+
+    @staticmethod
+    def validate(preset):
         schema.fields(preset, "preset", {"version", "name", "state"})
         schema.version(preset["version"], "preset version", 1)
         schema.text(preset["name"], "preset name")
@@ -66,7 +70,7 @@ class Presets:
     @staticmethod
     def copy_art(assets, source, destination):
         for asset_id, asset in assets.items():
-            raw = source.load(asset["filename"])
+            raw = source(asset["filename"])
             copied_id, copied = destination.save(raw, asset["kind"])
             if copied_id != asset_id or copied["filename"] != asset["filename"]:
                 raise schema.ValidationError("Saved artwork does not match its registered ID")
@@ -95,7 +99,7 @@ class Presets:
         schema.text(name, "preset name")
         schema.validate_state(state)
         directory.mkdir(parents=True, exist_ok=True)
-        self.copy_art(state["assets"], artwork, self.art)
+        self.copy_art(state["assets"], artwork.load, self.art)
         preset_id = uuid4().hex
         raw = json.dumps({"version": 1, "name": name, "state": state}, ensure_ascii=False, allow_nan=False)
         replace_file(directory / (preset_id + ".json"), raw.encode("utf-8"))
@@ -106,11 +110,14 @@ class Presets:
         if not isinstance(preset_id, str) or not PRESET_ID.fullmatch(preset_id):
             raise schema.ValidationError("Choose a saved preset")
         saved = self.read(directory / (preset_id + ".json"))["state"]
+        return self.import_state(engine, artwork, kind, saved, arguments, self.art.load)
+
+    def import_state(self, engine, artwork, kind, saved, arguments, load_art):
         if kind == "encounter":
             schema.fields(arguments, "encounter import", set())
             recovery_id = uuid4().hex[:12]
             path = self.save_path.with_name(f"recovered-{recovery_id}.json")
-            self.copy_art(saved["assets"], self.art, Artwork(path.with_name(path.name + ".assets")))
+            self.copy_art(saved["assets"], load_art, Artwork(path.with_name(path.name + ".assets")))
             saved.update(encounter_id=str(uuid4()), revision=0)
             EncounterEngine.create(path, saved)
             return {"url": f"/recovered/{recovery_id}/", "encounter_id": saved["encounter_id"]}
@@ -145,7 +152,7 @@ class Presets:
         schema.validate_token(token, "saved token", current["arena"], {**saved["assets"], **current["assets"]})
         additions = {asset_id: asset for asset_id, asset in saved["assets"].items()
                      if asset_id not in current["assets"]}
-        self.copy_art(additions, self.art, artwork)
+        self.copy_art(additions, load_art, artwork)
         operations = [{"type": "put_asset", "asset_id": asset_id, "asset": asset}
                       for asset_id, asset in additions.items()]
         updated = engine.submit({"request_id": str(uuid4()), "encounter_id": current["encounter_id"],

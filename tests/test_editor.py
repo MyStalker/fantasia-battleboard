@@ -89,6 +89,35 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(404, self.request("GET", "/api/art?id=" + asset_id)[0])
         return asset_id, {"type": "put_asset", "asset_id": asset_id, "asset": result["asset"]}
 
+    def test_file_imports_token_and_portable_encounter_with_artwork(self):
+        from zipfile import ZipFile
+        from io import BytesIO
+
+        portrait, register = self.register("portrait", png(b"red"))
+        self.apply(register, {"type": "set_token_properties", "token_id": "scout",
+                              "properties": {"portrait_asset_id": portrait}})
+        code, preset = self.json_request("POST", "/api/presets/save", {"kind": "token", "token_id": "scout"})
+        self.assertEqual(200, code)
+        raw = (self.path.parent / "presets" / "tokens" / (preset["id"] + ".json")).read_bytes()
+        route = "/api/import-token-file?revision=" + str(self.state["revision"])
+        code, result, _ = self.request("POST", route, raw, {**self.headers, "Content-Type": "application/json"})
+        self.assertEqual(200, code, result)
+        self.assertEqual(4, len(self.server.engine.snapshot()["tokens"]))
+
+        code, bundle, _ = self.request("GET", "/api/encounter-bundle", headers=self.headers)
+        self.assertEqual(200, code)
+        with ZipFile(BytesIO(bundle)) as archive:
+            self.assertIn("artwork/" + register["asset"]["filename"], archive.namelist())
+        headers = {**self.headers, "Content-Type": "application/zip"}
+        code, imported, _ = self.request("POST", "/api/import-encounter-bundle", bundle, headers)
+        self.assertEqual(200, code, imported)
+        url = json.loads(imported)["url"]
+        _, copy = self.json_request("GET", url + "api/state")
+        self.assertEqual(4, len(copy["state"]["tokens"]))
+        self.assertNotEqual(self.state["encounter_id"], copy["state"]["encounter_id"])
+        self.assertEqual((200, png(b"red")), self.request("GET", url + "api/art?id=" + portrait)[:2])
+        self.assertEqual(422, self.request("POST", "/api/import-encounter-bundle", b"invalid", headers)[0])
+
     def test_png_recovers_exact_tactics_into_a_new_encounter(self):
         self.apply({"type": "set_token_properties", "token_id": "scout", "dm_confirmed": True,
                     "properties": {"height_ft": 12, "conditions": [{"name": "Poison", "icon": "poison",

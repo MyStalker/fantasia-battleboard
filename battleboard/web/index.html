@@ -251,6 +251,11 @@
   <dialog id="presets-dialog" aria-labelledby="presets-title">
     <div class="player-header"><h2 id="presets-title">Saved tokens &amp; encounters</h2>
       <button id="close-presets" type="button">Close</button></div>
+    <div id="preset-drop" class="preset-drop">
+      <button id="browse-preset-files" type="button">Browse files…</button>
+      <span>or drop a token JSON or encounter ZIP here</span>
+      <input id="preset-files" type="file" accept=".json,.zip" hidden>
+    </div>
     <div class="row player-export-options">
       <label>Type<select id="preset-kind"><option value="token">Tokens</option><option value="encounter">Encounters</option></select></label>
       <label>Browse folder<select id="preset-folder"></select></label>
@@ -264,7 +269,10 @@
       <label>Save as<input id="preset-name" maxlength="160"></label>
       <label>Export folder<input id="preset-target" maxlength="64" placeholder="Current folder"></label>
     </div>
-    <div class="player-actions"><button id="save-preset" type="button">Export selected token</button></div>
+    <div class="player-actions">
+      <button id="download-encounter-bundle" type="button">Download encounter ZIP</button>
+      <button id="save-preset" type="button">Export selected token</button>
+    </div>
     <p id="preset-status" role="status"></p>
   </dialog>
   <dialog id="player-dialog" aria-labelledby="player-title">

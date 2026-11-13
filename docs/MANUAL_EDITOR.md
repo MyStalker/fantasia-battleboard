@@ -59,6 +59,17 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 - **Portraits** — Upload artwork for the selected token. Set center X/Y and zoom, then save the crop. Cropping changes metadata and leaves the stored image intact.
 - **History** - Use Ctrl+Z to undo and Ctrl+X to redo one saved change. Use **Undo history** to roll back several saved changes in one save. Redo restores those changes one at a time. History includes manual and bridge edits, and a batch counts as one change. Editable fields keep their usual keyboard shortcuts. Dragging a token or region saves on release. Inspector fields save when you press the panel's Save button.
 
+## Import files directly
+
+In **Saved tokens & encounters**, click **Browse files…** or drag a file onto the drop area. Select an existing
+token preset JSON from the local preset folders to add a copy at the center of the battlefield. Token JSON
+files use portraits from the local preset artwork folder.
+
+Click **Download encounter ZIP** in the same dialog to create a portable copy of the current battlefield,
+including its portraits and map artwork. Browse for or drop that ZIP on another Battleboard installation,
+then click **Open imported encounter**. Bundles preserve the current encounter and initiative without undo or
+recap history. They contain DM-only information and artwork.
+
 ## Reuse tokens and encounters
 
 Open **Saved tokens & encounters** and select the type and folder. To export a token, select it on the board first.
