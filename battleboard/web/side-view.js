@@ -91,13 +91,17 @@ function drawVolume(ctx, view, scale, low, high, limit, horizontalDistance, pain
   }
 }
 
-export function drawSideView(ctx, state, view, {image, grid, tokens, selected, effects = [], reach, reachable, highlighted, moves = []}) {
+export function drawSideView(ctx, state, view, {image, grid, tokens, selected = null, effects = [], reach, reachable, highlighted, moves = [], tokenLabels = true, matte}) {
   const {width, height, left, top, unit, columns, rows, upper} = view;
   const scale = state.arena.feet_per_square;
   const right = left + columns * unit;
   const bottom = top + rows * unit;
   const altitudeY = (z) => top + (upper - z) / scale * unit;
   ctx.clearRect(0, 0, width, height);
+  if (matte) {
+    ctx.fillStyle = matte;
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.save();
   ctx.beginPath();
   ctx.rect(left, top, right - left, bottom - top);
@@ -226,18 +230,19 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected, e
       ctx.lineTo(x - size / 4, y + size / 4);
       ctx.stroke();
     }
-    if (!object) {
+    if (tokenLabels && !object) {
       let below = foot + 3;
       if (token.hp?.current != null && token.hp.max > 0) {
         const barWidth = Math.min(width, Math.max(28, Math.min(w, 78)));
-        const change = state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id];
+        const change = state.combat?.hp_mode === "round" ? state.dm_completed_cycle_hp?.[token.id]
+          : state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id];
         drawHealthBar(ctx, token.hp, Math.max(0, Math.min(width - barWidth, x - barWidth / 2)),
-          below, barWidth, change?.lost, change?.gained);
+          below, barWidth, change?.lost, change?.gained, change?.end_hp);
         below += 8;
       }
       drawMapConditions(ctx, token.conditions, state.combat?.elapsed_rounds, x, below, width);
     }
-    if (name && (unit >= 14 || token.id === selected)) {
+    if (tokenLabels && name && (unit >= 14 || token.id === selected)) {
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.textAlign = "left";
       ctx.textBaseline = "bottom";

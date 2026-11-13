@@ -74,7 +74,8 @@ export function layoutPlayerLabels(ctx, tokens, view) {
       overflowHeight = Math.max(overflowHeight, h);
     }
     occupied.push(placed);
-    labels.push({...placed, lines, badgeRows, body, cx, cy, hp, hpDelta, healthHeight, lost, gained});
+    labels.push({...placed, lines, badgeRows, body, cx, cy, hp, hpDelta, healthHeight, lost, gained,
+      endHp: token.hp_change?.end_hp});
   }
   return {labels, height: overflowHeight ? overflowY + overflowHeight + 4 : height};
 }
@@ -95,14 +96,14 @@ export function drawPlayerLabels(ctx, labels) {
     ctx.lineTo(endX, endY);
     ctx.stroke();
   }
-  for (const {x, y, w, h, lines, badgeRows, hp, hpDelta, healthHeight, lost, gained} of labels) {
+  for (const {x, y, w, h, lines, badgeRows, hp, hpDelta, healthHeight, lost, gained, endHp} of labels) {
     ctx.fillStyle = "#101b20";
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = "#eaf5f1";
     lines.forEach((line, index) => ctx.fillText(line, x + 5, y + 2 + LINE_HEIGHT * (index + .5), w - 10));
     let healthY = y + 2 + lines.length * LINE_HEIGHT;
     if (hp) {
-      drawHealthBar(ctx, hp, x + 5, healthY + 1, w - 10, lost, gained);
+      drawHealthBar(ctx, hp, x + 5, healthY + 1, w - 10, lost, gained, endHp);
       healthY += 8;
     }
     if (hpDelta) {
@@ -116,16 +117,17 @@ export function drawPlayerLabels(ctx, labels) {
   }
 }
 
-export function drawHealthBar(ctx, hp, x, y, width, lost = 0, gained = 0) {
+export function drawHealthBar(ctx, hp, x, y, width, lost = 0, gained = 0, endHp = hp.current) {
   const ratio = value => Math.max(0, Math.min(1, value / hp.max));
   const now = ratio(hp.current);
-  const before = ratio(hp.current + lost - gained);
+  const end = ratio(endHp);
+  const before = ratio(endHp + lost - gained);
   ctx.fillStyle = "#354a53";
   ctx.fillRect(x, y, width, 5);
   ctx.fillStyle = "#8ce2c3";
-  ctx.fillRect(x, y, width * Math.min(now, before), 5);
-  if (before !== now) {
-    ctx.fillStyle = now < before ? "rgba(255, 105, 105, .55)" : "rgba(122, 245, 134, .55)";
-    ctx.fillRect(x + width * Math.min(before, now), y, width * Math.abs(before - now), 5);
+  ctx.fillRect(x, y, width * (end > before ? Math.min(now, before) : now), 5);
+  if (before !== end) {
+    ctx.fillStyle = end < before ? "rgba(255, 105, 105, .55)" : "rgba(122, 245, 134, .55)";
+    ctx.fillRect(x + width * Math.min(before, end), y, width * Math.abs(before - end), 5);
   }
 }

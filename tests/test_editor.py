@@ -171,6 +171,28 @@ class EditorTests(unittest.TestCase):
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
 
+    def test_round_hp_publishes_only_at_next_marked_player_turn(self):
+        def turn(round_number, token_id):
+            self.apply({"type": "set_combat", "dm_confirmed": True,
+                        "combat": {"round": round_number, "turn_token_id": token_id, "hp_mode": "round"}})
+
+        def update(**properties):
+            self.apply({"type": "set_token_properties", "token_id": "scout",
+                        "dm_confirmed": True, "properties": properties})
+
+        update(player_character=True, visibility={"token": "player", "hp": "player", "altitude": "player"})
+        turn(1, "scout")
+        update(hp={"current": 15, "max": 18})
+        turn(1, "sentinel")
+        update(hp={"current": 10, "max": 18})
+        self.assertNotIn("hp_change", player_view(self.state, lambda _: None)["tokens"][0])
+        self.assertEqual(5, player_view(self.state, lambda _: None, hp_mode="turn")["tokens"][0]["hp_change"]["lost"])
+        turn(2, "scout")
+        token = player_view(self.state, lambda _: None, side=True)["tokens"][0]
+        self.assertEqual({"lost": 8, "gained": 0, "end_hp": 10}, token["hp_change"])
+        update(hp={"current": 12, "max": 18})
+        self.assertEqual(10, player_view(self.state, lambda _: None)["tokens"][0]["hp_change"]["end_hp"])
+
     def test_player_health_changes_and_templates_respect_visibility(self):
         def update(**properties):
             self.apply({"type": "set_token_properties", "token_id": "scout",

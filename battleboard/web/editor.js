@@ -202,6 +202,7 @@ function updateTokenShareFields() {
 function updateTokenKind() {
   const object = tokenForm.elements.kind.value === "object";
   element("object-hide-name").hidden = !object;
+  element("player-character").hidden = object;
   tokenForm.elements.hide_name.disabled = !object;
   for (const id of ["token-support", "token-combat"]) element(id).hidden = object;
   for (const field of ["support", "hp", "max", "ac", "reach_ft"]) tokenForm.elements[field].disabled = object;
@@ -232,6 +233,7 @@ function updateCombat(changes, message) {
 function renderInitiative() {
   const {combat, tokens} = state;
   const {round, turn_token_id} = combat;
+  element("round-hp").checked = combat.hp_mode === "round";
   const activeIndex = initiativeOrder.indexOf(turn_token_id);
   const byId = new Map(tokens.map((token) => [token.id, token]));
   const indexes = new Map(initiativeOrder.map((id, index) => [id, index]));
@@ -337,6 +339,8 @@ initiativeForm.addEventListener("submit", (event) => {
 element("remove-initiative").addEventListener("click", () => saveInitiativeScore(null));
 element("sort-initiative").addEventListener("click", () => updateCombat({order: []}, "Turn order sorted"));
 element("end-combat").addEventListener("click", () => updateCombat({round: null, turn_token_id: null}, "Combat ended"));
+element("round-hp").addEventListener("change", event =>
+  updateCombat({hp_mode: event.target.checked ? "round" : "turn"}, "HP display mode saved"));
 for (const [id, step] of [["previous-turn", -1], ["next-turn", 1]]) {
   element(id).addEventListener("click", () => {
     const {round, turn_token_id} = state.combat;
@@ -505,6 +509,7 @@ function render() {
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac, reach_ft: token.reach_ft ?? DEFAULT_REACH_FT});
     tokenForm.elements.hide_name.checked = token.hide_name === true;
     tokenForm.elements.out_of_combat.checked = token.out_of_combat === true;
+    tokenForm.elements.player_character.checked = token.player_character === true;
     cropForm.hidden = !token.portrait_asset_id;
     assign(cropForm, {x: (token.portrait_crop?.x ?? .5) * 100,
       y: (token.portrait_crop?.y ?? .5) * 100, zoom: token.portrait_crop?.zoom ?? 1});
@@ -521,6 +526,7 @@ function render() {
   if (arena.side_map) {
     const {bottom_ft, top_ft} = arena.side_map;
     assign(sideMapForm, {bottom_ft, top_ft});
+    sideMapForm.elements.share_side_map.checked = sharesArtwork(arena, "side_map", arena.side_map.asset_id);
   }
   element("clear-background").disabled = !arena.background_asset_id;
   const background = element("share-background");
@@ -596,6 +602,7 @@ tokenForm.addEventListener("submit", (event) => {
     position};
   const properties = {name, kind, height_ft, notes: tokenForm.elements.notes.value.trim(),
     out_of_combat: tokenForm.elements.out_of_combat.checked,
+    player_character: !object && tokenForm.elements.player_character.checked,
     ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ac, reach_ft})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
@@ -794,7 +801,10 @@ sideMapForm.addEventListener("submit", (event) => {
   const {bottom_ft, top_ft} = values(sideMapForm, ["bottom_ft", "top_ft"]);
   if (top_ft <= bottom_ft) return status("Top elevation must be above bottom elevation.", true);
   const side_map = {...state.arena.side_map, bottom_ft, top_ft};
-  change([{type: "set_arena", changes: {side_map}}], "Side map alignment saved");
+  const shared = sideMapForm.elements.share_side_map.checked;
+  const operations = [{type: "set_arena", changes: {side_map, visibility: setClassification(state.arena, "side_map", shared)}}];
+  if (shared) operations.unshift(approveAsset(side_map.asset_id));
+  change(operations, "Side map saved");
 });
 element("clear-side-map").addEventListener("click", () =>
   change([{type: "set_arena", changes: {side_map: null}}], "Side map cleared"));
@@ -974,6 +984,8 @@ let previewGeneration = 0;
 
 element("open-player").addEventListener("click", async () => {
   if (!state || busy || playerDialog.open) return;
+  element("player-map-view").value = board.side ? "side" : "overhead";
+  element("player-hp-mode").value = state.combat.hp_mode ?? "turn";
   playerDialog.showModal();
   await renderPlayerPreview();
 });
@@ -985,10 +997,12 @@ async function renderPlayerPreview() {
   previewUrl = undefined;
   playerStatus.textContent = "Building player preview…";
   try {
-    const view = await request("/api/player-preview",
-      {encounter_id: state.encounter_id, expected_revision: state.revision});
+    const mapView = element("player-map-view").value;
+    element("player-crop").disabled = mapView === "side";
+    const view = await request("/api/player-preview", {encounter_id: state.encounter_id,
+      expected_revision: state.revision, view: mapView, hp_mode: element("player-hp-mode").value});
     const png = await makePlayerPng(view, board.grid, board.showTrails,
-      {crop: element("player-crop").checked, legend: element("player-legend").checked});
+      {crop: element("player-crop").checked, legend: element("player-legend").checked, side: mapView === "side"});
     if (generation !== previewGeneration || !playerDialog.open) return;
     previewUrl = URL.createObjectURL(png);
     playerImage.src = previewUrl;
@@ -1002,7 +1016,9 @@ async function renderPlayerPreview() {
     if (generation === previewGeneration && playerDialog.open) playerStatus.textContent = error.message;
   }
 }
-for (const id of ["player-crop", "player-legend"]) element(id).addEventListener("change", renderPlayerPreview);
+for (const id of ["player-crop", "player-legend", "player-map-view", "player-hp-mode"]) {
+  element(id).addEventListener("change", renderPlayerPreview);
+}
 element("close-player").addEventListener("click", () => playerDialog.close());
 playerDialog.addEventListener("close", () => {
   previewGeneration++;

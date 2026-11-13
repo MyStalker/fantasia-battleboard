@@ -73,7 +73,8 @@ export function renderBoard(ctx, state, view, {
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
     drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
-      hpChange: state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id],
+      hpChange: state.combat?.hp_mode === "round" ? state.dm_completed_cycle_hp?.[token.id]
+        : state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id],
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }
@@ -149,7 +150,8 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   let below = labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale;
   if (token.hp?.current != null && token.hp.max > 0) {
     const width = Math.min(viewWidth, Math.max(28, Math.min(w, 78)));
-    drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width, hpChange?.lost, hpChange?.gained);
+    drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width,
+      hpChange?.lost, hpChange?.gained, hpChange?.end_hp);
     below += 8;
   }
   drawMapConditions(ctx, token.conditions, elapsed, x, below, viewWidth);

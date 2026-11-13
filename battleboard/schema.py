@@ -30,7 +30,8 @@ TOKEN_KINDS = ("character", "object")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character"}
+HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp")
 
 
 def fields(value, path, required, optional=()):
@@ -128,6 +129,8 @@ def validate_token(token, path, arena, assets):
     fields(token, path, TOKEN_REQUIRED, TOKEN_OPTIONAL)
     identifier(token["id"], f"{path}.id")
     text(token["name"], f"{path}.name")
+    if type(token.get("player_character", False)) is not bool:
+        raise ValidationError(f"{path}.player_character: expected a boolean")
     if token.get("notes") != "" and "notes" in token:
         text(token["notes"], f"{path}.notes", 2000)
     if token.get("kind", "character") not in TOKEN_KINDS:
@@ -215,7 +218,7 @@ def validate_arena(arena, assets):
     for dimension in ("width_squares", "height_squares"):
         integer(arena[dimension], f"arena.{dimension}", 1, MAX_SQUARES)
     number(arena["feet_per_square"], "arena.feet_per_square", 0.001, MAX_SQUARES)
-    visibility(arena, "arena", {"background"})
+    visibility(arena, "arena", {"background", "side_map"})
     asset_reference(arena.get("background_asset_id"), assets, "background", "arena.background_asset_id")
     side_map = arena.get("side_map")
     if side_map is not None:
@@ -256,7 +259,9 @@ def validate_effect(effect, path, arena):
 
 
 def validate_combat(combat, token_ids):
-    fields(combat, "combat", {"round", "turn_token_id"}, {"order", "elapsed_rounds"})
+    fields(combat, "combat", {"round", "turn_token_id"}, {"order", "elapsed_rounds", "hp_mode"})
+    if combat.get("hp_mode", "turn") not in ("turn", "round"):
+        raise ValidationError("combat.hp_mode: expected turn or round")
     integer(combat.get("elapsed_rounds", 0), "combat.elapsed_rounds", 0, MAX_REVISION)
     order = combat.get("order", [])
     for index, token_id in items(order, "combat.order", 1_000):
@@ -281,7 +286,9 @@ def validate_hp_changes(changes_by_token, path):
         raise ValidationError(f"{path}: expected up to 1000 token records")
     for token_id, changes in changes_by_token.items():
         identifier(token_id, f"{path} key")
-        fields(changes, path, {"lost", "gained"})
+        fields(changes, path, {"lost", "gained"}, {"end_hp"})
+        if "end_hp" in changes:
+            integer(changes["end_hp"], f"{path}.end_hp", -1_000_000, 1_000_000)
         for field in ("lost", "gained"):
             integer(changes[field], f"{path}.{field}", 0, MAX_REVISION)
 
@@ -290,10 +297,10 @@ def validate_state(state):
     if isinstance(state, dict) and "schema_version" in state:
         version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", "turn_hp", "dm_turn_hp"})
+                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", *HP_CHANGE_FIELDS})
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
-    for field in ("turn_hp", "dm_turn_hp"):
+    for field in HP_CHANGE_FIELDS:
         validate_hp_changes(state.get(field, {}), field)
     for index, move in items(state.get("movement", []), "movement", 64):
         path = f"movement[{index}]"
