@@ -253,7 +253,7 @@ export class Board {
       drawMeasurementLabel(ctx, `${distance} reach at ${altitude}`, position, view, "#8ce2c3");
     }
     if (this.measureMode === "range") {
-      if (measurement) drawRuler(ctx, measurement, view);
+      if (measurement) drawRuler(ctx, measurement, view, `Projectile ${formatDistance(measurement.spatialFeet)}`);
       const within = measurement && source.kind !== "object" && !source.out_of_combat
         ? rangeIsWithinReach(source, measurement, arena) : null;
       this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true);

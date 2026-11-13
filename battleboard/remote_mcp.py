@@ -5,6 +5,7 @@ import http.client
 import json
 import sys
 from pathlib import Path
+from urllib.parse import urlencode
 
 from . import schema
 from .bridge_client import request
@@ -25,6 +26,7 @@ TOKEN_ARGUMENTS = {
     "token_id": {"type": "string", "description": "Exact token ID returned by read_board."},
 }
 MOVE_ARGUMENTS = {**TOKEN_ARGUMENTS, "x": COORDINATE, "y": COORDINATE}
+RANGE_ARGUMENTS = {key: TOKEN_ARGUMENTS["token_id"] for key in ("source_token_id", "target_token_id")}
 KIND_ARGUMENTS = {**TOKEN_ARGUMENTS, "kind": {"type": "string", "enum": list(schema.TOKEN_KINDS)}}
 HIDE_NAME = {"type": "boolean", "description": "Hide the object's name on both the DM and player maps."}
 OBJECT_NAME_ARGUMENTS = {**TOKEN_ARGUMENTS, "hide_name": HIDE_NAME}
@@ -63,6 +65,9 @@ def tool(name, description, properties, *, read_only, optional=()):
 TOOLS = [
     tool("read_board", "Read token IDs, names, types, positions, combat status and board dimensions for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
+    tool("measure_range", "Measure 3D projectile range in feet between two token bases, including elevation. "
+         "Also returns horizontal distance and signed elevation difference. Use exact IDs from read_board.",
+         RANGE_ARGUMENTS, read_only=True),
     tool("apply_move", "Apply and save a single horizontal token move immediately. "
          "Use the latest revision and exact token ID from read_board. X and Y are absolute token-center "
          "coordinates in squares. A successful receipt means the move was saved.", MOVE_ARGUMENTS, read_only=False),
@@ -95,6 +100,14 @@ class RemoteBridge:
         return state
 
     def call(self, name, arguments):
+        if name == "measure_range":
+            schema.fields(arguments, "arguments", RANGE_ARGUMENTS.keys())
+            for key in RANGE_ARGUMENTS:
+                schema.identifier(arguments[key], key)
+            result = request(self.port, self.key, "GET", "/bridge/range?" + urlencode(arguments))
+            if result.get("encounter_id") != self.encounter:
+                raise schema.ValidationError("The bridge is not serving the encounter enabled for remote access.")
+            return result
         if name == "read_board":
             schema.fields(arguments, "arguments", set())
             state = self.board()

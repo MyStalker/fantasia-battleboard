@@ -107,6 +107,8 @@ In [ChatGPT Plugins](https://chatgpt.com/plugins), add a custom MCP server named
 
 For an existing plugin, restart the editor and tunnel client, then refresh the plugin's tools before testing.
 
+Use the read-only `measure_range` tool with two token IDs from `read_board`. It returns `projectile_ft`, `horizontal_ft`, signed `elevation_difference_ft`, and the measured board revision.
+
 1. In a new chat with the plugin selected, ask it to read the demo board using `read_board`.
 2. Ask it to move Scout one square right with `apply_move`. The result should be **applied**, and the local editor should show the new position. ChatGPT may prompt for its own tool approval.
 3. Ask ChatGPT to verify the resulting receipt with `edit_status`. Use **Undo** in the editor to restore the previous position.
