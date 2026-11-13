@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Initiative tracker
+
+- Added an editable turn order, round counter, and current-turn marker. Player PNGs include the visibility-filtered tracker.
+
 ## Unreleased - Side view editing
 
 - Added physical token height, side-view token and burst placement and dragging, and live reach and burst highlights based on token volume.

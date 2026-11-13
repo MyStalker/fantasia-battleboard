@@ -14,6 +14,7 @@
       <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>Undo</button>
       <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)" disabled>Redo</button>
       <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
+      <button id="open-initiative" aria-haspopup="dialog" disabled>Initiative</button>
       <button id="open-player" class="primary">Player preview</button>
     </div>
   </header>
@@ -41,6 +42,7 @@
         <output id="ruler-distance" aria-live="polite" hidden></output>
         <output id="range-distance" aria-live="polite" hidden></output>
         <span id="revision"></span>
+        <span id="current-turn" aria-live="polite" hidden></span>
       </footer>
     </section>
     <aside class="inspector" aria-label="Encounter editor">
@@ -96,6 +98,7 @@
               <label class="toggle" id="share-token-hp"><input name="hp" type="checkbox"> HP</label>
               <label class="toggle" id="share-token-ac"><input name="ac" type="checkbox"> AC</label>
               <label class="toggle" id="share-token-altitude"><input name="altitude" type="checkbox"> Altitude and flight</label>
+              <label class="toggle" id="share-token-initiative"><input name="initiative" type="checkbox"> Initiative score</label>
             </div>
             <button type="submit">Save visibility</button>
           </form>
@@ -206,6 +209,31 @@
       <p id="history-status" role="status"></p>
       <div class="player-actions"><button class="primary" id="undo-selected" type="submit">Undo changes</button></div>
     </form>
+  </dialog>
+  <dialog id="initiative-dialog" aria-labelledby="initiative-title">
+    <div class="player-header">
+      <h2 id="initiative-title">Initiative</h2>
+      <button id="close-initiative" type="button" autofocus>Close</button>
+    </div>
+    <p id="initiative-round" aria-live="polite"></p>
+    <ol id="initiative-order" aria-label="Turn order"></ol>
+    <form id="initiative-form">
+      <div class="two">
+        <label>Combatant<select name="token_id" required></select></label>
+        <label>Initiative score<input name="score" type="number" min="-1000000" max="1000000" step="1" required></label>
+      </div>
+      <div class="row">
+        <button type="submit">Save score</button>
+        <button id="remove-initiative" type="button">Remove from order</button>
+      </div>
+    </form>
+    <div class="row initiative-actions">
+      <button id="sort-initiative" type="button">Sort high to low</button>
+      <button id="previous-turn" type="button">Previous turn</button>
+      <button id="next-turn" type="button" class="primary">Start combat</button>
+      <button id="end-combat" type="button">End combat</button>
+    </div>
+    <p id="initiative-status" role="status"></p>
   </dialog>
 </body>
 </html>

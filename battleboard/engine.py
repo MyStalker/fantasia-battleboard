@@ -4,6 +4,7 @@ from copy import deepcopy
 from threading import RLock
 
 from . import schema
+from .initiative import initiative_order
 from .operations import apply_operation, validate_envelope
 from .schema import ValidationError
 from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_digest
@@ -68,7 +69,8 @@ class EncounterEngine:
             if after_revision == current["revision"]:
                 return {"unchanged": True}
             return {"state": deepcopy(current), "undo_count": len(self._session["undo"]),
-                    "redo_count": len(self._session["redo"])}
+                    "redo_count": len(self._session["redo"]),
+                    "initiative_order": [token["id"] for token in initiative_order(current)]}
 
     def history(self):
         with self._lock:
