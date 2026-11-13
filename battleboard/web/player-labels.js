@@ -25,6 +25,9 @@ export function layoutPlayerLabels(ctx, tokens, view) {
     if (token.hp?.current != null || token.hp?.max != null) stats.push(`HP ${token.hp.current ?? "-"}/${token.hp.max ?? "-"}`);
     if (token.ac != null) stats.push(`AC ${token.ac}`);
     if (token.absolute_z_ft != null) stats.push(formatDistance(token.absolute_z_ft));
+    const hp = token.hp?.current != null && token.hp.max > 0 ? token.hp : null;
+    const {lost = 0, gained = 0} = token.hp_change ?? {};
+    const hpDelta = [lost ? `−${lost} HP` : "", gained ? `+${gained} HP` : ""].filter(Boolean).join(" · ");
     const lines = [...(token.name ? [token.name] : []), ...(stats.length ? [stats.join(" · ")] : [])];
     const badgeRows = [];
     let badgeRow, badgeRowWidth = 0;
@@ -42,9 +45,11 @@ export function layoutPlayerLabels(ctx, tokens, view) {
     const body = bodies[index], cx = body.x + body.w / 2, cy = body.y + body.h / 2;
     const w = Math.min(width - 16, Math.ceil(Math.max(
       ...lines.map(line => ctx.measureText(line).width),
+      hp ? 64 : 0, ctx.measureText(hpDelta).width,
       ...badgeRows.map(row => row.at(-1).offset + badgeWidth(ctx, row.at(-1).badge)),
     )) + 10);
-    const h = lines.length * LINE_HEIGHT + badgeRows.length * 18 + 4;
+    const healthHeight = (hp ? 8 : 0) + (hpDelta ? LINE_HEIGHT : 0);
+    const h = lines.length * LINE_HEIGHT + badgeRows.length * 18 + healthHeight + 4;
     const centeredX = Math.max(8, Math.min(width - w - 8, cx - w / 2));
     const candidates = [
       [centeredX, body.y + body.h + 4], [centeredX, body.y - h - 4],
@@ -69,7 +74,7 @@ export function layoutPlayerLabels(ctx, tokens, view) {
       overflowHeight = Math.max(overflowHeight, h);
     }
     occupied.push(placed);
-    labels.push({...placed, lines, badgeRows, body, cx, cy});
+    labels.push({...placed, lines, badgeRows, body, cx, cy, hp, hpDelta, healthHeight, lost, gained});
   }
   return {labels, height: overflowHeight ? overflowY + overflowHeight + 4 : height};
 }
@@ -90,14 +95,37 @@ export function drawPlayerLabels(ctx, labels) {
     ctx.lineTo(endX, endY);
     ctx.stroke();
   }
-  for (const {x, y, w, h, lines, badgeRows} of labels) {
+  for (const {x, y, w, h, lines, badgeRows, hp, hpDelta, healthHeight, lost, gained} of labels) {
     ctx.fillStyle = "#101b20";
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = "#eaf5f1";
     lines.forEach((line, index) => ctx.fillText(line, x + 5, y + 2 + LINE_HEIGHT * (index + .5), w - 10));
+    let healthY = y + 2 + lines.length * LINE_HEIGHT;
+    if (hp) {
+      drawHealthBar(ctx, hp, x + 5, healthY + 1, w - 10, lost, gained);
+      healthY += 8;
+    }
+    if (hpDelta) {
+      ctx.fillStyle = lost && gained ? "#eaf5f1" : lost ? "#ff9e98" : "#9ff5d6";
+      ctx.fillText(hpDelta, x + 5, healthY + LINE_HEIGHT / 2, w - 10);
+    }
     badgeRows.forEach((row, index) => {
-      const top = y + 2 + lines.length * LINE_HEIGHT + index * 18;
+      const top = y + 2 + lines.length * LINE_HEIGHT + healthHeight + index * 18;
       for (const {badge, offset} of row) drawConditionBadge(ctx, badge, x + 5 + offset, top);
     });
+  }
+}
+
+export function drawHealthBar(ctx, hp, x, y, width, lost = 0, gained = 0) {
+  const ratio = value => Math.max(0, Math.min(1, value / hp.max));
+  const now = ratio(hp.current);
+  const before = ratio(hp.current + lost - gained);
+  ctx.fillStyle = "#354a53";
+  ctx.fillRect(x, y, width, 5);
+  ctx.fillStyle = "#8ce2c3";
+  ctx.fillRect(x, y, width * now, 5);
+  if (before !== now) {
+    ctx.fillStyle = now < before ? "#f18a83" : "#c4f6b4";
+    ctx.fillRect(x + width * Math.min(before, now), y, width * Math.abs(before - now), 5);
   }
 }

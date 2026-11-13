@@ -14,9 +14,7 @@
 
 ## Recommended next development step
 
-The [movement ruler, altitude-aware range and reach](docs/MOVEMENT_RULER.md), and [side view, initiative, durations, and tactical tools](docs/MANUAL_EDITOR.md#run-an-encounter) are in place. Token and player-map polish is next.
-
-- On exported player PNGs, show how much HP each token lost or gained during the turn on its health bar. Respect HP visibility.
+Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles and recovery are next, followed by release testing and Windows setup.
 
 ## Branch and merge policy
 

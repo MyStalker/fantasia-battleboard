@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Token and player-map polish
+
+- Added private token notes and health bars. Player PNGs show separately tracked HP gains and losses for the current turn, plus optional cropping, a legend, and explicitly shared spell templates.
+
 ## Unreleased - Tactical tools
 
 - Added directional cone and line templates, terrain types, sight and cover previews, difficult terrain movement accounting, and saved movement trails and recaps.

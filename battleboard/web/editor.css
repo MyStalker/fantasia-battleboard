@@ -126,6 +126,8 @@ main:has(#initiative-panel:not([hidden])) { grid-template-columns: minmax(0, 1fr
 #initiative-status { color: #ffc4b8; }
 #initiative-status:empty { display: none; }
 #current-turn { color: var(--accent); }
+.player-export-options { flex-wrap: wrap; margin-top: 10px; }
+textarea { width: 100%; resize: vertical; font: inherit; color: inherit; background: #111c20; border: 1px solid var(--line); border-radius: 4px; padding: 6px; }
 #movement-recap { flex-basis: 100%; color: var(--accent); }
 @media (max-width: 1050px) {
   main:has(#initiative-panel:not([hidden])) { height: auto; grid-template-columns: minmax(0, 1fr) 335px; grid-template-rows: minmax(485px, calc(100dvh - 64px)) auto; }

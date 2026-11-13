@@ -1,4 +1,5 @@
 import {drawMapConditions} from "./conditions.js";
+import {drawHealthBar} from "./player-labels.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -144,7 +145,13 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (stats.length) {
     drawLabel(ctx, stats.join(" · "), x, labelY + (name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }
-  drawMapConditions(ctx, token.conditions, elapsed, x, labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale, viewWidth);
+  let below = labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale;
+  if (token.hp?.current != null && token.hp.max > 0) {
+    const width = Math.min(viewWidth, Math.max(28, Math.min(w, 78)));
+    drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width);
+    below += 8;
+  }
+  drawMapConditions(ctx, token.conditions, elapsed, x, below, viewWidth);
 }
 
 function drawOutOfCombat(ctx, x, y, size) {

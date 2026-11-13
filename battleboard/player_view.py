@@ -93,6 +93,9 @@ def player_view(state, load_art):
                 public_token["ac"] = token["ac"]
             if token.get("hp") is not None and is_public(token, "hp"):
                 public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
+                if state["combat"]["turn_token_id"] and token["id"] in state.get("turn_hp", {}):
+                    public_token["hp_change"] = {field: state["turn_hp"][token["id"]][field]
+                                                 for field in ("lost", "gained")}
             if is_public(token, "altitude"):
                 public_token["absolute_z_ft"] = token["absolute_z_ft"]
                 public_token["support"] = token.get("support")
@@ -147,4 +150,12 @@ def player_view(state, load_art):
         })
     if moves:
         view["movement"] = moves
+    effects = []
+    for effect in state.get("effects", []):
+        if (is_public(effect, "effect") and
+                effect.get("expires_at_round", float("inf")) > state["combat"].get("elapsed_rounds", 0)):
+            effects.append({field: effect[field] for field in
+                            ("x", "y", "radius_ft", "shape", "direction_deg", "center_z_ft") if field in effect})
+    if effects:
+        view["effects"] = effects
     return view

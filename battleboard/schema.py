@@ -30,7 +30,7 @@ TOKEN_KINDS = ("character", "object")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes"}
 
 
 def fields(value, path, required, optional=()):
@@ -128,6 +128,8 @@ def validate_token(token, path, arena, assets):
     fields(token, path, TOKEN_REQUIRED, TOKEN_OPTIONAL)
     identifier(token["id"], f"{path}.id")
     text(token["name"], f"{path}.name")
+    if token.get("notes") != "" and "notes" in token:
+        text(token["notes"], f"{path}.notes", 2000)
     if token.get("kind", "character") not in TOKEN_KINDS:
         raise ValidationError(f"{path}.kind: expected 'character' or 'object'")
     if type(token.get("hide_name", False)) is not bool:
@@ -230,7 +232,8 @@ def validate_arena(arena, assets):
 
 
 def validate_effect(effect, path, arena):
-    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft", "expires_at_round", "shape", "direction_deg"})
+    fields(effect, path, {"id", "x", "y", "radius_ft"}, {"highlight_tokens", "center_z_ft", "expires_at_round", "shape", "direction_deg", "visibility"})
+    visibility(effect, path, {"effect"})
     shape = effect.get("shape")
     if "shape" in effect and shape not in ("cone", "line"):
         raise ValidationError(f"{path}.shape: unknown template shape")
@@ -277,9 +280,17 @@ def validate_state(state):
     if isinstance(state, dict) and "schema_version" in state:
         version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement"})
+                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", "turn_hp"})
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
+    turn_hp = state.get("turn_hp", {})
+    if not isinstance(turn_hp, dict) or len(turn_hp) > 1000:
+        raise ValidationError("turn_hp: expected up to 1000 token records")
+    for token_id, changes in turn_hp.items():
+        identifier(token_id, "turn_hp key")
+        fields(changes, "turn_hp record", {"lost", "gained"})
+        for field in ("lost", "gained"):
+            integer(changes[field], f"turn_hp.{field}", 0, MAX_REVISION)
     for index, move in items(state.get("movement", []), "movement", 64):
         path = f"movement[{index}]"
         costs = {"horizontal_ft", "vertical_ft", "difficult_extra_ft", "public_difficult_extra_ft", "movement_ft"}

@@ -1,7 +1,25 @@
 import {drawPortrait, renderBoard} from "./renderer.js";
 import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
 import {drawTrails, movementText} from "./tactical-map.js";
+import {drawBurst} from "./effects.js";
 
+export function playerMapLayout(view, width, crop) {
+  const {width_squares: columns, height_squares: rows} = view.arena;
+  let x = 0, y = 0, right = columns, bottom = rows;
+  if (crop && view.tokens.length) {
+    x = Math.max(0, Math.floor(Math.min(...view.tokens.map(t => t.x - t.footprint.w / 2))) - 2);
+    y = Math.max(0, Math.floor(Math.min(...view.tokens.map(t => t.y - t.footprint.h / 2))) - 2);
+    right = Math.min(columns, Math.ceil(Math.max(...view.tokens.map(t => t.x + t.footprint.w / 2))) + 2);
+    bottom = Math.min(rows, Math.ceil(Math.max(...view.tokens.map(t => t.y + t.footprint.h / 2))) + 2);
+  }
+  const w = right - x, h = bottom - y;
+  const height = Math.round(Math.min(560, Math.max(180, 66 + 392 * h / w)));
+  const unit = Math.min(392 / w, (height - 66) / h);
+  return {width, height, unit, columns, rows, left: (width - w * unit) / 2 - x * unit,
+    top: (height - 44 - h * unit) / 2 - y * unit,
+    ...(crop && view.tokens.length && {clip: {x: (width - w * unit) / 2,
+      y: (height - 44 - h * unit) / 2, w: w * unit, h: h * unit}})};
+}
 function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   const {round, entries, hidden_turn} = tracker;
   const current = entries.find((entry) => entry.active);
@@ -46,15 +64,17 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid, showTrails = true) {
-  const {width_squares: columns, height_squares: rows} = view.arena;
+export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false} = {}) {
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
   const width = Math.max(420, 170 * trackerColumns + 28);
-  const height = Math.round(Math.min(560, Math.max(180, 66 + (420 - 28) * rows / columns)));
-  const unit = Math.min((420 - 28) / columns, (height - 66) / rows);
-  const layout = {width, height, unit, columns, rows,
-    left: (width - columns * unit) / 2, top: (height - 44 - rows * unit) / 2};
+  const layout = playerMapLayout(view, width, crop);
+  const legendLines = legend ? [
+    "HP bar · current health     − HP lost     + HP gained",
+    ...(showTrails && view.movement?.length ? ["Dashed arrows · recent movement"] : []),
+    ...(view.effects?.length ? ["Amber shading · spell template"] : []),
+  ] : [];
+  const legendHeight = legendLines.length ? 28 + legendLines.length * 17 : 0;
   const rowHeight = 25;
   const extraHeight = tracker ? 68 + Math.ceil(tracker.entries.length / trackerColumns) * rowHeight : 0;
   const artwork = new Map();
@@ -68,27 +88,46 @@ export async function makePlayerPng(view, grid, showTrails = true) {
     const labels = layoutPlayerLabels(ctx, view.tokens, layout);
     const recentMoves = (view.movement ?? []).slice(-5);
     const recapHeight = recentMoves.length ? 36 + recentMoves.length * 19 : 0;
-    const totalHeight = labels.height + recapHeight + extraHeight;
+    const totalHeight = labels.height + legendHeight + recapHeight + extraHeight;
     const scale = Math.min(3, 16000 / totalHeight);
     canvas.width = width * scale;
     canvas.height = Math.ceil(totalHeight * scale);
     ctx.scale(scale, scale);
     ctx.fillStyle = "#10191d";
     ctx.fillRect(0, 0, width, totalHeight);
+    ctx.save();
+    if (layout.clip) {
+      const {x, y, w, h} = layout.clip;
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+    }
     renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", tokenLabels: false,
-      drawOverlay: () => { if (showTrails) drawTrails(ctx, view.movement ?? [], layout); }});
+      drawOverlay: () => {
+        for (const effect of view.effects ?? []) drawBurst(ctx, effect, view.arena, layout, false);
+        if (showTrails) drawTrails(ctx, view.movement ?? [], layout);
+      }});
+    ctx.restore();
     drawPlayerLabels(ctx, labels.labels);
+    if (legendLines.length) {
+      ctx.fillStyle = "#e1ebea";
+      ctx.font = "bold 14px Segoe UI, sans-serif";
+      ctx.fillText("Legend", 24, labels.height + 12);
+      ctx.font = "12px Segoe UI, sans-serif";
+      legendLines.forEach((line, index) => ctx.fillText(line, 24, labels.height + 31 + 17 * index, width - 48));
+    }
+    const recapTop = labels.height + legendHeight;
     if (recentMoves.length) {
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#e1ebea";
       ctx.font = "bold 14px Segoe UI, sans-serif";
-      ctx.fillText("Recent movement", 24, labels.height + 14);
+      ctx.fillText("Recent movement", 24, recapTop + 14);
       ctx.font = "12px Segoe UI, sans-serif";
-      recentMoves.forEach((move, index) => ctx.fillText(movementText(move), 24, labels.height + 35 + 19 * index, width - 48));
+      recentMoves.forEach((move, index) => ctx.fillText(movementText(move), 24, recapTop + 35 + 19 * index, width - 48));
     }
     if (tracker) {
-      drawInitiative(ctx, tracker, width, labels.height + recapHeight, trackerColumns, rowHeight, artwork);
+      drawInitiative(ctx, tracker, width, recapTop + recapHeight, trackerColumns, rowHeight, artwork);
     }
     return await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");

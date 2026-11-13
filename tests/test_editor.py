@@ -171,6 +171,34 @@ class EditorTests(unittest.TestCase):
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
 
+    def test_player_health_changes_and_templates_respect_visibility(self):
+        def update(**properties):
+            self.apply({"type": "set_token_properties", "token_id": "scout",
+                        "dm_confirmed": True, "properties": properties})
+
+        def projected():
+            return player_view(self.state, lambda _: None)
+
+        update(visibility={"token": "player", "hp": "player"}, notes="DM secret")
+        self.apply({"type": "set_combat", "dm_confirmed": True,
+                    "combat": {"round": 1, "turn_token_id": "scout"}})
+        update(hp={"current": 10, "max": 18})
+        update(hp={"current": 14, "max": 18})
+        self.assertEqual({"lost": 8, "gained": 4}, projected()["tokens"][0]["hp_change"])
+        self.assertNotIn("notes", projected()["tokens"][0])
+        template = {"id": "test", "x": 2, "y": 3, "radius_ft": 10}
+        self.apply({"type": "put_effect", "effect": {**template, "visibility": {"effect": "player"}}},
+                   {"type": "put_effect", "effect": {**template, "id": "private"}},
+                   {"type": "put_effect", "effect": {**template, "id": "expired",
+                    "expires_at_round": 1, "visibility": {"effect": "player"}}})
+        self.apply({"type": "set_combat", "dm_confirmed": True,
+                    "combat": {"round": 2, "turn_token_id": "scout"}})
+        self.assertNotIn("hp_change", projected()["tokens"][0])
+        self.assertEqual([{"x": 2, "y": 3, "radius_ft": 10}], projected()["effects"])
+        update(hp={"current": 8, "max": 18}, visibility={"token": "player", "hp": "dm"})
+        update(visibility={"token": "player", "hp": "player"})
+        self.assertNotIn("hp_change", projected()["tokens"][0])
+
     def test_movement_recaps_count_difficult_terrain_and_filter_player_cost(self):
         token = self.state["tokens"][0]
         self.apply({"type": "set_token_properties", "token_id": token["id"],

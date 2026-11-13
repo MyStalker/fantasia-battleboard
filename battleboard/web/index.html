@@ -64,6 +64,7 @@
         <p id="empty-tokens">Add a character or object to the board.</p>
         <form id="token-form" hidden>
           <label>Name<input name="name" required maxlength="160"></label>
+          <label>DM notes<textarea name="notes" maxlength="2000" rows="2"></textarea></label>
           <label>Token type<select name="kind"><option value="character">Character</option><option value="object">Object</option></select></label>
           <label id="object-hide-name" class="toggle" hidden><input name="hide_name" type="checkbox"> Hide name on maps</label>
           <label class="toggle"><input name="out_of_combat" type="checkbox"> Out of combat</label>
@@ -202,6 +203,7 @@
           <label id="effect-elevation" hidden>Center elevation · ft<input name="center_z_ft" type="number" value="0" min="-100000" max="100000" step="any" required disabled></label>
           <label>Radius · ft<input name="radius_ft" type="number" value="20" min=".001" max="200000000" step="any" required></label>
           <label class="toggle"><input name="highlight_tokens" type="checkbox" checked> Highlight touched tokens</label>
+          <label class="toggle"><input name="share_effect" type="checkbox"> Show template to players</label>
           <label>Rounds remaining<input name="rounds_remaining" type="number" min="0" max="1000000" placeholder="Ongoing"></label>
           <div class="row">
             <button id="save-effect" type="submit" class="primary">Place template</button>
@@ -241,6 +243,10 @@
     <div class="player-header">
       <h2 id="player-title">Player preview</h2>
       <button id="close-player" autofocus>Close</button>
+    </div>
+    <div class="row player-export-options">
+      <label class="toggle"><input id="player-crop" type="checkbox"> Crop to tokens</label>
+      <label class="toggle"><input id="player-legend" type="checkbox"> Legend</label>
     </div>
     <img id="player-image" alt="Player-facing battle map" hidden>
     <p id="player-status" role="status"></p>
