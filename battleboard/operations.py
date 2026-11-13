@@ -92,6 +92,7 @@ def apply_operation(state, operation, path):
                 order.remove(operation["token_id"])
             if "movement" in state:
                 state["movement"] = [move for move in state["movement"] if move["token_id"] != operation["token_id"]]
+            state.get("turn_hp", {}).pop(operation["token_id"], None)
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
@@ -99,12 +100,23 @@ def apply_operation(state, operation, path):
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
+            before_hp = (token.get("hp") or {}).get("current")
+            was_public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
+            after_hp = (token.get("hp") or {}).get("current")
+            public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
+            if not public or not was_public or after_hp is None or token.get("kind") == "object":
+                state.get("turn_hp", {}).pop(token["id"], None)
+            elif state["combat"]["turn_token_id"] and before_hp is not None and after_hp != before_hp:
+                change = after_hp - before_hp
+                totals = state.setdefault("turn_hp", {}).setdefault(token["id"], {"lost": 0, "gained": 0})
+                totals["gained" if change > 0 else "lost"] += abs(change)
             leaves_tracker = token.get("out_of_combat") or token.get("kind") == "object" or (
                 "initiative" in properties and token.get("initiative") is None)
             if leaves_tracker and state["combat"]["turn_token_id"] == token["id"]:
                 state["combat"]["turn_token_id"] = None
+                state.pop("turn_hp", None)
         case "set_arena":
             schema.fields(operation, path, {"type", "changes"})
             changes = operation["changes"]
@@ -157,6 +169,8 @@ def apply_operation(state, operation, path):
             combat = operation["combat"]
             schema.validate_combat(combat, None)
             previous = state["combat"]
+            if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
+                state.pop("turn_hp", None)
             elapsed = previous.get("elapsed_rounds", 0)
             if previous["round"] is not None and combat["round"] is not None:
                 elapsed = max(0, elapsed + combat["round"] - previous["round"])

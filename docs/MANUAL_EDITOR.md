@@ -61,6 +61,10 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 
 ## Share a player map
 
+**Player preview** offers **Crop to tokens** and **Legend**. Crop uses the visible tokens' footprints with a two-square margin. Enable **Show template to players** in **Effects** to include an active spell template in the PNG. **DM notes** stay in the token editor.
+
+For tokens with shared HP, the export shows a health bar and separate totals for damage and healing during the current initiative turn. The totals reset when the turn changes and return with Undo. Changes made while HP or the token is private stay private.
+
 1. In **Tokens**, open **Player visibility** to choose which details to include, then click **Save visibility**. An unnamed token without a visible portrait appears as a question mark. Altitude and flight share one control.
 2. In **Terrain**, use **Show region to players** and save the region. The exported region includes its elevation and appearance.
 3. In **Arena**, use **Show background to players** to control whether the whole map image appears, including any markings in the artwork.

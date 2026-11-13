@@ -500,7 +500,7 @@ function render() {
   tokenForm.hidden = element("portrait-tools").hidden = !token;
   element("token-sharing").hidden = !token;
   if (token) {
-    assign(tokenForm, {name: token.name, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
+    assign(tokenForm, {name: token.name, notes: token.notes, kind: token.kind ?? "character", x: token.x, y: token.y, z: token.absolute_z_ft,
       w: token.footprint.w, h: token.footprint.h, height_ft: token.height_ft, support: token.support,
       hp: token.hp?.current, max: token.hp?.max, ac: token.ac, reach_ft: token.reach_ft ?? DEFAULT_REACH_FT});
     tokenForm.elements.hide_name.checked = token.hide_name === true;
@@ -594,7 +594,8 @@ tokenForm.addEventListener("submit", (event) => {
   if (!object) position.support = support || null;
   const move = {type: "move_token", token_id: selectedToken,
     position};
-  const properties = {name, kind, height_ft, out_of_combat: tokenForm.elements.out_of_combat.checked,
+  const properties = {name, kind, height_ft, notes: tokenForm.elements.notes.value.trim(),
+    out_of_combat: tokenForm.elements.out_of_combat.checked,
     ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ac, reach_ft})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
@@ -690,7 +691,7 @@ element("remove-terrain").addEventListener("click", () =>
   change([{type: "remove_terrain", terrain_id: selectedTerrain}], "Terrain region removed"));
 
 function effectOptions() {
-  const {radius_ft, highlight_tokens, shape, center_z_ft, rounds_remaining, direction_deg} = effectForm.elements;
+  const {radius_ft, highlight_tokens, shape, center_z_ft, rounds_remaining, direction_deg, share_effect} = effectForm.elements;
   const spherical = shape.value === "sphere";
   element("effect-elevation").hidden = center_z_ft.disabled = !spherical;
   const directional = ["cone", "line"].includes(shape.value);
@@ -703,7 +704,8 @@ function effectOptions() {
     ...(spherical && {center_z_ft: center_z_ft.valueAsNumber}),
     ...(directional && {shape: shape.value, direction_deg: direction_deg.valueAsNumber}),
     ...(Number.isFinite(expires_at_round) && {expires_at_round}),
-    radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked};
+    radius_ft: radius_ft.valueAsNumber, highlight_tokens: highlight_tokens.checked,
+    visibility: {effect: share_effect.checked ? "player" : "dm"}};
 }
 
 function renderEffects(reset = false) {
@@ -715,6 +717,7 @@ function renderEffects(reset = false) {
     effectForm.elements.direction_deg.value = effect?.direction_deg ?? 0;
     effectForm.elements.center_z_ft.value = effect?.center_z_ft ?? 0;
     effectForm.elements.highlight_tokens.checked = effect?.highlight_tokens !== false;
+    effectForm.elements.share_effect.checked = classified(effect, "effect");
     effectForm.elements.rounds_remaining.value = effect ? remainingRounds(effect) ?? "" : "";
   }
   effectForm.elements.rounds_remaining.min = effect && remainingRounds(effect) === 0 ? 0 : 1;
@@ -971,13 +974,21 @@ let previewGeneration = 0;
 
 element("open-player").addEventListener("click", async () => {
   if (!state || busy || playerDialog.open) return;
-  const generation = ++previewGeneration;
-  playerStatus.textContent = "Building player preview…";
   playerDialog.showModal();
+  await renderPlayerPreview();
+});
+
+async function renderPlayerPreview() {
+  const generation = ++previewGeneration;
+  playerImage.hidden = playerDownload.hidden = true;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+  playerStatus.textContent = "Building player preview…";
   try {
     const view = await request("/api/player-preview",
       {encounter_id: state.encounter_id, expected_revision: state.revision});
-    const png = await makePlayerPng(view, board.grid, board.showTrails);
+    const png = await makePlayerPng(view, board.grid, board.showTrails,
+      {crop: element("player-crop").checked, legend: element("player-legend").checked});
     if (generation !== previewGeneration || !playerDialog.open) return;
     previewUrl = URL.createObjectURL(png);
     playerImage.src = previewUrl;
@@ -985,12 +996,13 @@ element("open-player").addEventListener("click", async () => {
     if (generation !== previewGeneration || !playerDialog.open) return;
     playerDownload.href = previewUrl;
     playerImage.hidden = playerDownload.hidden = false;
-    playerStatus.textContent = view.tokens.length || view.terrain.length || view.arena.background_asset_id
+    playerStatus.textContent = view.tokens.length || view.terrain.length || view.effects?.length || view.arena.background_asset_id
       ? "" : "Nothing has been marked visible. The preview shows the empty arena.";
   } catch (error) {
     if (generation === previewGeneration && playerDialog.open) playerStatus.textContent = error.message;
   }
-});
+}
+for (const id of ["player-crop", "player-legend"]) element(id).addEventListener("change", renderPlayerPreview);
 element("close-player").addEventListener("click", () => playerDialog.close());
 playerDialog.addEventListener("close", () => {
   previewGeneration++;
