@@ -103,6 +103,80 @@ async function request(path, body, contentType = "application/json") {
   return data;
 }
 
+const diceDialog = element("dice-dialog");
+let pendingRoll;
+
+function diceText(roll) {
+  const sign = roll.modifier < 0 ? "−" : "+";
+  const modifier = roll.modifier ? ` ${sign} ${Math.abs(roll.modifier)}` : "";
+  return `${roll.formula} [${roll.dice.join(", ")}]${modifier} = ${roll.total}`;
+}
+
+async function refreshDiceLog() {
+  const {entries} = await request("/api/dice");
+  element("dice-log").replaceChildren(...entries.map(entry => {
+    const item = document.createElement("li");
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    const result = entry.result;
+    const date = new Date(entry.time).toLocaleString();
+    const lines = entry.kind === "attack" ? [
+      `Attack: ${diceText(result.attack)} vs AC ${result.attack.target}`,
+      ...(result.confirmation ? [`Confirmation: ${diceText(result.confirmation)} vs AC ${result.confirmation.target} (${result.confirmation.success ? "confirmed" : "failed"})`] : []),
+      ...(result.save ? [`Save: ${diceText(result.save)} vs DC ${result.save.target}`] : []),
+      ...result.damage_rolls.flatMap(part => part.rolls.map(roll => `${part.type}: ${diceText(roll)}`)),
+      ...result.damage_by_type.map(part => `${part.type}: ${part.rolled} rolled, ${part.after_save} after save, ${part.reduced} blocked, +${part.vulnerability_bonus} vulnerability = ${part.total}`),
+    ] : result.rolls.map(roll => `${roll.label ? roll.label + ": " : ""}${diceText(roll)}`);
+    const headline = entry.kind === "attack"
+      ? `${result.label || "Attack"} · ${result.outcome} · ${result.total_damage} damage`
+      : lines.join(" · ");
+    summary.textContent = `${date} · ${entry.source} · ${headline}`;
+    details.append(summary);
+    for (const line of lines) {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = line;
+      details.append(paragraph);
+    }
+    item.append(details);
+    return item;
+  }));
+}
+
+function reportDiceError(error) {
+  element("dice-status").textContent = error.message;
+}
+
+element("open-dice").addEventListener("click", () => {
+  if (!key) return;
+  diceDialog.showModal();
+  refreshDiceLog().catch(reportDiceError);
+});
+element("close-dice").addEventListener("click", () => diceDialog.close());
+element("refresh-dice").addEventListener("click", () => refreshDiceLog().catch(reportDiceError));
+for (const button of diceDialog.querySelectorAll("[data-die]")) {
+  button.addEventListener("click", () => { element("dice-formula").value = `1d${button.dataset.die}`; });
+}
+element("dice-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = element("roll-dice");
+  if (button.disabled) return;
+  const argumentsForRoll = {rolls: [{formula: element("dice-formula").value, label: element("dice-label").value}]};
+  if (!pendingRoll || JSON.stringify(pendingRoll.arguments) !== JSON.stringify(argumentsForRoll)) {
+    pendingRoll = {request_id: crypto.randomUUID(), arguments: argumentsForRoll};
+  }
+  button.disabled = true;
+  try {
+    const receipt = await request("/api/dice", pendingRoll);
+    pendingRoll = undefined;
+    element("dice-status").textContent = diceText(receipt.result.rolls[0]);
+    await refreshDiceLog();
+  } catch (error) {
+    reportDiceError(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 function showHypothetical(preview) {
   const output = element("hypothetical-status");
   board.hypothetical = preview?.effect ?? null;

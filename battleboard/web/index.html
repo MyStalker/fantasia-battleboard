@@ -14,6 +14,7 @@
       <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>Undo</button>
       <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)" disabled>Redo</button>
       <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
+      <button id="open-dice" type="button" aria-haspopup="dialog">Dice &amp; roll log</button>
       <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
       <button id="open-player" class="primary">Player preview</button>
       <button id="open-presets" type="button">Saved tokens &amp; encounters</button>
@@ -305,6 +306,30 @@
     <div class="player-actions">
       <a id="download-player" class="primary" download="fantasia-battleboard.png" hidden>Download PNG</a>
     </div>
+  </dialog>
+  <dialog id="dice-dialog" aria-labelledby="dice-title">
+    <div class="player-header">
+      <h2 id="dice-title">Dice &amp; roll log</h2>
+      <button id="close-dice" type="button">Close</button>
+    </div>
+    <form id="dice-form">
+      <label>Formula <input id="dice-formula" value="1d20" maxlength="40" required autofocus></label>
+      <label>Label <input id="dice-label" maxlength="160" placeholder="Optional"></label>
+      <div class="row" aria-label="Choose a die">
+        <button type="button" data-die="2">d2</button><button type="button" data-die="3">d3</button>
+        <button type="button" data-die="4">d4</button><button type="button" data-die="6">d6</button>
+        <button type="button" data-die="8">d8</button><button type="button" data-die="10">d10</button>
+        <button type="button" data-die="12">d12</button><button type="button" data-die="20">d20</button>
+        <button type="button" data-die="100">d100</button>
+      </div>
+      <div class="player-actions">
+        <button id="refresh-dice" type="button">Refresh log</button>
+        <button id="roll-dice" class="primary" type="submit">Roll</button>
+      </div>
+    </form>
+    <p id="dice-status" role="status"></p>
+    <h3>Last 50 rolls and attacks</h3>
+    <ol id="dice-log"></ol>
   </dialog>
   <dialog id="history-dialog" aria-labelledby="history-title">
     <div class="player-header">

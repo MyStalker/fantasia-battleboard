@@ -11,6 +11,7 @@ from uuid import uuid4
 from urllib.parse import urlencode
 
 from . import schema
+from .dice import ENERGY, PHYSICAL
 from .bridge_client import export_player_png, render_board, request
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
 from .storage import reject_constant, unique_object
@@ -87,8 +88,42 @@ PRESET_TOOLS = {
     "clear_hypothetical": "/bridge/hypothetical",
 }
 
+DICE_ROLL = {"type": "string", "description": "Dice formula, such as 1d2, 2d6+5, 1d100 or d%."}
+ROLL_LABEL = {"type": "string", "maxLength": 160}
+INTEGER = {"type": "integer"}
+BOOLEAN = {"type": "boolean"}
+DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
+
 
 TOOLS = [
+    tool("roll_dice", "Roll and record a batch on this encounter after DM approval. Reuse the request UUID "
+         "and identical arguments after a timeout to retrieve the original rolls.",
+         {"request_id": UUID_SCHEMA, "rolls": {"type": "array", "minItems": 1, "maxItems": 20, "items": {
+             "type": "object", "properties": {"formula": DICE_ROLL, "label": ROLL_LABEL},
+             "required": ["formula"], "additionalProperties": False}}},
+         read_only=False),
+    tool("resolve_attack", "After DM approval, resolve one Pathfinder 1e attack with verified sheet inputs. "
+         "Roll confirmation only on a threat and damage only on a hit. Log the result without changing HP. "
+         "Supply the applicable DR amount and whether this attack bypasses it. Reuse the request UUID "
+         "and identical arguments on retry.",
+         {"request_id": UUID_SCHEMA, "label": ROLL_LABEL, "attack_bonus": INTEGER, "ac": INTEGER,
+          "threat_min": {**INTEGER, "default": 20}, "critical_multiplier": {**INTEGER, "enum": [2, 3, 4]},
+          "confirmation_bonus": {**INTEGER, "description": "Extra modifier for confirmation only."},
+          "critical_immune": BOOLEAN, "damage_reduction": INTEGER, "bypasses_dr": BOOLEAN,
+          "resistance": {"type": "object", "properties": {name: INTEGER for name in ENERGY},
+                         "additionalProperties": False},
+          "vulnerable": {"type": "array", "items": {"type": "string", "enum": list(ENERGY)}},
+          "save": {"type": "object", "description": "Optional saving throw for half damage.",
+                   "properties": {"bonus": INTEGER, "dc": INTEGER},
+                   "required": ["bonus", "dc"], "additionalProperties": False},
+          "damage": {"type": "array", "minItems": 1, "maxItems": 12, "items": {
+              "type": "object", "properties": {
+                  "formula": DICE_ROLL, "type": {"type": "string", "enum": [*PHYSICAL, *ENERGY, "untyped"]},
+                  "multiplied_on_crit": {**BOOLEAN, "description": "False for precision and extra damage dice."}},
+              "required": ["formula", "type", "multiplied_on_crit"], "additionalProperties": False}}},
+         read_only=False, optional=("label", "threat_min", "critical_multiplier", "confirmation_bonus",
+                                    "critical_immune", "damage_reduction", "bypasses_dr", "resistance",
+                                    "vulnerable", "save")),
     tool("list_saved_presets", "Browse saved Battleboard token or encounter folders and find exact preset IDs.",
          PRESET_ARGUMENTS, read_only=True, optional=("folder",)),
     tool("export_saved_preset", "Save a token with stats and portrait, or the current encounter with artwork. "
@@ -160,6 +195,15 @@ class RemoteBridge:
         return {"type": "image", "mimeType": "image/jpeg", "data": b64encode(jpeg).decode("ascii")}
 
     def call(self, name, arguments):
+        if name in DICE_ROUTES:
+            if not isinstance(arguments, dict):
+                raise schema.ValidationError("Expected an argument object")
+            request_id = arguments.get("request_id")
+            schema.encounter_id(request_id, "request_id")
+            return request(self.port, self.key, "POST", DICE_ROUTES[name], {
+                "encounter_id": self.encounter, "request_id": request_id,
+                "arguments": {key: value for key, value in arguments.items() if key != "request_id"},
+            })
         if name in PRESET_TOOLS:
             if not isinstance(arguments, dict):
                 raise schema.ValidationError("Expected an argument object")
