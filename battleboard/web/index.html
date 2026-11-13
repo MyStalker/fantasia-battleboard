@@ -68,6 +68,7 @@
           <label>Token type<select name="kind"><option value="character">Character</option><option value="object">Object</option></select></label>
           <label id="object-hide-name" class="toggle" hidden><input name="hide_name" type="checkbox"> Hide name on maps</label>
           <label class="toggle"><input name="out_of_combat" type="checkbox"> Out of combat</label>
+          <label id="player-character" class="toggle"><input name="player_character" type="checkbox"> Player token for round HP</label>
           <fieldset><legend>Position</legend>
             <div class="three">
               <label>X · sq<input name="x" type="number" step="any" required></label>
@@ -164,6 +165,7 @@
               <label>Top elevation · ft<input name="top_ft" type="number" min="-100000" max="100000" step="any" required></label>
             </div>
             <div class="row"><button type="submit">Save alignment</button><button id="clear-side-map" type="button">Clear side map</button></div>
+            <label class="toggle"><input name="share_side_map" type="checkbox"> Show side map to players</label>
           </form>
         </div>
       </section>
@@ -219,6 +221,7 @@
         <button id="close-initiative" type="button">Close</button>
       </div>
       <p id="initiative-round" aria-live="polite"></p>
+      <label class="toggle"><input id="round-hp" type="checkbox"> Per round HP (off: Per turn HP)</label>
       <ol id="initiative-order" aria-label="Turn order"></ol>
       <form id="initiative-form">
         <div class="two">
@@ -245,6 +248,8 @@
       <button id="close-player" autofocus>Close</button>
     </div>
     <div class="row player-export-options">
+      <label>Map view<select id="player-map-view"><option value="overhead">Overhead</option><option value="side">Side view</option></select></label>
+      <label>HP changes<select id="player-hp-mode"><option value="turn">Turn by turn</option><option value="round">Round by round</option></select></label>
       <label class="toggle"><input id="player-crop" type="checkbox"> Crop to tokens</label>
       <label class="toggle"><input id="player-legend" type="checkbox"> Legend</label>
     </div>

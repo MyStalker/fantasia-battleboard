@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Side-view exports and player-round HP
+
+- Export the side view and choose turn-by-turn or player-round HP. Added a Windows launcher for the dedicated editor.
+
 ## Unreleased - Live movement and health changes
 
 - Show movement cost while dragging and translucent health changes on DM maps and player PNGs.

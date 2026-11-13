@@ -16,6 +16,8 @@ Start with [ARCHITECTURE.md](ARCHITECTURE.md), [ROADMAP.md](ROADMAP.md), and [do
 
 ## Run the manual editor
 
+On Windows, double-click **Start-Battleboard.cmd** to open the dedicated local encounter with its bridge. Keep the console open while you play. The server runs until the process exits or Windows stops it. If startup fails, the console keeps the error visible.
+
 From the repository root on Windows, open the sample encounter with Python 3.10 or newer.
 
 ```powershell

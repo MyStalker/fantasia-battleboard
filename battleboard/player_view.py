@@ -14,7 +14,7 @@ def is_public(record, field):
     return isinstance(visibility, dict) and visibility.get(field) == "player"
 
 
-def player_view(state, load_art):
+def player_view(state, load_art, *, side=False, hp_mode=None):
     arena = state["arena"]
     view = {
         "arena": {field: arena[field] for field in ("width_squares", "height_squares", "feet_per_square")},
@@ -23,6 +23,8 @@ def player_view(state, load_art):
         "assets": {},
     }
     aliases = {}
+    hp_mode = hp_mode or state["combat"].get("hp_mode", "turn")
+    hp_changes = state.get("turn_hp", {}) if hp_mode == "turn" else state.get("completed_cycle_hp", {})
     total_bytes = 0
 
     def approved_art(asset_id, kind):
@@ -47,12 +49,20 @@ def player_view(state, load_art):
         background = approved_art(arena.get("background_asset_id"), "background")
         if background:
             view["arena"]["background_asset_id"] = background
+    if side and arena.get("side_map") and is_public(arena, "side_map"):
+        side_map = arena["side_map"]
+        art = approved_art(side_map["asset_id"], "side-map")
+        if art:
+            view["arena"]["side_map"] = {"asset_id": art, "bottom_ft": side_map["bottom_ft"],
+                                         "top_ft": side_map["top_ft"]}
 
     for region in state["terrain"]:
         if is_public(region, "terrain"):
             public_region = {field: region[field] for field in
                              ("x", "y", "width", "height", "elevation_ft", "shape", "color", "tactical") if field in region}
             view["terrain"].append(public_region)
+            if side and "height_ft" in region:
+                public_region["height_ft"] = region["height_ft"]
 
     public_tokens = {}
     for token in state["tokens"]:
@@ -93,12 +103,15 @@ def player_view(state, load_art):
                 public_token["ac"] = token["ac"]
             if token.get("hp") is not None and is_public(token, "hp"):
                 public_token["hp"] = {field: token["hp"][field] for field in ("current", "max")}
-                if token["id"] in state.get("turn_hp", {}):
-                    public_token["hp_change"] = {field: state["turn_hp"][token["id"]][field]
-                                                 for field in ("lost", "gained")}
+                if token["id"] in hp_changes:
+                    public_token["hp_change"] = {field: hp_changes[token["id"]][field]
+                                                 for field in ("lost", "gained", "end_hp")
+                                                 if field in hp_changes[token["id"]]}
             if is_public(token, "altitude"):
                 public_token["absolute_z_ft"] = token["absolute_z_ft"]
                 public_token["support"] = token.get("support")
+                if side and "height_ft" in token:
+                    public_token["height_ft"] = token["height_ft"]
         if is_public(token, "portrait"):
             portrait = approved_art(token.get("portrait_asset_id"), "portrait")
             if portrait:
@@ -148,6 +161,9 @@ def player_view(state, load_art):
             "movement_ft": round(move["horizontal_ft"] + extra + vertical, 6),
             "difficult_extra_ft": extra,
         })
+        if side and is_public(token, "altitude"):
+            for endpoint in ("from", "to"):
+                moves[-1][endpoint]["absolute_z_ft"] = move[endpoint]["absolute_z_ft"]
     if moves:
         view["movement"] = moves
     effects = []

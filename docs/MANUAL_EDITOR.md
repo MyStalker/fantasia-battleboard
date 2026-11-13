@@ -61,6 +61,10 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 
 ## Share a player map
 
+Choose **Overhead** or **Side view** under **Map view** in Player preview. The side view uses shared altitude and token height. To include the uploaded side map, enable **Show side map to players** and save its alignment under **Arena**.
+
+Mark one character as **Player token for round HP** and save the token. In **Initiative**, enable **Per round HP** to see the damage and healing accumulated from the start of that player's last turn to the start of their next turn. The completed interval appears as their turn begins. Leave the checkbox off for per-turn HP. In Player preview, **Turn by turn** and **Round by round** choose the HP interval for the current PNG independently of the editor setting. Download a PNG after each turn or at the start of the marked player's turn to build a sequence.
+
 **Player preview** offers **Crop to tokens** and **Legend**. Crop uses the visible tokens' footprints with a two-square margin. Enable **Show template to players** in **Effects** to include an active spell template in the PNG. **DM notes** stay in the token editor.
 
 Health bars on both DM views and the player export shade the difference from the starting HP in translucent red for a net loss or green for a net gain. The export also shows separate damage and healing totals below the bar for tokens with shared HP. Changes reset when initiative changes turn. Outside an active turn, changes accumulate until initiative changes again. Undo restores the saved changes. Private changes are visible to the DM.

@@ -242,7 +242,7 @@ class EditorHandler(LocalHandler):
                 return
         elif url.path == "/api/player-preview":
             body = self.read_json()
-            fields(body, "player preview", {"encounter_id", "expected_revision"})
+            fields(body, "player preview", {"encounter_id", "expected_revision"}, {"view", "hp_mode"})
             state = engine.snapshot()
             if body["encounter_id"] != state["encounter_id"]:
                 raise RequestError(409, "The board has changed. Refresh the editor and try again.")
@@ -250,7 +250,11 @@ class EditorHandler(LocalHandler):
             revision(expected, "expected_revision")
             if expected != state["revision"]:
                 raise RequestError(409, "The board has changed. Refresh the editor and try again.")
-            self.send_json(200, player_view(state, self.server.artwork.load))
+            view = body.get("view", "overhead")
+            hp_mode = body.get("hp_mode")
+            if view not in ("overhead", "side") or hp_mode not in (None, "turn", "round"):
+                raise ValidationError("Unknown player view or HP mode")
+            self.send_json(200, player_view(state, self.server.artwork.load, side=view == "side", hp_mode=hp_mode))
             return
         elif url.path in ("/api/undo", "/api/redo"):
             body = self.read_json()

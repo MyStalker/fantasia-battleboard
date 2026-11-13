@@ -2,6 +2,7 @@ import {drawPortrait, renderBoard} from "./renderer.js";
 import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
 import {drawTrails, movementText} from "./tactical-map.js";
 import {drawBurst} from "./effects.js";
+import {drawSideView, sideBounds, sideMarkers} from "./side-view.js";
 
 export function playerMapLayout(view, width, crop) {
   const {width_squares: columns, height_squares: rows} = view.arena;
@@ -64,11 +65,26 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false} = {}) {
+export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false} = {}) {
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
   const width = Math.max(420, 170 * trackerColumns + 28);
-  const layout = playerMapLayout(view, width, crop);
+  let layout = playerMapLayout(view, width, crop && !side);
+  let labelTokens = view.tokens;
+  if (side) {
+    const scale = view.arena.feet_per_square;
+    const tokens = view.tokens.map(token => ({...token, absolute_z_ft: token.absolute_z_ft ?? 0}));
+    const {bottom, top: upper} = sideBounds({...view, tokens});
+    const rows = (upper - bottom) / scale;
+    const height = Math.round(Math.max(180, Math.min(560, 66 + 392 * rows / layout.columns)));
+    const unit = Math.min(392 / layout.columns, (height - 66) / rows);
+    layout = {...layout, height, unit, rows, upper,
+      left: (width - layout.columns * unit) / 2, top: (height - rows * unit) / 2};
+    labelTokens = sideMarkers(tokens, layout, scale).map(({token, y, height}, index) => ({
+      ...view.tokens[index], x: token.x, y: (y - layout.top) / unit, footprint: {...token.footprint, h: height / unit},
+    }));
+    view = {...view, tokens};
+  }
   const legendLines = legend ? [
     "HP bar · current health     − HP lost     + HP gained",
     ...(showTrails && view.movement?.length ? ["Dashed arrows · recent movement"] : []),
@@ -85,7 +101,7 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     }
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", {alpha: false});
-    const labels = layoutPlayerLabels(ctx, view.tokens, layout);
+    const labels = layoutPlayerLabels(ctx, labelTokens, layout);
     const recentMoves = (view.movement ?? []).slice(-5);
     const recapHeight = recentMoves.length ? 36 + recentMoves.length * 19 : 0;
     const totalHeight = labels.height + legendHeight + recapHeight + extraHeight;
@@ -102,7 +118,12 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
       ctx.rect(x, y, w, h);
       ctx.clip();
     }
-    renderBoard(ctx, view, layout, {grid, image: (alias) => artwork.get(alias), matte: "#10191d", tokenLabels: false,
+    const image = alias => artwork.get(alias);
+    if (side) {
+      const moves = showTrails ? (view.movement ?? []).filter(move => move.from.absolute_z_ft !== undefined) : [];
+      drawSideView(ctx, view, layout, {grid, image, tokens: view.tokens, effects: view.effects,
+        moves, tokenLabels: false, matte: "#10191d"});
+    } else renderBoard(ctx, view, layout, {grid, image, matte: "#10191d", tokenLabels: false,
       drawOverlay: () => {
         for (const effect of view.effects ?? []) drawBurst(ctx, effect, view.arena, layout, false);
         if (showTrails) drawTrails(ctx, view.movement ?? [], layout);

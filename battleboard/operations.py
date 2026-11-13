@@ -94,8 +94,8 @@ def apply_operation(state, operation, path):
                 order.remove(operation["token_id"])
             if "movement" in state:
                 state["movement"] = [move for move in state["movement"] if move["token_id"] != operation["token_id"]]
-            state.get("turn_hp", {}).pop(operation["token_id"], None)
-            state.get("dm_turn_hp", {}).pop(operation["token_id"], None)
+            for field in schema.HP_CHANGE_FIELDS:
+                state.get(field, {}).pop(operation["token_id"], None)
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
@@ -104,17 +104,27 @@ def apply_operation(state, operation, path):
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
             before_hp = (token.get("hp") or {}).get("current")
+            before_player = token.get("player_character", False)
             was_public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
+            if properties.get("player_character"):
+                for other in tokens:
+                    if other is not token and other.get("player_character"):
+                        other["player_character"] = False
+                if not before_player:
+                    for field in schema.HP_CHANGE_FIELDS[2:]:
+                        state.pop(field, None)
             after_hp = (token.get("hp") or {}).get("current")
             public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
             if "dm_turn_hp" not in state and state.get("turn_hp"):
                 state["dm_turn_hp"] = deepcopy(state["turn_hp"])
-            for field, visible in (("dm_turn_hp", True), ("turn_hp", public and was_public)):
+            for field in schema.HP_CHANGE_FIELDS:
+                visible = field.startswith("dm_") or (public and was_public)
                 if not visible or after_hp is None or token.get("kind") == "object":
                     state.get(field, {}).pop(token["id"], None)
-                elif before_hp is not None and after_hp != before_hp:
+                elif (field in ("turn_hp", "dm_turn_hp") or field in ("cycle_hp", "dm_cycle_hp") and field in state
+                      ) and before_hp is not None and after_hp != before_hp:
                     change = after_hp - before_hp
                     totals = state.setdefault(field, {}).setdefault(token["id"], {"lost": 0, "gained": 0})
                     totals["gained" if change > 0 else "lost"] += abs(change)
@@ -129,6 +139,7 @@ def apply_operation(state, operation, path):
             changes = operation["changes"]
             nonempty_changes(changes, f"{path}.changes", schema.ARENA_REQUIRED | schema.ARENA_OPTIONAL)
             reset_replaced_art_visibility(arena, changes, "background_asset_id", "background")
+            reset_replaced_art_visibility(arena, changes, "side_map", "side_map")
             arena.update(changes)
             schema.validate_arena(arena, None)
         case "put_asset":
@@ -179,6 +190,22 @@ def apply_operation(state, operation, path):
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)
                 state.pop("dm_turn_hp", None)
+                state.pop("completed_cycle_hp", None)
+                state.pop("dm_completed_cycle_hp", None)
+                player = find_record(tokens, combat["turn_token_id"])
+                if combat["round"] is None:
+                    state.pop("cycle_hp", None)
+                    state.pop("dm_cycle_hp", None)
+                elif player and player.get("player_character") and player.get("kind") != "object":
+                    by_id = {token["id"]: token for token in tokens}
+                    for prefix in ("", "dm_"):
+                        completed = state.pop(prefix + "cycle_hp", {})
+                        for token_id, totals in completed.items():
+                            current = (by_id.get(token_id, {}).get("hp") or {}).get("current")
+                            if current is not None:
+                                totals["end_hp"] = current
+                        state[prefix + "completed_cycle_hp"] = completed
+                        state[prefix + "cycle_hp"] = {}
             elapsed = previous.get("elapsed_rounds", 0)
             if previous["round"] is not None and combat["round"] is not None:
                 elapsed = max(0, elapsed + combat["round"] - previous["round"])
