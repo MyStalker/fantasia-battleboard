@@ -2,6 +2,7 @@ import {renderBoard} from "./renderer.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
+import {drawSideView, sideBounds, sideMarkers} from "./side-view.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
@@ -31,6 +32,7 @@ export class Board {
     this.hoveredToken = null;
     this.artwork = new Map();
     this.grid = true;
+    this.side = false;
     this.snap = {token: false, region: false};
     this.pan = {x: 0, y: 0};
     this.zoom = 1;
@@ -62,6 +64,7 @@ export class Board {
       this.zoom = 1;
     }
     this.state = state;
+    this.elevationBounds = sideBounds(state);
     if (!state.tokens.some(({id}) => id === this.rangeTokens[0])) this.rangeTokens = [];
     else if (!state.tokens.some(({id}) => id === this.rangeTokens[1])) this.rangeTokens.length = 1;
     this.selected = selected;
@@ -87,12 +90,14 @@ export class Board {
   }
 
   view() {
-    const {width_squares: columns, height_squares: rows} = this.state.arena;
+    const {width_squares: columns, height_squares, feet_per_square: scale} = this.state.arena;
+    const {bottom, top: upper} = this.elevationBounds;
+    const rows = this.side ? (upper - bottom) / scale : height_squares;
     const {clientWidth: width, clientHeight: height} = this.canvas;
-    const fit = Math.max(.001, Math.min((width - 54) / columns, (height - 54) / rows));
+    const fit = Math.min(Math.max(1, width - 54) / columns, Math.max(1, height - 54) / rows);
     const unit = this.zoom * fit;
     return {width, height, unit, left: (width - columns * unit) / 2 + this.pan.x,
-      top: (height - rows * unit) / 2 + this.pan.y, columns, rows};
+      top: (height - rows * unit) / 2 + this.pan.y, columns, rows, upper};
   }
 
   fit() {
@@ -155,6 +160,11 @@ export class Board {
     const ctx = this.context;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const arena = this.state.arena;
+    if (this.side) {
+      drawSideView(ctx, this.state, view, {image: (id) => this.image(id), grid: this.grid,
+        tokens: this.orderedTokens(), selected: this.selected});
+      return;
+    }
     const [source, target] = this.rangeTokens.map((id) => this.state.tokens.find((token) => token.id === id));
     const hovered = this.hoverPoint && !this.pointer && this.measureMode !== "ruler" && this.measureMode !== "burst"
       ? this.tokenAt(this.hoverPoint, view) : null;
@@ -262,6 +272,14 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
+    if (this.side && !event.altKey) {
+      const marker = sideMarkers(this.orderedTokens(), view, this.state.arena.feet_per_square)
+        .findLast(({x, y, size}) => Math.abs(start.x - x) <= size / 2 && Math.abs(start.y - y) <= size / 2);
+      if (marker) {
+        this.select("token", marker.token.id);
+        return;
+      }
+    }
     if (this.measureMode === "burst" && !event.altKey) {
       const origin = burstOrigin(start, view);
       if (origin) this.placeEffect(origin);
@@ -281,18 +299,18 @@ export class Board {
       this.chooseRangeToken(this.tokenAt(start, view)?.id);
       return;
     }
-    const {kind, target} = event.altKey ? {} : this.targetAt(start, view);
+    const {kind, target} = event.altKey || this.side ? {} : this.targetAt(start, view);
     if (target) this.select(kind, target.id);
     this.pointer = {id: event.pointerId, start, pan: {...this.pan}, kind, target, view,
       revision: this.state.revision, position: null};
     this.canvas.setPointerCapture(event.pointerId);
-    if (this.hoveredToken) this.draw();
+    if (this.hoveredToken || this.side) this.draw();
   }
 
   drag(event) {
     const pointer = this.pointer;
     if (!pointer) {
-      if (!this.state || this.measureMode === "ruler" || event.pointerType === "touch") return;
+      if (!this.state || this.side || this.measureMode === "ruler" || event.pointerType === "touch") return;
       this.hoverPoint = this.point(event);
       if (this.measureMode === "burst") {
         this.draw();
