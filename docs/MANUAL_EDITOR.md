@@ -59,6 +59,16 @@ Both shapes snap the origin to a grid intersection and count to the far edge of 
 - **Portraits** — Upload artwork for the selected token. Set center X/Y and zoom, then save the crop. Cropping changes metadata and leaves the stored image intact.
 - **History** - Use Ctrl+Z to undo and Ctrl+X to redo one saved change. Use **Undo history** to roll back several saved changes in one save. Redo restores those changes one at a time. History includes manual and bridge edits, and a batch counts as one change. Editable fields keep their usual keyboard shortcuts. Dragging a token or region saves on release. Inspector fields save when you press the panel's Save button.
 
+## Reuse tokens and encounters
+
+Open **Saved tokens & encounters** and select the type and folder. To export a token, select it on the board first.
+A token export retains its current statistics, dimensions, conditions, and portrait. The saved name defaults to
+the token's name. Enter a name for encounter exports. **Export folder** can create a folder or use the one you
+are browsing. Files are stored under `presets/tokens` and `presets/encounters` beside the encounter save.
+
+**Import selected** places a token at the center. Move it as usual. For an encounter, click **Open imported encounter**
+to edit a separate copy of the saved scene. Encounter presets preserve the current battlefield, artwork, and initiative.
+
 ## Share a player map
 
 Choose **Overhead** or **Side view** under **Map view** in Player preview. The side view uses shared altitude and token height. To include the uploaded side map, enable **Show side map to players** and save its alignment under **Arena**.

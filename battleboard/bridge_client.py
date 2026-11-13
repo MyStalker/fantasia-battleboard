@@ -149,6 +149,11 @@ def main():
     recap.add_argument("--cadence", choices=("turn", "round"), default="turn")
     recap.add_argument("--round", type=int, help="Export this recap round only. Defaults to the whole combat.")
     recap.add_argument("--view", choices=("overhead", "side"), default="overhead")
+    for action in ("list", "save", "load"):
+        command = commands.add_parser(f"presets-{action}", help=f"{action.title()} a preset folder entry")
+        command.add_argument("arguments", help="JSON arguments for the preset operation")
+    hypothetical = commands.add_parser("hypothetical", help="Show or clear a temporary burst")
+    hypothetical.add_argument("arguments", help="JSON burst parameters or a clear request")
     args = parser.parse_args()
 
     try:
@@ -165,6 +170,16 @@ def main():
             result = export_player_png(args, key, recap={
                 "scope": "combat" if args.round is None else args.round, "cadence": args.cadence, "view": args.view,
             })
+        elif args.action.startswith("presets-") or args.action == "hypothetical":
+            board = request(args.port, key, "GET", "/bridge/state")
+            arguments = json.loads(args.arguments, object_pairs_hook=unique_object, parse_constant=reject_constant)
+            if not isinstance(arguments, dict):
+                raise ValueError("Expected a JSON object")
+            if args.action == "presets-load" and arguments.get("kind") == "token":
+                arguments.setdefault("expected_revision", board["revision"])
+            route = args.action.replace("presets-", "presets/")
+            result = request(args.port, key, "POST", f"/bridge/{route}",
+                             {"encounter_id": board["encounter_id"], "arguments": arguments})
         elif args.action == "apply-edits":
             raw = args.file.read_bytes() if args.file else sys.stdin.buffer.read()
             payload = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,

@@ -58,7 +58,8 @@ class StagedPortrait:
 
 
 class MoveBridge:
-    def __init__(self, engine, artwork=None):
+    def __init__(self, engine, artwork=None, *, presets=None):
+        self.presets = presets
         self.engine = engine
         self.artwork = artwork
         self._lock = Lock()

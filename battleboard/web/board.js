@@ -28,6 +28,7 @@ export class Board {
     this.placeToken = placeToken;
     this.sideDetails = sideDetails;
     this.effectOptions = null;
+    this.hypothetical = null;
     this.ruler = [];
     this.rangeTokens = [];
     this.measureMode = null;
@@ -95,7 +96,9 @@ export class Board {
 
   view() {
     const {width_squares: columns, height_squares, feet_per_square: scale} = this.state.arena;
-    const {bottom, top: upper} = this.elevationBounds;
+    const {bottom, top: upper} = this.side && this.hypothetical
+      ? sideBounds({...this.state, effects: [...(this.state.effects ?? []), this.hypothetical]})
+      : this.elevationBounds;
     const rows = this.side ? (upper - bottom) / scale : height_squares;
     const {clientWidth: width, clientHeight: height} = this.canvas;
     const fit = Math.min(Math.max(1, width - 54) / columns, Math.max(1, height - 54) / rows);
@@ -138,6 +141,7 @@ export class Board {
       const origin = this.effectOrigin(this.hoverPoint, view);
       if (origin) effects.push({...settings, ...origin});
     }
+    if (this.hypothetical) effects.push(this.hypothetical);
     return effects.filter(effect => effect.expires_at_round === undefined ||
       effect.expires_at_round > (this.state.combat.elapsed_rounds ?? 0));
   }

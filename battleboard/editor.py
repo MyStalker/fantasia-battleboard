@@ -18,6 +18,7 @@ from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_brid
 from .player_view import player_view
 from .png_backup import MAX_BACKUP_PNG, read_backup, tactical_backup
 from .recap import recap_plan, recap_state
+from .presets import Presets
 from .schema import ValidationError, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
 
@@ -73,6 +74,7 @@ class EditorServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), EditorHandler)
         self.engine = engine
         self.save_path = save_path
+        self.presets = Presets(save_path)
         self.recovered = {}
         self.recovered_lock = Lock()
         self.bridge = bridge
@@ -193,7 +195,21 @@ class BridgeHandler(LocalHandler):
 
     def post(self, url):
         self.authorize()
-        if url.path == "/bridge/edits":
+        if url.path in ("/bridge/presets/list", "/bridge/presets/save", "/bridge/presets/load", "/bridge/hypothetical"):
+            bridge = self.server.bridge
+            body = self.read_json()
+            fields(body, "bridge request", {"encounter_id", "arguments"})
+            if body["encounter_id"] != bridge.engine.snapshot()["encounter_id"]:
+                raise RequestError(409, "The bridge is serving a different encounter")
+            arguments = body["arguments"]
+            if url.path == "/bridge/hypothetical":
+                self.send_json(200, hypothetical_request(bridge.engine, arguments))
+            elif bridge.presets is None:
+                raise RequestError(503, "Preset folders are unavailable")
+            else:
+                self.send_json(200, bridge.presets.dispatch(url.path.rsplit("/", 1)[1],
+                                                           bridge.engine, bridge.artwork, arguments))
+        elif url.path == "/bridge/edits":
             self.send_json(200, self.server.bridge.apply(self.read_json(32 * 1024)))
         elif url.path == "/bridge/proposals":
             raise RequestError(410, "The proposal queue has been removed. Update your bridge client to apply edits.")
@@ -201,6 +217,14 @@ class BridgeHandler(LocalHandler):
             self.send_json(200, self.server.bridge.stage_portrait(self.read_body("image/png", MAX_BYTES)))
         else:
             raise RequestError(404, "Unknown bridge route")
+
+
+def hypothetical_request(engine, arguments):
+    if arguments == {"clear": True} and arguments.get("clear") is True:
+        return engine.preview_effect(None)
+    if not isinstance(arguments, dict) or "radius_ft" not in arguments:
+        raise ValidationError("Specify a radius or clear the hypothetical")
+    return engine.preview_effect(arguments)
 
 
 class EditorHandler(LocalHandler):
@@ -267,7 +291,14 @@ class EditorHandler(LocalHandler):
         if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.engine
-        if url.path == "/api/commands":
+        if url.path in ("/api/presets/list", "/api/presets/save", "/api/presets/load"):
+            result = self.server.presets.dispatch(url.path.rsplit("/", 1)[1], engine, self.artwork, self.read_json())
+            self.send_json(200, result)
+            return
+        elif url.path == "/api/hypothetical":
+            self.send_json(200, hypothetical_request(engine, self.read_json()))
+            return
+        elif url.path == "/api/commands":
             body = self.read_json()
             state = engine.submit(body)
             if body.get("preview_only"):
@@ -373,7 +404,7 @@ def main():
         with ExitStack() as stack:
             server = stack.enter_context(EditorServer(args.port, engine, path))
             if args.bridge_key_file:
-                server.bridge = MoveBridge(engine, server.artwork)
+                server.bridge = MoveBridge(engine, server.artwork, presets=server.presets)
                 bridge_key = open_bridge_key(args.bridge_key_file)
                 listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key))
                 thread = Thread(target=listener.serve_forever, name="battleboard-bridge", daemon=True)

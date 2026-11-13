@@ -49,6 +49,18 @@ The local bridge can produce the same ZIP. Omit `--round` for the entire recorde
 py -3.10 -m battleboard.bridge_client export-player-recap local-data/battleboard-recap.zip --cadence turn --round 1 --view side
 ```
 
+### Reuse presets and preview a hypothetical
+
+ChatGPT can call `list_saved_presets`, `export_saved_preset`, and `import_saved_preset`. For token imports,
+pass the preset ID and optional X/Y coordinates. Encounter imports return a link to a separate copy.
+The tunnel stays attached to the opted-in encounter.
+
+`preview_burst` draws a temporary effect and returns the contacted tokens. For a fireball, supply a 20-foot
+radius and the target token ID. The center uses the nearest grid intersection and the target's altitude.
+Contact uses the board's footprint and elevation rules. It does not apply damage, saves, or cover rules.
+A new preview replaces the current one. `clear_hypothetical` removes it. Committed edits also clear it.
+Restart the tunnel so the remote connector discovers the tools.
+
 ### Apply token edits
 
 For multiple edits in one saved change, pass JSON to `apply-edits` through stdin or use `apply-edits --file edits.json`. The client creates a request UUID if one is omitted. Provide your own UUID when you need to retry the exact request.
