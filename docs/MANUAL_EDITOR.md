@@ -73,8 +73,19 @@ if the player acts later in the initiative order.
 
 Recap history is saved with the encounter, independently of the undo limit. Starting combat begins a new recap.
 Download the previous combat before starting another. A combat that was already in progress when recording became
-available can only include turns recorded from that point onward. Each image uses the player visibility settings
-saved at the time of that frame. Review historical images before sharing them with players.
+available can only include turns recorded from that point onward. Each rendered image uses the player visibility settings saved at the time of that frame.
+Every original PNG also embeds the full tactical state, including hidden tokens, exact HP, footprint and height,
+conditions, terrain dimensions, effects, visibility, and initiative. This metadata is readable by anyone with the
+original file. Portrait files, maps, DM notes, movement trails, and undo or recap history are omitted.
+
+Use **Recover from PNG** in the editor to create a separate encounter file next to your current save. The editor
+reports its path. Open it with the usual `--file` option, or import and open it in one step from the command line:
+
+```powershell
+py -3.10 -m battleboard.editor --restore-png map.png --file local-data/recovered.json --port 18868 --open
+```
+
+Use the original exported PNG. Screenshots and re-encoded copies can lose its backup metadata.
 
 **Player preview** offers **Crop to tokens** and **Legend**. Crop uses the visible tokens' footprints with a two-square margin. Enable **Show template to players** in **Effects** to include an active spell template in the PNG. **DM notes** stay in the token editor.
 

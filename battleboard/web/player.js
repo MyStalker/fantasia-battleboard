@@ -1,3 +1,4 @@
+import {embedBackup} from "./png-backup.js";
 import {drawPortrait, renderBoard} from "./renderer.js";
 import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
 import {drawTrails, movementText} from "./tactical-map.js";
@@ -150,9 +151,10 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     if (tracker) {
       drawInitiative(ctx, tracker, width, recapTop + recapHeight, trackerColumns, rowHeight, artwork);
     }
-    return await new Promise((resolve, reject) => {
+    const png = await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");
     });
+    return embedBackup(png, view.backup);
   } finally {
     for (const image of artwork.values()) image.close();
   }

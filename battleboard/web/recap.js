@@ -1,8 +1,5 @@
 // Package already-compressed PNGs as a ZIP using the ZIP "stored" method.
-const crcTable = Uint32Array.from({length: 256}, (_, index) => {
-  for (let bit = 0; bit < 8; bit++) index = (index >>> 1) ^ ((index & 1) ? 0xedb88320 : 0);
-  return index;
-});
+import {crc32} from "./png-backup.js";
 
 function header(length, signature) {
   const bytes = new Uint8Array(length);
@@ -21,10 +18,7 @@ export async function buildRecapZip(names, render) {
   for (const [index, name] of names.entries()) {
     const filename = encoder.encode(name + ".png");
     const png = await render(index);
-    const bytes = new Uint8Array(await png.arrayBuffer());
-    let crc = 0xffffffff;
-    for (const byte of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 0xff];
-    crc ^= 0xffffffff;
+    const crc = crc32(new Uint8Array(await png.arrayBuffer()));
     const local = header(30, 0x04034b50);
     local.word(4, 20);
     local.word(12, 33); // DOS date 1980-01-01
