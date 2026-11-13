@@ -89,6 +89,8 @@ button.danger { color: #ffc4b8; }
 #condition-list { padding: 0; list-style: none; }
 #condition-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 #condition-list span { overflow-wrap: anywhere; }
+.condition-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+#initiative-order .condition-badges canvas, #condition-list canvas { width: auto; height: 16px; border-radius: 3px; }
 #token-sharing summary { font-size: 13px; cursor: pointer; }
 #token-sharing form { margin-top: 10px; }
 #token-sharing input:disabled + span, #token-sharing label:has(input:disabled) { opacity: .55; }

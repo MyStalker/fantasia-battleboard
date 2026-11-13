@@ -1,3 +1,5 @@
+import {drawMapConditions} from "./conditions.js";
+
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
 export function regionColor(region) {
@@ -68,7 +70,7 @@ export function renderBoard(ctx, state, view, {
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
-    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels,
+    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }
@@ -89,7 +91,7 @@ function drawGrid(ctx, {width, height, unit, left, top, columns, rows}) {
 }
 
 function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewHeight}, {
-  image, selected, dragPosition, labelScale, highlighted, reachable, tokenLabels,
+  image, selected, dragPosition, labelScale, highlighted, reachable, tokenLabels, elapsed,
 }) {
   const ghost = dragPosition("token", token.id);
   const x = left + (ghost?.x ?? token.x) * unit, y = top + (ghost?.y ?? token.y) * unit;
@@ -141,6 +143,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (stats.length) {
     drawLabel(ctx, stats.join(" · "), x, labelY + (name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }
+  drawMapConditions(ctx, token.conditions, elapsed, x, labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale, viewWidth);
 }
 
 function drawOutOfCombat(ctx, x, y, size) {

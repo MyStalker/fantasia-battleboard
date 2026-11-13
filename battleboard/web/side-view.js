@@ -1,4 +1,5 @@
 import {drawPortrait, regionColor} from "./renderer.js";
+import {drawMapConditions} from "./conditions.js";
 import {formatDistance, spatialDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT, tokenHeight, verticalGap} from "./reach.js";
 import {burstRows} from "./effects.js";
@@ -219,6 +220,7 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected, e
       ctx.lineTo(x - size / 4, y + size / 4);
       ctx.stroke();
     }
+    if (!object) drawMapConditions(ctx, token.conditions, state.combat?.elapsed_rounds, x, foot + 3, width);
     if (name && (unit >= 14 || token.id === selected)) {
       ctx.font = "12px Segoe UI, sans-serif";
       ctx.textAlign = "left";

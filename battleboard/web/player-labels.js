@@ -1,4 +1,5 @@
 import {formatDistance} from "./ruler.js";
+import {badgeWidth, drawConditionBadge} from "./conditions.js";
 
 const FONT = "10px Segoe UI, sans-serif";
 const LINE_HEIGHT = 13;
@@ -25,10 +26,25 @@ export function layoutPlayerLabels(ctx, tokens, view) {
     if (token.ac != null) stats.push(`AC ${token.ac}`);
     if (token.absolute_z_ft != null) stats.push(formatDistance(token.absolute_z_ft));
     const lines = [...(token.name ? [token.name] : []), ...(stats.length ? [stats.join(" · ")] : [])];
-    if (!lines.length) continue;
+    const badgeRows = [];
+    let badgeRow, badgeRowWidth = 0;
+    for (const badge of token.conditions ?? []) {
+      const badgeSize = badgeWidth(ctx, badge);
+      if (!badgeRow || badgeRowWidth + 3 + badgeSize > width - 26) {
+        badgeRow = [];
+        badgeRows.push(badgeRow);
+        badgeRowWidth = 0;
+      }
+      badgeRowWidth += (badgeRow.length ? 3 : 0) + badgeSize;
+      badgeRow.push({badge, offset: badgeRowWidth - badgeSize});
+    }
+    if (!lines.length && !badgeRows.length) continue;
     const body = bodies[index], cx = body.x + body.w / 2, cy = body.y + body.h / 2;
-    const w = Math.min(width - 16, Math.ceil(Math.max(...lines.map(line => ctx.measureText(line).width))) + 10);
-    const h = lines.length * LINE_HEIGHT + 4;
+    const w = Math.min(width - 16, Math.ceil(Math.max(
+      ...lines.map(line => ctx.measureText(line).width),
+      ...badgeRows.map(row => row.at(-1).offset + badgeWidth(ctx, row.at(-1).badge)),
+    )) + 10);
+    const h = lines.length * LINE_HEIGHT + badgeRows.length * 18 + 4;
     const centeredX = Math.max(8, Math.min(width - w - 8, cx - w / 2));
     const candidates = [
       [centeredX, body.y + body.h + 4], [centeredX, body.y - h - 4],
@@ -53,7 +69,7 @@ export function layoutPlayerLabels(ctx, tokens, view) {
       overflowHeight = Math.max(overflowHeight, h);
     }
     occupied.push(placed);
-    labels.push({...placed, lines, body, cx, cy});
+    labels.push({...placed, lines, badgeRows, body, cx, cy});
   }
   return {labels, height: overflowHeight ? overflowY + overflowHeight + 4 : height};
 }
@@ -74,10 +90,14 @@ export function drawPlayerLabels(ctx, labels) {
     ctx.lineTo(endX, endY);
     ctx.stroke();
   }
-  for (const {x, y, w, h, lines} of labels) {
+  for (const {x, y, w, h, lines, badgeRows} of labels) {
     ctx.fillStyle = "#101b20";
     ctx.fillRect(x, y, w, h);
     ctx.fillStyle = "#eaf5f1";
     lines.forEach((line, index) => ctx.fillText(line, x + 5, y + 2 + LINE_HEIGHT * (index + .5), w - 10));
+    badgeRows.forEach((row, index) => {
+      const top = y + 2 + lines.length * LINE_HEIGHT + index * 18;
+      for (const {badge, offset} of row) drawConditionBadge(ctx, badge, x + 5 + offset, top);
+    });
   }
 }

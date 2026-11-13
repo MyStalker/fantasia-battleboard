@@ -171,6 +171,24 @@ class EditorTests(unittest.TestCase):
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
 
+    def test_player_conditions_share_only_active_badges_and_requested_countdowns(self):
+        conditions = [
+            {"name": "Poison", "icon": "poison", "expires_at_round": 6},
+            {"name": "Charm Person", "icon": "sparkle", "expires_at_round": 5, "show_countdown": False},
+            {"name": "Blind", "icon": "blinded", "expires_at_round": 2},
+            "Prone",
+        ]
+        self.state["combat"]["elapsed_rounds"] = 2
+        token = self.state["tokens"][0]
+        token.update(conditions=conditions, visibility={"token": "player", "conditions": "player"})
+        self.assertEqual([
+            {"name": "Poison", "icon": "poison", "count": 4},
+            {"name": "Charm Person", "icon": "sparkle"},
+            {"name": "Prone"},
+        ], player_view(self.state, lambda _: None)["tokens"][0]["conditions"])
+        token["visibility"]["conditions"] = "dm"
+        self.assertNotIn("conditions", player_view(self.state, lambda _: None)["tokens"][0])
+
     def test_round_durations_survive_round_reversal_undo_and_combat_restart(self):
         def turn(round_number, token_id):
             return {"type": "set_combat", "dm_confirmed": True,

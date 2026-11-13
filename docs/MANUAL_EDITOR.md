@@ -16,6 +16,8 @@ The editor works offline with Python 3.10 or newer and a modern browser. Keep th
 
 ## Run an encounter
 
+In **Conditions**, choose an icon, enter a name, and optionally set a duration in rounds. **Show countdown** controls the badge number independently of the duration. Sparkle, Wave, and Anchor can represent spells with custom names. Active badges appear on the DM map and in Initiative. Use **Player visibility → Conditions** to show or hide the badges next to the token's stats in the player PNG.
+
 Open **Conditions** under a character to add or remove a condition. Leave its duration blank for an ongoing condition. In **Effects**, set **Rounds remaining** to time a burst or leave it blank for an ongoing effect. Timers count down when initiative wraps to a new round. Ending combat pauses the timers. An expired burst stops drawing and highlighting, and an expired condition drops out of Initiative. Both remain editable. Stepping back across a round boundary or using Undo restores the corresponding timers.
 
 Click **Initiative** again or use **Close** to hide the tracker. You can use the board and editor while the tracker is open. Shared token portraits appear in both the tracker and the exported turn order. Player PNGs place compact labels around nearby tokens and use leader lines when needed to keep names and stats legible.

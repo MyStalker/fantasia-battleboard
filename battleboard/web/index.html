@@ -99,6 +99,7 @@
               <label class="toggle" id="share-token-ac"><input name="ac" type="checkbox"> AC</label>
               <label class="toggle" id="share-token-altitude"><input name="altitude" type="checkbox"> Altitude and flight</label>
               <label class="toggle" id="share-token-initiative"><input name="initiative" type="checkbox"> Initiative score</label>
+              <label class="toggle" id="share-token-conditions"><input name="conditions" type="checkbox"> Conditions</label>
             </div>
             <button type="submit">Save visibility</button>
           </form>
@@ -107,9 +108,17 @@
           <summary>Conditions</summary>
           <ul id="condition-list"></ul>
           <form id="condition-form">
+            <label>Condition icon<select name="condition_icon">
+              <option value="poison">Poison</option><option value="prone">Prone</option>
+              <option value="entangled">Entangled</option><option value="grappled">Grappled</option>
+              <option value="frightened">Frightened</option><option value="blinded">Blinded</option>
+              <option value="stealth">Stealth</option><option value="sparkle">Spell sparkle</option>
+              <option value="wave">Spell wave</option><option value="anchor">Spell anchor</option>
+            </select></label>
             <label>Condition name<input name="condition_name" required maxlength="160"></label>
             <label>Duration in rounds<input name="condition_rounds" type="number" min="1" max="1000000" placeholder="Ongoing"></label>
-            <button type="submit">Add condition</button>
+            <label class="toggle"><input name="show_countdown" type="checkbox" checked> Show countdown</label>
+            <div class="row"><button id="save-condition" type="submit">Add condition</button><button id="cancel-condition" type="button" hidden>Cancel</button></div>
           </form>
         </details>
         <div id="portrait-tools" class="art-tools" hidden>

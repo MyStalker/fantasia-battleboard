@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - Condition badges
+
+- Added ten monochrome condition icons with optional countdowns, editable names, and visibility-filtered player PNG badges.
+
 ## Unreleased - Conditions and durations
 
 - Track ongoing and timed token conditions and burst effects. Initiative round transitions advance timers, and reversing a round restores expired entries.
