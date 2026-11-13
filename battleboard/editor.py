@@ -397,11 +397,14 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--restore-png", type=Path,
                         help="Recover an original Battleboard PNG into a new save at --file")
+    parser.add_argument("--recover-backup", action="store_true", help="Restore a missing or damaged --file from its backup")
     parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
     parser.add_argument("--bridge-key-file", type=Path, help="Enable the local token bridge with this private key file")
     parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
     args = parser.parse_args()
+    if args.recover_backup and (not args.file or args.demo or args.restore_png):
+        parser.error("--recover-backup requires --file and cannot be combined with --demo or --restore-png")
     if args.restore_png and (not args.file or args.demo):
         parser.error("--restore-png requires a new --file and cannot be combined with --demo")
     path = (args.file or Path("local-data", "demo.json" if args.demo else "encounter.json")).resolve()
@@ -414,6 +417,10 @@ def main():
             print(f"Recovered encounter to {path}", flush=True)
             if not args.open:
                 return
+        elif args.recover_backup:
+            EncounterEngine.recover(path)
+            print(f"Recovered encounter from backup: {path}", flush=True)
+            return
         elif path.exists():
             engine = EncounterEngine.open(path)
         else:
