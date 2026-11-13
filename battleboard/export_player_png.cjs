@@ -52,8 +52,9 @@ async function connect(url) {
   return {send, evaluate, close: () => socket.close()};
 }
 
-async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision, recapJson) {
+async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision, recapJson, previewJson) {
   const recap = recapJson && JSON.parse(recapJson);
+  const hypothetical = previewJson && JSON.parse(previewJson);
   if (typeof WebSocket !== "function") throw new Error("Player PNG export needs Node.js 22.4 or newer");
   const editor = `http://127.0.0.1:${editorPort}/`;
   async function checkBoard() {
@@ -86,9 +87,27 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`, {signal: AbortSignal.timeout(3000)})).json();
     page = await connect(targets.find(target => target.type === "page").webSocketDebuggerUrl);
     await page.send("Browser.setDownloadBehavior", {behavior: "allow", downloadPath: directory});
+    if (hypothetical) await page.send("Emulation.setDeviceMetricsOverride",
+      {width: 1080, height: 660, deviceScaleFactor: 1, mobile: false});
     await page.send("Page.navigate", {url: editor});
     await until(() => page.evaluate("document.querySelector('#status')?.textContent === 'Encounter ready'"),
       "Battleboard did not load in Chrome");
+    if (hypothetical) {
+      const response = await page.send("Runtime.evaluate", {
+        expression: `(async () => (await import('/editor.js')).captureHypothetical(${revision},
+          ${JSON.stringify(hypothetical)}))()`,
+        awaitPromise: true, returnByValue: true,
+      });
+      if (response.exceptionDetails) {
+        throw new Error(response.exceptionDetails.exception?.description ?? "Could not capture the board preview");
+      }
+      const jpeg = Buffer.from(response.result.value, "base64");
+      if (jpeg.length > 512 * 1024 || jpeg.readUInt16BE(0) !== 0xffd8) {
+        throw new Error("Invalid or oversized board preview image");
+      }
+      await fs.writeFile(path.join(directory, "hypothetical.jpg"), jpeg);
+      return {};
+    }
     if (recap) {
       const manifest = await page.send("Runtime.evaluate", {
         expression: `(async () => {

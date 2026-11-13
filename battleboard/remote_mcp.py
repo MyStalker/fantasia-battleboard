@@ -5,12 +5,13 @@ import http.client
 import json
 import sys
 from argparse import Namespace
+from base64 import b64encode
 from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlencode
 
 from . import schema
-from .bridge_client import export_player_png, request
+from .bridge_client import export_player_png, render_board, request
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
 from .storage import reject_constant, unique_object
 
@@ -71,6 +72,10 @@ def tool(name, description, properties, *, read_only, optional=(), idempotent=Tr
     }
 
 
+PREVIEW_URI = "ui://battleboard/preview.html"
+PREVIEW_MIME = "text/html;profile=mcp-app"
+PREVIEW_RESOURCE = {"uri": PREVIEW_URI, "name": "Battleboard preview", "mimeType": PREVIEW_MIME}
+
 PRESET_KIND = {"type": "string", "enum": ["token", "encounter"]}
 PRESET_FOLDER = {"type": "string", "description": "Folder name from list_saved_presets. Omit for the root folder."}
 PRESET_ARGUMENTS = {"kind": PRESET_KIND, "folder": PRESET_FOLDER}
@@ -94,11 +99,13 @@ TOOLS = [
          "or omit them to place it at center. An encounter import creates a separate editable copy and returns its URL.",
          {**PRESET_ARGUMENTS, "id": {"type": "string"}, "x": COORDINATE, "y": COORDINATE,
           "z_ft": {"type": "number"}}, read_only=False, optional=("folder", "x", "y", "z_ft"), idempotent=False),
-    tool("preview_burst", "Show a temporary burst on the DM board and list contacted tokens. For a fireball, use a "
-         "20-foot spherical burst. Specify a token ID or grid-intersection x and y. Replaces the previous preview.",
+    tool("preview_burst", "Show a temporary burst on the live DM board, return its screenshot in chat, and list "
+         "contacted tokens. Use this for Battleboard previews, including mobile. For a fireball, use a 20-foot "
+         "spherical burst. Specify a token ID or grid-intersection x and y. Replaces the previous preview.",
          {"radius_ft": {"type": "number"}, "token_id": TOKEN_ARGUMENTS["token_id"], "x": COORDINATE, "y": COORDINATE,
-          "center_z_ft": {"type": "number"}, "spherical": {"type": "boolean"}}, read_only=False,
-         optional=("token_id", "x", "y", "center_z_ft", "spherical")),
+          "center_z_ft": {"type": "number"}, "spherical": {"type": "boolean"},
+          "include_image": {"type": "boolean", "description": "Defaults to true. Set false for overlay and hit list only."}},
+         read_only=False, optional=("token_id", "x", "y", "center_z_ft", "spherical", "include_image")),
     tool("clear_hypothetical", "Remove the temporary effect preview from the DM board.", {}, read_only=False),
     tool("read_board", "Read token IDs, positions, combat status, board dimensions and recent movement costs for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
@@ -128,6 +135,11 @@ TOOLS = [
 ]
 
 
+next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
+    "ui": {"resourceUri": PREVIEW_URI},
+}
+
+
 class RemoteBridge:
     def __init__(self, port, key, encounter, *, editor_port=None, export_directory=None):
         self.editor_port = editor_port
@@ -141,6 +153,11 @@ class RemoteBridge:
         if state.get("encounter_id") != self.encounter:
             raise schema.ValidationError("The bridge is not serving the encounter enabled for remote access.")
         return state
+
+    def capture_preview(self, result):
+        _, jpeg = render_board(Namespace(port=self.port, editor_port=self.editor_port, chrome=None),
+                               self.encounter, result["revision"], hypothetical=result["effect"])
+        return {"type": "image", "mimeType": "image/jpeg", "data": b64encode(jpeg).decode("ascii")}
 
     def call(self, name, arguments):
         if name in PRESET_TOOLS:
@@ -281,7 +298,7 @@ class McpSession:
             if not isinstance(version, str):
                 raise McpError(-32602, "Missing protocolVersion")
             self.version = version if version in PROTOCOLS else PROTOCOLS[0]
-            return {"protocolVersion": self.version, "capabilities": {"tools": {}},
+            return {"protocolVersion": self.version, "capabilities": {"tools": {}, "resources": {}},
                     "serverInfo": {"name": "fantasia-battleboard", "version": "1.0.0"}}
         if method == "ping":
             return {}
@@ -289,6 +306,15 @@ class McpSession:
             raise McpError(-32002, "Initialize the MCP connection first")
         if method == "tools/list":
             return {"tools": TOOLS}
+        if method == "resources/list":
+            return {"resources": [PREVIEW_RESOURCE]}
+        if method == "resources/templates/list":
+            return {"resourceTemplates": []}
+        if method == "resources/read":
+            if params.get("uri") != PREVIEW_URI:
+                raise McpError(-32602, "Unknown Battleboard resource")
+            widget = Path(__file__).with_name("preview_widget.html").read_text(encoding="utf-8")
+            return {"contents": [{**PREVIEW_RESOURCE, "text": widget, "_meta": {"ui": {"csp": {}}}}]}
         if method != "tools/call":
             raise McpError(-32601, "Method not found")
         name = params.get("name")
@@ -298,13 +324,28 @@ class McpSession:
             name = "edit_status"
         if not any(name == tool["name"] for tool in TOOLS):
             raise McpError(-32602, "Unknown Battleboard tool")
+        image = None
         try:
-            result = self.bridge.call(name, params.get("arguments", {}))
+            arguments = params.get("arguments", {})
+            include_image = name == "preview_burst"
+            if include_image and isinstance(arguments, dict):
+                arguments = arguments.copy()
+                include_image = arguments.pop("include_image", True)
+                if type(include_image) is not bool:
+                    raise schema.ValidationError("include_image: expected a boolean")
+            result = self.bridge.call(name, arguments)
+            if include_image:
+                try:
+                    image = self.bridge.capture_preview(result)
+                except (OSError, ValueError):
+                    result["image_error"] = "The overlay was placed, but the Battleboard screenshot could not be captured."
         except (BridgeError, schema.ValidationError) as error:
             return {"isError": True, "content": [{"type": "text", "text": str(error)}]}
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
             return {"isError": True, "content": [{"type": "text", "text": "The local Battleboard bridge is unavailable."}]}
         payload = {"content": [{"type": "text", "text": json.dumps(result, allow_nan=False)}]}
+        if image is not None:
+            payload["content"].append(image)
         if self.version in PROTOCOLS[:2]:
             payload["structuredContent"] = result
         return payload

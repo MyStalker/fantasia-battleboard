@@ -74,6 +74,17 @@ def export_player_png(args, key, *, recap=None, encounter=None):
     board = request(args.port, key, "GET", "/bridge/state")
     if encounter is not None and board["encounter_id"] != encounter:
         raise ValidationError("The bridge is not serving the encounter enabled for remote access.")
+    output = args.output.resolve()
+    suffix = ".zip" if recap else ".png"
+    if output.suffix.lower() != suffix:
+        raise ValueError(f"Choose a {suffix} output path")
+    rendered, raw = render_board(args, board["encounter_id"], board["revision"], recap=recap)
+    replace_file(output, raw)
+    return {"file": str(output), "encounter_id": board["encounter_id"], "revision": board["revision"],
+            **rendered, "bytes": len(raw)}
+
+
+def render_board(args, encounter_id, revision, *, recap=None, hypothetical=None):
     node = shutil.which("node")
     if node is None:
         raise ValueError("Player PNG export needs Node.js 22.4 or newer")
@@ -90,10 +101,6 @@ def export_player_png(args, key, *, recap=None, encounter=None):
                 break
     if chrome is None:
         raise ValueError("Install Chrome or provide its executable path with --chrome")
-    output = args.output.resolve()
-    suffix = ".zip" if recap else ".png"
-    if output.suffix.lower() != suffix:
-        raise ValueError(f"Choose a {suffix} output path")
     editor_port = args.editor_port if args.editor_port is not None else args.port - 1
     if not 1 <= editor_port <= 65535:
         raise ValueError("Choose a valid editor port")
@@ -102,7 +109,8 @@ def export_player_png(args, key, *, recap=None, encounter=None):
         try:
             run = subprocess.run(
                 [node, str(helper), str(chrome), directory, str(editor_port),
-                 board["encounter_id"], str(board["revision"]), *([json.dumps(recap)] if recap else [])],
+                 encounter_id, str(revision), json.dumps(recap) if recap else "",
+                 json.dumps(hypothetical) if hypothetical else ""],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=100 if recap else 25,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
@@ -113,10 +121,8 @@ def export_player_png(args, key, *, recap=None, encounter=None):
             message = run.stderr.strip().splitlines()
             raise ValidationError(message[0] if message else "Chrome could not finish the export")
         rendered = json.loads(run.stdout)
-        raw = (Path(directory) / ("player-recap.zip" if recap else "player.png")).read_bytes()
-        replace_file(output, raw)
-    return {"file": str(output), "encounter_id": board["encounter_id"], "revision": board["revision"],
-            **rendered, "bytes": len(raw)}
+        filename = "hypothetical.jpg" if hypothetical else "player-recap.zip" if recap else "player.png"
+        return rendered, (Path(directory) / filename).read_bytes()
 
 
 def main():
