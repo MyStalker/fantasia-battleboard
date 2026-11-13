@@ -1,6 +1,7 @@
 """Run the offline DM editor on the Windows or local machine's loopback interface."""
 
 import argparse
+import hashlib
 import json
 import re
 import secrets
@@ -14,6 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
+from . import dm_commands
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -21,7 +23,7 @@ from .player_view import player_view
 from .png_backup import MAX_BACKUP_PNG, read_backup, tactical_backup
 from .recap import recap_plan, recap_state
 from .presets import Presets
-from .schema import ValidationError, fields, new_encounter, revision
+from .schema import ValidationError, encounter_id, fields, new_encounter, revision
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
 
 
@@ -198,6 +200,54 @@ class BridgeHandler(LocalHandler):
 
     def post(self, url):
         self.authorize()
+        if url.path in ("/bridge/dm/state", "/bridge/dm/edit", "/bridge/dm/turn",
+                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover"):
+            if self.server.save_path is None:
+                raise RequestError(503, "The DM command service is unavailable")
+            body = self.read_json()
+            fields(body, "DM request", {"encounter_id", "arguments"})
+            engine = self.server.bridge.engine
+            state = engine.snapshot()
+            encounter = body["encounter_id"]
+            if encounter != state["encounter_id"]:
+                raise RequestError(409, "The bridge is serving a different encounter")
+            args = body["arguments"]
+            action = url.path.rsplit("/", 1)[1]
+            if action in ("edit", "turn"):
+                result = dm_commands.submit(engine, self.server.save_path, encounter, args, turn=action == "turn",
+                                            artwork=self.server.bridge.artwork)
+            elif action == "recover":
+                fields(args, "PNG recovery", {"filename", "request_id"}, {"preview_only", "dm_confirmed", "preview_digest"})
+                encounter_id(args["request_id"], "request_id")
+                preview = args.get("preview_only", False)
+                if type(preview) is not bool:
+                    raise ValidationError("preview_only: expected a boolean")
+                if not preview:
+                    dm_commands.approved(args)
+                raw = dm_commands.input_png(self.server.save_path, args["filename"], backup=True)
+                recovered = read_backup(raw)
+                digest = hashlib.sha256(raw).hexdigest()
+                result = {"filename": args["filename"], "tokens": [token["name"] for token in recovered["tokens"]],
+                          "arena": recovered["arena"], "status": "preview", "preview_digest": digest}
+                if not preview:
+                    if args.get("preview_digest") != digest:
+                        raise ValidationError("Preview this recovery first and include the returned preview_digest")
+                    recovery_id = args["request_id"].replace("-", "")[:12]
+                    path = self.server.save_path.with_name(f"recovered-{recovery_id}.json")
+                    EncounterEngine.create(path, recovered)
+                    result.update(status="recovered", url=f"/recovered/{recovery_id}/",
+                                  encounter_id=recovered["encounter_id"])
+            elif action in ("undo", "redo"):
+                fields(args, "history command", {"expected_revision", "dm_confirmed"}, {"steps"})
+                dm_commands.approved(args)
+                edit = engine.undo if action == "undo" else engine.redo
+                result = {"state": edit(expected_revision=args["expected_revision"], steps=args.get("steps", 1))}
+            else:
+                fields(args, "arguments", set())
+                result = {"state": state} if action == "state" else {
+                    "entries": RollLog(self.server.save_path, encounter).recent()}
+            self.send_json(200, result)
+            return
         if url.path in ("/bridge/dice", "/bridge/dice/attack"):
             if self.server.save_path is None:
                 raise RequestError(503, "The encounter dice log is unavailable")

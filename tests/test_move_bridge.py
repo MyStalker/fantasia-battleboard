@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from battleboard.editor import BridgeServer, EditorServer, demo_encounter
+from battleboard.dice import roll
 from battleboard.engine import EncounterEngine
 from battleboard.images import Artwork
 from battleboard.move_bridge import BridgeError, MoveBridge, open_bridge_key, read_bridge_key
@@ -20,6 +22,7 @@ from battleboard.presets import Presets
 from battleboard.remote_mcp import McpSession, PREVIEW_URI, RemoteBridge
 from battleboard.storage import SaveError
 from test_editor import png
+from test_dice import faces
 
 
 def update(token_id, **changes):
@@ -202,7 +205,9 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual({"read_board", "measure_range", "apply_move", "set_token_kind", "place_object",
                           "set_object_name_hidden", "set_token_out_of_combat", "export_combat_recap", "edit_status",
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
-                          "clear_hypothetical", "roll_dice", "resolve_attack"},
+                          "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
+                          "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
+                          "recover_encounter_png"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
@@ -252,6 +257,56 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(0, self.engine.snapshot()["revision"])
         wrong_board = {**dm_body, "encounter_id": str(uuid4())}
         self.assertEqual(409, self.call(self.client, "POST", "/bridge/dice", self.auth, wrong_board)[0])
+
+    def test_remote_turn_reviews_applies_damage_once_and_undoes_as_a_batch(self):
+        remote = RemoteBridge(self.client.server_port, read_bridge_key(self.key_path), self.state["encounter_id"])
+        combatants = [dict(type="set_token_properties", token_id=token, properties={"initiative": score})
+                      for token, score in (("scout", 20), ("sentinel", 10))]
+        start = {"type": "set_combat", "combat": {"round": 1, "turn_token_id": "scout"}}
+        def args(revision, operations):
+            return {"request_id": str(uuid4()), "expected_revision": revision, "operations": operations}
+
+        remote.call("edit_encounter", {**args(0, [*combatants, start]), "dm_confirmed": True})
+        turn = {**args(1, [{"type": "move_token", "token_id": "scout",
+                            "position": {"x": 6.5, "y": 6.5, "z_ft": 0}}]),
+                "actor_token_id": "scout", "advance": True, "attack": {
+                    "target_token_id": "sentinel", "roll": {
+                        "attack_bonus": 10, "ac": 17,
+                        "damage": [{"formula": "1d2+2", "type": "slashing", "multiplied_on_crit": True}]}}}
+        self.assertEqual("preview", remote.call("run_combat_turn", {**turn, "preview_only": True})["status"])
+        self.assertEqual([], remote.call("read_roll_log", {})["entries"])
+        with self.assertRaises(BridgeError):
+            remote.call("run_combat_turn", turn)
+        draw = faces(20, 20, 1, 2)
+        with patch("battleboard.dice.roll",
+                   side_effect=lambda formula, source: roll(formula, draw if source is secrets.randbelow else source)):
+            applied = remote.call("run_combat_turn", {**turn, "dm_confirmed": True})
+            retry = remote.call("run_combat_turn", {**turn, "dm_confirmed": True})
+        self.assertEqual(applied["attack"], retry["attack"])
+        self.assertEqual(2, retry["applied_revision"])
+        state = remote.call("read_dm_state", {})["state"]
+        self.assertEqual(17, state["tokens"][1]["hp"]["current"])
+        self.assertEqual("sentinel", state["combat"]["turn_token_id"])
+        self.assertEqual(6.5, state["tokens"][0]["x"])
+        undo = remote.call("undo_encounter", {"expected_revision": 2, "dm_confirmed": True})["state"]
+        self.assertEqual((24, 5.5, "scout"), (undo["tokens"][1]["hp"]["current"], undo["tokens"][0]["x"],
+                                              undo["combat"]["turn_token_id"]))
+        self.assertEqual(1, len(remote.call("read_roll_log", {})["entries"]))
+
+    def test_remote_area_requires_review_and_rejects_stale_changes(self):
+        remote = RemoteBridge(self.client.server_port, read_bridge_key(self.key_path), self.state["encounter_id"])
+        args = {"request_id": str(uuid4()), "expected_revision": 0, "operations": [],
+                "area": {"left": 4, "right": 8, "top": 5, "bottom": 8}}
+        preview = remote.call("edit_encounter", {**args, "preview_only": True})
+        self.assertEqual("Scout", preview["changes"]["tokens"][0]["before"]["name"])
+        with self.assertRaises(BridgeError):
+            remote.call("edit_encounter", {**args, "dm_confirmed": True})
+        commit = {**args, "dm_confirmed": True, "preview_digest": preview["preview_digest"]}
+        self.assertEqual(1, remote.call("edit_encounter", commit)["applied_revision"])
+        self.assertEqual(1, remote.call("edit_encounter", commit)["applied_revision"])
+        with self.assertRaises(BridgeError):
+            remote.call("edit_encounter", {**args, "request_id": str(uuid4()), "preview_only": True})
+        self.assertEqual(["sentinel", "wyvern"], [token["id"] for token in self.engine.snapshot()["tokens"]])
 
     def test_remote_mcp_cannot_read_or_edit_another_encounter(self):
         results = self.remote_messages([

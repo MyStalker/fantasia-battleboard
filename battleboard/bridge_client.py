@@ -84,7 +84,7 @@ def export_player_png(args, key, *, recap=None, encounter=None):
             **rendered, "bytes": len(raw)}
 
 
-def render_board(args, encounter_id, revision, *, recap=None, hypothetical=None):
+def render_board(args, encounter_id, revision, *, recap=None, hypothetical=None, player_view=None):
     node = shutil.which("node")
     if node is None:
         raise ValueError("Player PNG export needs Node.js 22.4 or newer")
@@ -110,7 +110,7 @@ def render_board(args, encounter_id, revision, *, recap=None, hypothetical=None)
             run = subprocess.run(
                 [node, str(helper), str(chrome), directory, str(editor_port),
                  encounter_id, str(revision), json.dumps(recap) if recap else "",
-                 json.dumps(hypothetical) if hypothetical else ""],
+                 json.dumps(hypothetical) if hypothetical else "", player_view or ""],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=100 if recap else 25,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )

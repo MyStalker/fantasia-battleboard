@@ -52,7 +52,7 @@ async function connect(url) {
   return {send, evaluate, close: () => socket.close()};
 }
 
-async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision, recapJson, previewJson) {
+async function exportPlayerPng(chromePath, directory, editorPort, encounterId, revision, recapJson, previewJson, playerView) {
   const recap = recapJson && JSON.parse(recapJson);
   const hypothetical = previewJson && JSON.parse(previewJson);
   if (typeof WebSocket !== "function") throw new Error("Player PNG export needs Node.js 22.4 or newer");
@@ -147,6 +147,32 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
       return result;
     }
 
+    if (playerView) {
+      const capture = await page.send("Runtime.evaluate", {
+        expression: `(async () => {
+          const {makePlayerPng} = await import('/player.js');
+          const board = await (await fetch('/api/state')).json();
+          const response = await fetch('/api/player-preview', {method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-Battleboard-Key': board.key},
+            body: JSON.stringify(${JSON.stringify({encounter_id: encounterId, expected_revision: revision, view: playerView})})});
+          const projection = await response.json();
+          if (!response.ok) throw new Error(projection.error);
+          const png = await makePlayerPng(projection, true, true, {side: ${playerView === "side"}, backup: false});
+          return await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = reject;
+            reader.readAsDataURL(png);
+          });
+        })()`, awaitPromise: true, returnByValue: true, userGesture: true,
+      });
+      if (capture.exceptionDetails) throw new Error(capture.exceptionDetails.exception?.description ?? "Player preview failed");
+      const png = Buffer.from(capture.result.value, "base64");
+      if (png.length > 5 * 1024 * 1024) throw new Error("Player preview exceeds the chat image size limit");
+      await fs.writeFile(path.join(directory, "player.png"), png);
+      await checkBoard();
+      return {bytes: png.length};
+    }
     await page.evaluate("document.querySelector('#open-player').click()");
     const preview = await until(() => page.evaluate(`(() => {
       const image = document.querySelector('#player-image');

@@ -66,7 +66,7 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false} = {}) {
+export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false, backup = true} = {}) {
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
   const width = Math.max(420, 170 * trackerColumns + 28);
@@ -154,7 +154,7 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     const png = await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");
     });
-    return embedBackup(png, view.backup);
+    return backup ? embedBackup(png, view.backup) : png;
   } finally {
     for (const image of artwork.values()) image.close();
   }

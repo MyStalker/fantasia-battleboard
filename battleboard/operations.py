@@ -99,6 +99,25 @@ def apply_operation(state, operation, path):
                 state["movement"] = [move for move in state["movement"] if move["token_id"] != operation["token_id"]]
             for field in schema.HP_CHANGE_FIELDS:
                 state.get(field, {}).pop(operation["token_id"], None)
+            if state["combat"]["turn_token_id"] == operation["token_id"]:
+                state["combat"]["turn_token_id"] = None
+                state.pop("turn_hp", None)
+                state.pop("dm_turn_hp", None)
+        case "adjust_hp":
+            schema.fields(operation, path, {"type", "token_id", "delta", "dm_confirmed"})
+            confirmation(operation, path, required=True)
+            token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
+            delta = operation["delta"]
+            schema.integer(delta, f"{path}.delta", -1_000_000, 1_000_000)
+            hp = token.get("hp") or {}
+            if token.get("kind") == "object" or hp.get("current") is None:
+                raise ValidationError(f"{path}: token needs a current HP score")
+            maximum = hp.get("max")
+            current = min(maximum if maximum is not None else 1_000_000,
+                          max(-1_000_000, hp["current"] + delta))
+            apply_operation(state, {"type": "set_token_properties", "token_id": token["id"],
+                                    "properties": {"hp": {**hp, "current": current}},
+                                    "dm_confirmed": True}, path)
         case "set_token_properties":
             schema.fields(operation, path, {"type", "token_id", "properties"}, {"dm_confirmed"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
