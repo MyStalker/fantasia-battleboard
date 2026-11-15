@@ -14,45 +14,87 @@
 <footer>
   <span id="status" role="status">Loading player map…</span>
   <a id="download" download="battleboard-player.png" hidden>Download PNG</a>
+  <button id="retry" type="button" hidden>Retry loading map</button>
 </footer>
 <script>
   const map = document.getElementById("map");
   const status = document.getElementById("status");
   const download = document.getElementById("download");
+  const retry = document.getElementById("retry");
+  let snapshot;
+  let loading = false;
+  let loadedId;
+  let pending;
   function notify(method, params) {
     parent.postMessage({jsonrpc: "2.0", method, params}, "*");
   }
   function resize() {
     notify("ui/notifications/size-changed", {height: document.body.scrollHeight});
   }
-  function render(result) {
-    if (!result) return;
-    const png = result._meta?.player_png;
-    const available = typeof png === "string" && png.startsWith("iVBORw0KGgo");
-    map.hidden = download.hidden = !available;
-    status.hidden = available;
-    if (available) {
+  function fetchWithBridge(name, args) {
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        pending = undefined;
+        reject(new Error("ChatGPT did not return the PNG."));
+      }, 15000);
+      pending = message => {
+        clearTimeout(timeout);
+        pending = undefined;
+        if (message.error) reject(new Error(message.error.message));
+        else resolve(message.result);
+      };
+      parent.postMessage({jsonrpc: "2.0", id: 2, method: "tools/call", params: {name, arguments: args}}, "*");
+    });
+  }
+  async function load() {
+    if (!snapshot || loading || loadedId === snapshot.image_id) return;
+    loading = true;
+    retry.hidden = true;
+    status.textContent = "Loading player map…";
+    const current = snapshot;
+    try {
+      const args = {image_id: current.image_id};
+      const call = await fetchWithBridge(current.image_tool, args).catch(error => {
+        if (!window.openai?.callTool) throw error;
+        return window.openai.callTool(current.image_tool, args);
+      });
+      const result = call?.mcp_tool_result ?? call?.call_tool_result ?? call;
+      const png = result?._meta?.player_png;
+      if (typeof png !== "string" || !png.startsWith("iVBORw0KGgo")) {
+        throw new Error(result?.content?.find(item => item.type === "text")?.text ?? "Player map image unavailable.");
+      }
       map.src = download.href = "data:image/png;base64," + png;
-    } else {
-      status.textContent = result.content?.find(item => item.type === "text" && result.isError)?.text ??
-        "Player map image unavailable.";
+      map.hidden = download.hidden = false;
+      status.hidden = true;
+      loadedId = current.image_id;
+    } catch (error) {
+      status.hidden = false;
+      status.textContent = error.message || "Player map image unavailable.";
+      retry.hidden = false;
+    } finally {
+      loading = false;
+      if (current !== snapshot) load();
+      requestAnimationFrame(resize);
     }
-    requestAnimationFrame(resize);
   }
-  function renderFromChatGPT(metadata) {
-    render(metadata?.mcp_tool_result ?? metadata?.call_tool_result);
+  function show(result) {
+    if (!result?.image_id || !/^(?:[a-z]+_)?fetch_player_png$/.test(result.image_tool)) return;
+    if (snapshot?.image_id !== result.image_id) snapshot = result;
+    load();
   }
-  renderFromChatGPT(window.openai?.toolResponseMetadata);
-  addEventListener("openai:set_globals", event => renderFromChatGPT(event.detail?.globals?.toolResponseMetadata));
+  retry.addEventListener("click", load);
+  addEventListener("openai:set_globals", event => show(event.detail?.globals?.toolOutput));
   map.addEventListener("load", resize);
   addEventListener("message", ({source, data}) => {
     if (source !== parent || data?.jsonrpc !== "2.0") return;
     if (data.id === 1 && data.result) notify("ui/notifications/initialized", {});
-    if (data.method === "ui/notifications/tool-result") render(data.params);
+    if (data.id === 2) pending?.(data);
+    if (data.method === "ui/notifications/tool-result") show(data.params?.structuredContent);
   });
   parent.postMessage({jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {
     appInfo: {name: "battleboard-player-png", version: "1.0.0"},
     appCapabilities: {}, protocolVersion: "2026-01-26"
   }}, "*");
+  show(window.openai?.toolOutput);
 </script>
 </html>

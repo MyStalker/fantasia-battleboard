@@ -161,7 +161,8 @@ class MoveBridgeTests(unittest.TestCase):
 
     def test_player_png_returns_inline_download_widget_and_image(self):
         session = McpSession(RemoteBridge(self.client.server_port, self.auth["Authorization"].split()[1],
-                                          self.state["encounter_id"]))
+                                          self.state["encounter_id"], export_directory=self.path.parent),
+                             tool_prefix="portia_")
         session.handle("initialize", {"protocolVersion": "2025-11-25"})
         tool = next(tool for tool in session.handle("tools/list", {})["tools"] if tool["name"] == "player_preview")
         self.assertEqual(PLAYER_PNG_URI, tool["_meta"]["ui"]["resourceUri"])
@@ -171,9 +172,21 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertIn("Download PNG", widget["text"])
         with patch("battleboard.remote_mcp.render_board", return_value=({}, png(b"red"))) as render:
             result = session.handle("tools/call", {"name": "player_preview", "arguments": {"view": "side"}})
-        self.assertTrue(result["_meta"]["player_png"].startswith("iVBORw0KGgo"))
+        self.assertNotIn("_meta", result)
+        self.assertLess(len(json.dumps(result)), 1024)
         self.assertEqual(["text"], [item["type"] for item in result["content"]])
         self.assertEqual("side", render.call_args.kwargs["player_view"])
+        reference = result["structuredContent"]
+        self.assertEqual("portia_fetch_player_png", reference["image_tool"])
+        fetch = next(tool for tool in session.handle("tools/list", {})["tools"] if tool["name"] == "fetch_player_png")
+        self.assertEqual(["app"], fetch["_meta"]["ui"]["visibility"])
+        call = {"name": "fetch_player_png", "arguments": {"image_id": reference["image_id"]}}
+        saved = session.handle("tools/call", call)
+        self.assertTrue(saved["_meta"]["player_png"].startswith("iVBORw0KGgo"))
+        self.assertEqual([], saved["content"])
+        other = McpSession(RemoteBridge(self.client.server_port, "", str(uuid4()), export_directory=self.path.parent))
+        other.handle("initialize", {"protocolVersion": "2025-11-25"})
+        self.assertTrue(other.handle("tools/call", call)["isError"])
 
     def test_remote_hypothetical_appears_and_clears_without_saving(self):
         def remote(tool_name, **arguments):
@@ -223,7 +236,7 @@ class MoveBridgeTests(unittest.TestCase):
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
                           "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
                           "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
-                          "recover_encounter_png"},
+                          "recover_encounter_png", "fetch_player_png"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])

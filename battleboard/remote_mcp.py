@@ -14,7 +14,7 @@ from . import schema
 from .dice import ENERGY, PHYSICAL
 from .bridge_client import export_player_png, render_board, request
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, read_bridge_key
-from .storage import reject_constant, unique_object
+from .storage import SaveError, reject_constant, replace_file, unique_object
 
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -74,7 +74,8 @@ def tool(name, description, properties, *, read_only, optional=(), idempotent=Tr
 
 
 PREVIEW_URI = "ui://battleboard/preview.html"
-PLAYER_PNG_URI = "ui://battleboard/player-png-v2.html"
+PLAYER_PNG_URI = "ui://battleboard/player-png-v3.html"
+PLAYER_PNG_LIMIT = 5 * 1024 * 1024
 PREVIEW_MIME = "text/html;profile=mcp-app"
 PREVIEW_RESOURCE = {"uri": PREVIEW_URI, "name": "Battleboard preview", "mimeType": PREVIEW_MIME}
 PLAYER_PNG_RESOURCE = {"uri": PLAYER_PNG_URI, "name": "Player map PNG", "mimeType": PREVIEW_MIME}
@@ -250,6 +251,11 @@ next(item for item in TOOLS if item["name"] == "player_preview")["_meta"] = {
     "ui": {"resourceUri": PLAYER_PNG_URI},
     "openai/outputTemplate": PLAYER_PNG_URI,
 }
+TOOLS.append({
+    **tool("fetch_player_png", "Load a saved PNG into the player map card.",
+           {"image_id": UUID_SCHEMA}, read_only=True),
+    "_meta": {"ui": {"visibility": ["app"]}, "openai/widgetAccessible": True, "openai/visibility": "private"},
+})
 
 
 class RemoteBridge:
@@ -265,6 +271,11 @@ class RemoteBridge:
         if state.get("encounter_id") != self.encounter:
             raise schema.ValidationError("The bridge is not serving the encounter enabled for remote access.")
         return state
+
+    def player_png_path(self, image_id):
+        schema.encounter_id(image_id, "image_id")
+        directory = self.export_directory or Path("local-data") / "exports"
+        return directory / "chat-pngs" / self.encounter / f"{image_id}.png"
 
     def capture_preview(self, result):
         _, jpeg = render_board(Namespace(port=self.port, editor_port=self.editor_port, chrome=None),
@@ -398,8 +409,9 @@ class McpError(ValueError):
 
 
 class McpSession:
-    def __init__(self, bridge):
+    def __init__(self, bridge, *, tool_prefix=""):
         self.bridge = bridge
+        self.tool_prefix = tool_prefix
         self.version = None
 
     def dispatch(self, message):
@@ -455,7 +467,6 @@ class McpSession:
         if not any(name == tool["name"] for tool in TOOLS):
             raise McpError(-32602, "Unknown Battleboard tool")
         image = None
-        player_png = None
         try:
             arguments = params.get("arguments", {})
             include_image = name == "preview_burst"
@@ -464,6 +475,17 @@ class McpSession:
                 include_image = arguments.pop("include_image", True)
                 if type(include_image) is not bool:
                     raise schema.ValidationError("include_image: expected a boolean")
+            if name == "fetch_player_png":
+                schema.fields(arguments, "arguments", {"image_id"})
+                path = self.bridge.player_png_path(arguments["image_id"])
+                try:
+                    with path.open("rb") as file:
+                        png = file.read(PLAYER_PNG_LIMIT + 1)
+                except FileNotFoundError as error:
+                    raise schema.ValidationError("This player map is no longer available on the Battleboard PC.") from error
+                if len(png) > PLAYER_PNG_LIMIT or not png.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise schema.ValidationError("The saved player map is not a valid chat PNG")
+                return {"content": [], "_meta": {"player_png": b64encode(png).decode("ascii")}}
             if name == "player_preview":
                 schema.fields(arguments, "arguments", set(), {"view"})
                 view = arguments.get("view", "overhead")
@@ -474,10 +496,14 @@ class McpSession:
                     Namespace(port=self.bridge.port, editor_port=self.bridge.editor_port, chrome=None),
                     state["encounter_id"], state["revision"], player_view=view,
                 )
-                if len(png) > 5 * 1024 * 1024:
+                if len(png) > PLAYER_PNG_LIMIT:
                     raise schema.ValidationError("Player preview exceeds the chat image size limit")
-                player_png = b64encode(png).decode("ascii")
-                result.update(revision=state["revision"], view=view)
+                image_id = str(uuid4())
+                path = self.bridge.player_png_path(image_id)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                replace_file(path, png)
+                result.update(revision=state["revision"], view=view, image_id=image_id,
+                              image_tool=self.tool_prefix + "fetch_player_png")
             else:
                 result = self.bridge.call(name, arguments)
             if include_image:
@@ -485,16 +511,14 @@ class McpSession:
                     image = self.bridge.capture_preview(result)
                 except (OSError, ValueError):
                     result["image_error"] = "The overlay was placed, but the Battleboard screenshot could not be captured."
-        except (BridgeError, schema.ValidationError) as error:
+        except (BridgeError, SaveError, schema.ValidationError) as error:
             return {"isError": True, "content": [{"type": "text", "text": str(error)}]}
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
             return {"isError": True, "content": [{"type": "text", "text": "The local Battleboard bridge is unavailable."}]}
         payload = {"content": [{"type": "text", "text": json.dumps(result, allow_nan=False)}]}
         if image is not None:
             payload["content"].append(image)
-        if player_png is not None:
-            payload["_meta"] = {"player_png": player_png}
-        if self.version in PROTOCOLS[:2]:
+        if self.version in PROTOCOLS[:2] or name == "player_preview":
             payload["structuredContent"] = result
         return payload
 
