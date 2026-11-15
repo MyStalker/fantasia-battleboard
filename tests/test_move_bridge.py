@@ -19,7 +19,7 @@ from battleboard.engine import EncounterEngine
 from battleboard.images import Artwork
 from battleboard.move_bridge import BridgeError, MoveBridge, open_bridge_key, read_bridge_key
 from battleboard.presets import Presets
-from battleboard.remote_mcp import McpSession, PREVIEW_URI, RemoteBridge
+from battleboard.remote_mcp import McpSession, PLAYER_PNG_URI, PREVIEW_URI, RemoteBridge
 from battleboard.storage import SaveError
 from test_editor import png
 from test_dice import faces
@@ -158,6 +158,20 @@ class MoveBridgeTests(unittest.TestCase):
             fallback = session.handle("tools/call", call)
         self.assertIn("image_error", fallback["structuredContent"])
         self.assertEqual(result["structuredContent"]["hits"], fallback["structuredContent"]["hits"])
+
+    def test_player_png_returns_inline_download_widget_and_image(self):
+        session = McpSession(RemoteBridge(self.client.server_port, self.auth["Authorization"].split()[1],
+                                          self.state["encounter_id"]))
+        session.handle("initialize", {"protocolVersion": "2025-11-25"})
+        tool = next(tool for tool in session.handle("tools/list", {})["tools"] if tool["name"] == "player_preview")
+        self.assertEqual(PLAYER_PNG_URI, tool["_meta"]["ui"]["resourceUri"])
+        self.assertIn(PLAYER_PNG_URI, [resource["uri"] for resource in session.handle("resources/list", {})["resources"]])
+        widget, = session.handle("resources/read", {"uri": PLAYER_PNG_URI})["contents"]
+        self.assertIn("Download PNG", widget["text"])
+        with patch("battleboard.remote_mcp.render_board", return_value=({}, png(b"red"))) as render:
+            result = session.handle("tools/call", {"name": "player_preview", "arguments": {"view": "side"}})
+        self.assertEqual("image/png", result["content"][1]["mimeType"])
+        self.assertEqual("side", render.call_args.kwargs["player_view"])
 
     def test_remote_hypothetical_appears_and_clears_without_saving(self):
         def remote(tool_name, **arguments):

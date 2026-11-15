@@ -54,6 +54,18 @@ def reset_replaced_art_visibility(record, changes, asset_field, visibility_field
             record["visibility"].pop(visibility_field)
 
 
+def start_trail_hp(state):
+    # Older saves have only the per-turn totals. Seed the live window once.
+    state.setdefault("trail_hp", deepcopy(state.get("turn_hp", {})))
+    state.setdefault("dm_trail_hp", deepcopy(state.get("dm_turn_hp", state["trail_hp"])))
+
+
+def clear_trails(state):
+    state.pop("movement", None)
+    for field in schema.TRAIL_HP_FIELDS:
+        state[field] = {}
+
+
 def apply_operation(state, operation, path):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
@@ -66,7 +78,7 @@ def apply_operation(state, operation, path):
     match kind:
         case "clear_movement":
             schema.fields(operation, path, {"type"})
-            state.pop("movement", None)
+            clear_trails(state)
         case "move_token":
             schema.fields(operation, path, {"type", "token_id", "position"})
             token = require_record(tokens, operation["token_id"], "token", f"{path}.token_id")
@@ -124,6 +136,8 @@ def apply_operation(state, operation, path):
             properties = operation["properties"]
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            if "hp" in properties:
+                start_trail_hp(state)
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
             before_hp = (token.get("hp") or {}).get("current")
             before_player = token.get("player_character", False)
@@ -145,7 +159,7 @@ def apply_operation(state, operation, path):
                 visible = field.startswith("dm_") or (public and was_public)
                 if not visible or after_hp is None or token.get("kind") == "object":
                     state.get(field, {}).pop(token["id"], None)
-                elif (field in ("turn_hp", "dm_turn_hp") or field in ("cycle_hp", "dm_cycle_hp") and field in state
+                elif (field in ("turn_hp", "dm_turn_hp", *schema.TRAIL_HP_FIELDS) or field in ("cycle_hp", "dm_cycle_hp") and field in state
                       ) and before_hp is not None and after_hp != before_hp:
                     change = after_hp - before_hp
                     totals = state.setdefault(field, {}).setdefault(token["id"], {"lost": 0, "gained": 0})

@@ -6,7 +6,7 @@ from threading import RLock
 from . import schema
 from .initiative import initiative_order
 from .hypothetical import burst_preview
-from .operations import apply_operation, validate_envelope
+from .operations import apply_operation, clear_trails, start_trail_hp, validate_envelope
 from .recap import advances_turn, boundary, combat_frames, player_id, turn_key
 from .schema import ValidationError
 from .storage import HISTORY_LIMIT, SAVE_VERSION, UNDO_LIMIT, JsonStore, validate_bridge_digest
@@ -115,6 +115,8 @@ class EncounterEngine:
             if command["encounter_id"] != current["encounter_id"]:
                 raise ValidationError("command.encounter_id: command targets a different encounter")
             candidate = deepcopy(current)
+            if "turn_hp" in candidate or "dm_turn_hp" in candidate:
+                start_trail_hp(candidate)
             kinds = []
             frames = []
             for index, operation in enumerate(command["operations"]):
@@ -124,7 +126,7 @@ class EncounterEngine:
                 if before is not None and turn_key(before) != turn_key(candidate):
                     _, outgoing = turn_key(before)
                     if outgoing is not None and outgoing == player_id(before) and advances_turn(before, candidate):
-                        candidate.pop("movement", None)
+                        clear_trails(candidate)
                     frame = boundary(before, candidate, current["revision"] + 1)
                     if frame is not None:
                         frames.append(frame)

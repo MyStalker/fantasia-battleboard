@@ -47,3 +47,17 @@ test("crowded labels keep all visible values and occupy distinct boxes", () => {
     }
   }
 });
+
+test("export uses the wider map without scaling up compact ground-level nameplates", () => {
+  const arena = {width_squares: 40, height_squares: 30};
+  const token = {name: "Scout", x: 18, y: 14, footprint: {w: 1, h: 1},
+    absolute_z_ft: 0, hp: {current: 16, max: 18}, ac: 15};
+  const ctx = {measureText: text => ({width: text.length * 5})};
+  const view = {arena, tokens: [token]};
+  const compact = playerMapLayout(view, 760, false);
+  const old = playerMapLayout(view, 420, false);
+  const {labels: [label]} = layoutPlayerLabels(ctx, [token], compact);
+  assert.ok(compact.unit > old.unit * 1.8);
+  assert.equal(label.w, 88);
+  assert.deepEqual(label.lines, ["Scout", "HP 16/18 · AC 15"]);
+});

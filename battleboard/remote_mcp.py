@@ -74,8 +74,10 @@ def tool(name, description, properties, *, read_only, optional=(), idempotent=Tr
 
 
 PREVIEW_URI = "ui://battleboard/preview.html"
+PLAYER_PNG_URI = "ui://battleboard/player-png-v1.html"
 PREVIEW_MIME = "text/html;profile=mcp-app"
 PREVIEW_RESOURCE = {"uri": PREVIEW_URI, "name": "Battleboard preview", "mimeType": PREVIEW_MIME}
+PLAYER_PNG_RESOURCE = {"uri": PLAYER_PNG_URI, "name": "Player map PNG", "mimeType": PREVIEW_MIME}
 
 PRESET_KIND = {"type": "string", "enum": ["token", "encounter"]}
 PRESET_FOLDER = {"type": "string", "description": "Folder name from list_saved_presets. Omit for the root folder."}
@@ -231,8 +233,10 @@ TOOLS += [
     tool("redo_encounter", "Redo saved changes after DM approval. Use the current revision.",
          HISTORY_ARGUMENTS, optional=("steps",), read_only=False),
     tool("read_roll_log", "Read the 50 latest private dice and combat rolls on this encounter.", {}, read_only=True),
-    tool("player_preview", "Return the current player-facing PNG rendered by the editor, with private backup "
-         "metadata removed.", {"view": {"type": "string", "enum": ["overhead", "side"]}},
+    tool("player_preview", "Show the current player-facing Battleboard PNG directly in chat, with a download "
+         "button. Use this for requests to send or export the current map into chat. The image contains only "
+         "player-visible information. Use the image returned by the tool.",
+         {"view": {"type": "string", "enum": ["overhead", "side"]}},
          optional=("view",), read_only=True),
     tool("recover_encounter_png", "Preview recovery from an original Battleboard PNG in the local inbox. "
          "After DM approval, include the preview_digest to create an independent encounter and return its editor URL.",
@@ -241,6 +245,10 @@ TOOLS += [
          optional=("preview_only", "dm_confirmed", "preview_digest"), read_only=False,
          idempotent=False),
 ]
+
+next(item for item in TOOLS if item["name"] == "player_preview")["_meta"] = {
+    "ui": {"resourceUri": PLAYER_PNG_URI},
+}
 
 
 class RemoteBridge:
@@ -425,14 +433,17 @@ class McpSession:
         if method == "tools/list":
             return {"tools": TOOLS}
         if method == "resources/list":
-            return {"resources": [PREVIEW_RESOURCE]}
+            return {"resources": [PREVIEW_RESOURCE, PLAYER_PNG_RESOURCE]}
         if method == "resources/templates/list":
             return {"resourceTemplates": []}
         if method == "resources/read":
-            if params.get("uri") != PREVIEW_URI:
+            uri = params.get("uri")
+            if uri not in (PREVIEW_URI, PLAYER_PNG_URI):
                 raise McpError(-32602, "Unknown Battleboard resource")
-            widget = Path(__file__).with_name("preview_widget.html").read_text(encoding="utf-8")
-            return {"contents": [{**PREVIEW_RESOURCE, "text": widget, "_meta": {"ui": {"csp": {}}}}]}
+            resource, filename = ((PLAYER_PNG_RESOURCE, "player_png_widget.html") if uri == PLAYER_PNG_URI
+                                  else (PREVIEW_RESOURCE, "preview_widget.html"))
+            widget = Path(__file__).with_name(filename).read_text(encoding="utf-8")
+            return {"contents": [{**resource, "text": widget, "_meta": {"ui": {"csp": {}}}}]}
         if method != "tools/call":
             raise McpError(-32601, "Method not found")
         name = params.get("name")

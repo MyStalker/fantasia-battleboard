@@ -113,7 +113,7 @@ Use the original exported PNG. Screenshots and re-encoded copies can lose its ba
 
 **Player preview** offers **Crop to tokens** and **Legend**. Crop uses the visible tokens' footprints with a two-square margin. Enable **Show template to players** in **Effects** to include an active spell template in the PNG. **DM notes** stay in the token editor.
 
-Health bars on both DM views and the player export shade the difference from the starting HP in translucent red for a net loss or green for a net gain. The export also shows separate damage and healing totals below the bar for tokens with shared HP. Changes reset when initiative changes turn. Outside an active turn, changes accumulate until initiative changes again. Undo restores the saved changes. Private changes are visible to the DM.
+Health bars on both DM views and the player export shade net HP loss in red or net gain in green. The export also shows separate damage and healing totals for tokens with shared HP. Live changes accumulate until **Clear trails** is pressed or initiative moves forward past the marked player's turn, even when no tokens moved. Undo restores the saved changes. Private changes are visible to the DM. Recorded turn and round recaps retain their historical totals.
 
 1. In **Tokens**, open **Player visibility** to choose which details to include, then click **Save visibility**. An unnamed token without a visible portrait appears as a question mark. Altitude and flight share one control.
 2. In **Terrain**, use **Show region to players** and save the region. The exported region includes its elevation and appearance.

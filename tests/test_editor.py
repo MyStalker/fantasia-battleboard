@@ -326,13 +326,41 @@ class EditorTests(unittest.TestCase):
         update(hp={"current": 15, "max": 18})
         turn(1, "sentinel")
         update(hp={"current": 10, "max": 18})
-        self.assertNotIn("hp_change", player_view(self.state, lambda _: None)["tokens"][0])
+        self.assertNotIn("hp_change", player_view(self.state, lambda _: None, hp_mode="round")["tokens"][0])
         self.assertEqual(5, player_view(self.state, lambda _: None, hp_mode="turn")["tokens"][0]["hp_change"]["lost"])
         turn(2, "scout")
-        token = player_view(self.state, lambda _: None, side=True)["tokens"][0]
+        token = player_view(self.state, lambda _: None, side=True, hp_mode="round")["tokens"][0]
         self.assertEqual({"lost": 8, "gained": 0, "end_hp": 10}, token["hp_change"])
         update(hp={"current": 12, "max": 18})
-        self.assertEqual(10, player_view(self.state, lambda _: None)["tokens"][0]["hp_change"]["end_hp"])
+        self.assertEqual(10, player_view(self.state, lambda _: None, hp_mode="round")["tokens"][0]["hp_change"]["end_hp"])
+
+    def test_live_hp_changes_share_the_trail_reset_boundary(self):
+        def edit(token_id, **properties):
+            return {"type": "set_token_properties", "token_id": token_id, "dm_confirmed": True,
+                    "properties": properties}
+
+        def turn(round_number, token_id):
+            self.apply({"type": "set_combat", "dm_confirmed": True,
+                        "combat": {"round": round_number, "turn_token_id": token_id}})
+
+        self.apply(edit("scout", initiative=30, player_character=True, visibility={"token": "player", "hp": "player"}),
+                   edit("sentinel", initiative=20), edit("wyvern", initiative=10))
+        turn(1, "sentinel")
+        self.apply(edit("scout", hp={"current": 15, "max": 18}))
+        turn(1, "wyvern")
+        self.apply(edit("scout", hp={"current": 16, "max": 18}))
+        turn(2, "scout")
+        view = player_view(self.state, lambda _: None)
+        self.assertEqual({"lost": 3, "gained": 1}, view["tokens"][0]["hp_change"])
+        self.assertEqual(view["tokens"][0]["hp_change"], self.state["dm_trail_hp"]["scout"])
+        self.assertNotIn("movement", self.state)
+        # Manual clear works even when only HP changed.
+        self.apply({"type": "clear_movement"})
+        self.assertNotIn("hp_change", player_view(self.state, lambda _: None)["tokens"][0])
+        self.apply(edit("scout", hp={"current": 14, "max": 18}))
+        turn(2, "sentinel")
+        self.assertEqual({}, self.state["dm_trail_hp"])
+        self.assertNotIn("hp_change", player_view(self.state, lambda _: None)["tokens"][0])
 
     def test_player_health_changes_and_templates_respect_visibility(self):
         def update(**properties):
@@ -342,7 +370,7 @@ class EditorTests(unittest.TestCase):
         def projected():
             return player_view(self.state, lambda _: None)
 
-        update(visibility={"token": "player", "hp": "player"}, notes="DM secret")
+        update(visibility={"token": "player", "hp": "player"}, notes="DM secret", player_character=True)
         self.apply({"type": "set_combat", "dm_confirmed": True,
                     "combat": {"round": 1, "turn_token_id": "scout"}})
         update(hp={"current": 10, "max": 18})

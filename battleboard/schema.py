@@ -31,7 +31,9 @@ CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "bl
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
                   "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character"}
-HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp")
+TRAIL_HP_FIELDS = ("trail_hp", "dm_trail_hp")
+HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp",
+                    *TRAIL_HP_FIELDS)
 
 
 def fields(value, path, required, optional=()):
