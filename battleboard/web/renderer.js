@@ -73,8 +73,7 @@ export function renderBoard(ctx, state, view, {
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
     drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
-      hpChange: state.combat?.hp_mode === "round" ? state.dm_completed_cycle_hp?.[token.id]
-        : state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id],
+      hpChange: (state.dm_trail_hp ?? state.dm_turn_hp ?? state.turn_hp)?.[token.id],
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
 }

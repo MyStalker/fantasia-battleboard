@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player map</title>
+<style>
+  body { margin: 0; font: 15px system-ui, sans-serif; color: #e4f0ee; background: #152126 }
+  img { display: block; width: 100%; height: auto }
+  [hidden] { display: none }
+  footer { padding: .65rem 1rem }
+  a { color: #9ff5d6 }
+</style>
+<img id="map" alt="Player-facing Battleboard map" hidden>
+<footer>
+  <span id="status" role="status">Loading player map…</span>
+  <a id="download" download="battleboard-player.png" hidden>Download PNG</a>
+</footer>
+<script>
+  const map = document.getElementById("map");
+  const status = document.getElementById("status");
+  const download = document.getElementById("download");
+  function notify(method, params) {
+    parent.postMessage({jsonrpc: "2.0", method, params}, "*");
+  }
+  function resize() {
+    notify("ui/notifications/size-changed", {height: document.body.scrollHeight});
+  }
+  map.addEventListener("load", resize);
+  addEventListener("message", ({source, data}) => {
+    if (source !== parent || data?.jsonrpc !== "2.0") return;
+    if (data.id === 1 && data.result) notify("ui/notifications/initialized", {});
+    if (data.method !== "ui/notifications/tool-result") return;
+    const result = data.params;
+    const picture = result?.content?.find(item => item.type === "image" && item.mimeType === "image/png");
+    map.hidden = download.hidden = !picture;
+    status.hidden = Boolean(picture);
+    if (picture) {
+      map.src = download.href = "data:image/png;base64," + picture.data;
+    } else {
+      status.textContent = result?.content?.find(item => item.type === "text")?.text ?? "Player map unavailable.";
+    }
+    requestAnimationFrame(resize);
+  });
+  parent.postMessage({jsonrpc: "2.0", id: 1, method: "ui/initialize", params: {
+    appInfo: {name: "battleboard-player-png", version: "1.0.0"},
+    appCapabilities: {}, protocolVersion: "2026-01-26"
+  }}, "*");
+</script>
+</html>

@@ -15,8 +15,9 @@ export function playerMapLayout(view, width, crop) {
     bottom = Math.min(rows, Math.ceil(Math.max(...view.tokens.map(t => t.y + t.footprint.h / 2))) + 2);
   }
   const w = right - x, h = bottom - y;
-  const height = Math.round(Math.min(560, Math.max(180, 66 + 392 * h / w)));
-  const unit = Math.min(392 / w, (height - 66) / h);
+  const span = width - 28;
+  const height = Math.round(Math.min(960, Math.max(180, 66 + span * h / w)));
+  const unit = Math.min(span / w, (height - 66) / h);
   return {width, height, unit, columns, rows, left: (width - w * unit) / 2 - x * unit,
     top: (height - 44 - h * unit) / 2 - y * unit,
     ...(crop && view.tokens.length && {clip: {x: (width - w * unit) / 2,
@@ -66,10 +67,10 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false, backup = true} = {}) {
+export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false, backup = true, resolution = 3} = {}) {
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
-  const width = Math.max(420, 170 * trackerColumns + 28);
+  const width = Math.max(760, 170 * trackerColumns + 28);
   let layout = playerMapLayout(view, width, crop && !side);
   let labelTokens = view.tokens;
   if (side) {
@@ -77,8 +78,9 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     const tokens = view.tokens.map(token => ({...token, absolute_z_ft: token.absolute_z_ft ?? 0}));
     const {bottom, top: upper} = sideBounds({...view, tokens});
     const rows = (upper - bottom) / scale;
-    const height = Math.round(Math.max(180, Math.min(560, 66 + 392 * rows / layout.columns)));
-    const unit = Math.min(392 / layout.columns, (height - 66) / rows);
+    const span = width - 28;
+    const height = Math.round(Math.max(180, Math.min(960, 66 + span * rows / layout.columns)));
+    const unit = Math.min(span / layout.columns, (height - 66) / rows);
     layout = {...layout, height, unit, rows, upper,
       left: (width - layout.columns * unit) / 2, top: (height - rows * unit) / 2};
     labelTokens = sideMarkers(tokens, layout, scale).map(({token, y, height}, index) => ({
@@ -106,7 +108,7 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     const recentMoves = (view.movement ?? []).slice(-5);
     const recapHeight = recentMoves.length ? 36 + recentMoves.length * 19 : 0;
     const totalHeight = labels.height + legendHeight + recapHeight + extraHeight;
-    const scale = Math.min(3, 16000 / totalHeight);
+    const scale = Math.min(resolution, 16000 / totalHeight);
     canvas.width = width * scale;
     canvas.height = Math.ceil(totalHeight * scale);
     ctx.scale(scale, scale);

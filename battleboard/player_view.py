@@ -23,8 +23,10 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
         "assets": {},
     }
     aliases = {}
-    hp_mode = hp_mode or state["combat"].get("hp_mode", "turn")
-    hp_changes = state.get("turn_hp", {}) if hp_mode == "turn" else state.get("completed_cycle_hp", {})
+    hp_changes = {
+        "turn": state.get("turn_hp", {}),
+        "round": state.get("completed_cycle_hp", {}),
+    }.get(hp_mode, state.get("trail_hp", state.get("turn_hp", {})))
     total_bytes = 0
 
     def approved_art(asset_id, kind):

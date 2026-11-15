@@ -234,8 +234,7 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected = 
       let below = foot + 3;
       if (token.hp?.current != null && token.hp.max > 0) {
         const barWidth = Math.min(width, Math.max(28, Math.min(w, 78)));
-        const change = state.combat?.hp_mode === "round" ? state.dm_completed_cycle_hp?.[token.id]
-          : state.dm_turn_hp?.[token.id] ?? state.turn_hp?.[token.id];
+        const change = (state.dm_trail_hp ?? state.dm_turn_hp ?? state.turn_hp)?.[token.id];
         drawHealthBar(ctx, token.hp, Math.max(0, Math.min(width - barWidth, x - barWidth / 2)),
           below, barWidth, change?.lost, change?.gained, change?.end_hp);
         below += 8;

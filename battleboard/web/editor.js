@@ -317,7 +317,6 @@ function updateCombat(changes, message) {
 function renderInitiative() {
   const {combat, tokens} = state;
   const {round, turn_token_id} = combat;
-  element("round-hp").checked = combat.hp_mode === "round";
   const activeIndex = initiativeOrder.indexOf(turn_token_id);
   const byId = new Map(tokens.map((token) => [token.id, token]));
   const indexes = new Map(initiativeOrder.map((id, index) => [id, index]));
@@ -423,8 +422,6 @@ initiativeForm.addEventListener("submit", (event) => {
 element("remove-initiative").addEventListener("click", () => saveInitiativeScore(null));
 element("sort-initiative").addEventListener("click", () => updateCombat({order: []}, "Turn order sorted"));
 element("end-combat").addEventListener("click", () => updateCombat({round: null, turn_token_id: null}, "Combat ended"));
-element("round-hp").addEventListener("change", event =>
-  updateCombat({hp_mode: event.target.checked ? "round" : "turn"}, "HP display mode saved"));
 for (const [id, step] of [["previous-turn", -1], ["next-turn", 1]]) {
   element(id).addEventListener("click", () => {
     const {round, turn_token_id} = state.combat;
@@ -564,7 +561,8 @@ function render() {
   const recap = element("movement-recap");
   const latestMove = state.movement?.at(-1);
   recap.hidden = !latestMove;
-  element("clear-trails").disabled = !latestMove;
+  element("clear-trails").disabled = !latestMove &&
+    !Object.keys(state.dm_trail_hp ?? state.dm_turn_hp ?? state.turn_hp ?? {}).length;
   recap.textContent = latestMove ? movementText({...latestMove,
     name: tokens.find(({id}) => id === latestMove.token_id)?.name ?? "Token"}) : "";
   element("undo").disabled = !undoCount;
@@ -1257,7 +1255,6 @@ let previewGeneration = 0;
 element("open-player").addEventListener("click", async () => {
   if (!state || busy || playerDialog.open) return;
   element("player-map-view").value = board.side ? "side" : "overhead";
-  element("player-hp-mode").value = state.combat.hp_mode ?? "turn";
   playerDialog.showModal();
   await Promise.all([renderPlayerPreview(), loadRecapRounds()]);
 });
@@ -1272,7 +1269,7 @@ async function renderPlayerPreview() {
     const mapView = element("player-map-view").value;
     element("player-crop").disabled = mapView === "side";
     const view = await request("/api/player-preview", {encounter_id: state.encounter_id,
-      expected_revision: state.revision, view: mapView, hp_mode: element("player-hp-mode").value});
+      expected_revision: state.revision, view: mapView});
     const png = await makePlayerPng(view, board.grid, board.showTrails,
       {crop: element("player-crop").checked, legend: element("player-legend").checked, side: mapView === "side"});
     if (generation !== previewGeneration || !playerDialog.open) return;
@@ -1288,7 +1285,7 @@ async function renderPlayerPreview() {
     if (generation === previewGeneration && playerDialog.open) playerStatus.textContent = error.message;
   }
 }
-for (const id of ["player-crop", "player-legend", "player-map-view", "player-hp-mode"]) {
+for (const id of ["player-crop", "player-legend", "player-map-view"]) {
   element(id).addEventListener("change", renderPlayerPreview);
 }
 const recapControls = element("recap-controls");
