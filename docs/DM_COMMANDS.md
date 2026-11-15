@@ -29,8 +29,10 @@ The DM state includes private stats and notes. Use it in your DM chat.
   `redo_encounter`, and `player_preview`. The preview uses the editor's
   player renderer and omits DM recovery data. To send the current player map
   directly into ChatGPT, use the campaign-prefixed `player_preview` tool.
-  Its in-chat card shows the map and offers **Download PNG**. Refresh the
-  shared plugin after updating to load the card. To recover a board, place an
+  Its in-chat card loads the saved image separately and offers **Download PNG**.
+  Old cards can reload their original image while the Battleboard PC and
+  tunnel are running and the PNG is still in the board's exports folder.
+  Refresh the shared plugin after updating to load the card. To recover a board, place an
   original Battleboard PNG in the inbox. Preview `recover_encounter_png`,
   then apply it with the digest and DM approval. The recovered board opens
   as a separate copy and can be edited locally.
