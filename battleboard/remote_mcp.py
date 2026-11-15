@@ -74,7 +74,7 @@ def tool(name, description, properties, *, read_only, optional=(), idempotent=Tr
 
 
 PREVIEW_URI = "ui://battleboard/preview.html"
-PLAYER_PNG_URI = "ui://battleboard/player-png-v1.html"
+PLAYER_PNG_URI = "ui://battleboard/player-png-v2.html"
 PREVIEW_MIME = "text/html;profile=mcp-app"
 PREVIEW_RESOURCE = {"uri": PREVIEW_URI, "name": "Battleboard preview", "mimeType": PREVIEW_MIME}
 PLAYER_PNG_RESOURCE = {"uri": PLAYER_PNG_URI, "name": "Player map PNG", "mimeType": PREVIEW_MIME}
@@ -248,6 +248,7 @@ TOOLS += [
 
 next(item for item in TOOLS if item["name"] == "player_preview")["_meta"] = {
     "ui": {"resourceUri": PLAYER_PNG_URI},
+    "openai/outputTemplate": PLAYER_PNG_URI,
 }
 
 
@@ -454,6 +455,7 @@ class McpSession:
         if not any(name == tool["name"] for tool in TOOLS):
             raise McpError(-32602, "Unknown Battleboard tool")
         image = None
+        player_png = None
         try:
             arguments = params.get("arguments", {})
             include_image = name == "preview_burst"
@@ -474,7 +476,7 @@ class McpSession:
                 )
                 if len(png) > 5 * 1024 * 1024:
                     raise schema.ValidationError("Player preview exceeds the chat image size limit")
-                image = {"type": "image", "mimeType": "image/png", "data": b64encode(png).decode("ascii")}
+                player_png = b64encode(png).decode("ascii")
                 result.update(revision=state["revision"], view=view)
             else:
                 result = self.bridge.call(name, arguments)
@@ -490,6 +492,8 @@ class McpSession:
         payload = {"content": [{"type": "text", "text": json.dumps(result, allow_nan=False)}]}
         if image is not None:
             payload["content"].append(image)
+        if player_png is not None:
+            payload["_meta"] = {"player_png": player_png}
         if self.version in PROTOCOLS[:2]:
             payload["structuredContent"] = result
         return payload
