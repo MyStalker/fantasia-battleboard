@@ -165,12 +165,14 @@ class MoveBridgeTests(unittest.TestCase):
         session.handle("initialize", {"protocolVersion": "2025-11-25"})
         tool = next(tool for tool in session.handle("tools/list", {})["tools"] if tool["name"] == "player_preview")
         self.assertEqual(PLAYER_PNG_URI, tool["_meta"]["ui"]["resourceUri"])
+        self.assertEqual(PLAYER_PNG_URI, tool["_meta"]["openai/outputTemplate"])
         self.assertIn(PLAYER_PNG_URI, [resource["uri"] for resource in session.handle("resources/list", {})["resources"]])
         widget, = session.handle("resources/read", {"uri": PLAYER_PNG_URI})["contents"]
         self.assertIn("Download PNG", widget["text"])
         with patch("battleboard.remote_mcp.render_board", return_value=({}, png(b"red"))) as render:
             result = session.handle("tools/call", {"name": "player_preview", "arguments": {"view": "side"}})
-        self.assertEqual("image/png", result["content"][1]["mimeType"])
+        self.assertTrue(result["_meta"]["player_png"].startswith("iVBORw0KGgo"))
+        self.assertEqual(["text"], [item["type"] for item in result["content"]])
         self.assertEqual("side", render.call_args.kwargs["player_view"])
 
     def test_remote_hypothetical_appears_and_clears_without_saving(self):
