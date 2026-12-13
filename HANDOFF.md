@@ -71,7 +71,12 @@ critical confirmation, fixed AP, subtractive armor, and an exact revision previe
 Atomic Health/Shimmer adjustments for approved routes. Pause at unresolved overflow
 and incapacitation, with manual adjustment available. Attack receipts are DM-only.
 124 Python and 41 Node tests pass. Windows/browser and live deployment remain open.
-**Next:** magical/hybrid damage and defense, then status/maneuver rules and effect integration.
+**Stage 4B energy and hybrid attacks implemented:** one direct attack can carry
+physical and energy HP damage. Apply AP and armor to the physical share, record
+DM-adjudicated energy after defenses, combine and check critical/Shimmer once.
+An unknown energy result holds a landed hit. Original receipts load unchanged.
+131 Python and 42 Node tests pass. Windows/browser smoke and live deployment pending.
+**Next:** pressure, status and maneuver rules and effect integration.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

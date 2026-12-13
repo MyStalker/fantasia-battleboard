@@ -1,10 +1,14 @@
 """Synthetic direct-attack resolver and boundary fixtures."""
+import http.client
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from threading import Thread
 from uuid import uuid4
 
 from battleboard import dm_commands, schema
+from battleboard.editor import EditorServer
 from battleboard.engine import EncounterEngine, RevisionConflict
 from battleboard.player_view import player_view
 from battleboard.png_backup import tactical_backup
@@ -36,6 +40,15 @@ def attack(mode="automatic", **values):
     return op("resolve_mystaria_direct_attack", token_id="attacker", target_token_id="target",
               action_id="strike", inputs=inputs(**values), damage_mode=mode, reason="Synthetic direct hit")
 
+
+
+def typed_attack(*, physical=None, raw=40, er=10, after_defense=25, note="Applicable defense adjudicated",
+                 mode="automatic", **dice):
+    fields = {k: value for k, value in inputs(**dice).items()
+              if k in ("d20", "confirmation_d20", "attack_bonus", "agility")}
+    return {**attack(mode), "inputs": {**fields, "physical": physical,
+            "energy": {"raw_damage": raw, "energy_resistance": er, "after_defense": after_defense,
+                       "defense_note": note}}}
 
 def set_resources(health=150, state="dormant", shimmer=310, hero=True):
     r = blank_resources()
@@ -181,3 +194,137 @@ class DirectAttackTests(unittest.TestCase):
         pf = EncounterEngine(schema.new_encounter(20, 20, ruleset="pf1e"))
         with self.assertRaises(schema.ValidationError):
             send(pf, attack())
+
+
+    def test_energy_resistance_reference_and_dm_damage_applied_once(self):
+        e = self.make()
+        r = send(e, typed_attack(raw=40, er=13, after_defense=31))["mystaria_attack_log"][-1]
+        self.assertEqual(31, r["calculation"]["energy"]["post_defense"])
+        self.assertEqual(31, r["calculation"]["damage"])
+        self.assertEqual(119, r["after"]["health"])
+        self.assertIsNone(r["calculation"]["physical"])
+        self.assertEqual(13, r["inputs"]["energy"]["energy_resistance"])
+        self.assertEqual("resolved", summary(e.snapshot())["current_turn"]["actions"][0]["status"])
+
+    def test_mixed_defenses_and_one_post_defense_critical(self):
+        e = self.make()
+        physical = {"raw_damage": 40, "armor": 25, "armor_penetration": 10}
+        r = send(e, typed_attack(physical=physical, raw=30, after_defense=15, d20=20,
+                                 confirmation_d20=15))["mystaria_attack_log"][-1]
+        self.assertEqual((25, 15, 80), (r["calculation"]["physical"]["post_armor"],
+                                       r["calculation"]["energy"]["post_defense"], r["calculation"]["damage"]))
+        self.assertEqual(70, r["after"]["health"])
+        self.assertEqual(1, len(e.snapshot()["mystaria_attack_log"]))
+        blocked_physical = {"raw_damage": 20, "armor": 150, "armor_penetration": 0}
+        e = self.make()
+        r = send(e, typed_attack(physical=blocked_physical, after_defense=21))["mystaria_attack_log"][-1]
+        self.assertEqual(0, r["calculation"]["physical"]["post_armor"])
+        self.assertEqual(21, r["calculation"]["damage"])
+
+    def test_combined_mixed_damage_uses_shimmer_once(self):
+        e = self.make()
+        physical = {"raw_damage": 200, "armor": 20, "armor_penetration": 0}
+        before = e.snapshot()
+        preview = send(e, typed_attack(physical=physical, raw=160, after_defense=140), preview=True)
+        self.assertEqual(before, e.snapshot())
+        receipt = preview["mystaria_attack_log"][-1]
+        self.assertEqual(320, receipt["calculation"]["damage"])
+        self.assertEqual("emergency_break", receipt["route"])
+        resolved = send(e, typed_attack(physical=physical, raw=160, after_defense=140))
+        self.assertEqual(150, resolved["tokens"][1]["hp"]["current"])
+        self.assertEqual("broken", resolved["tokens"][1]["mystaria_resources"]["shimmer"]["state"])
+        self.assertEqual(1, sum(r["type"] == "record_shimmer_break" for r in resolved["mystaria_resource_log"]))
+
+    def test_unknown_energy_preview_blocks_entire_hit_and_miss_spends_action(self):
+        e = self.make()
+        start = e.snapshot()
+        physical = {"raw_damage": 40, "armor": 25, "armor_penetration": 10}
+        proposed = typed_attack(physical=physical, after_defense=None, note=None)
+        r = send(e, proposed, preview=True)["mystaria_attack_log"][-1]
+        self.assertTrue(r["awaiting_ruling"])
+        self.assertEqual(25, r["calculation"]["physical"]["post_armor"])
+        self.assertIsNone(r["calculation"]["damage"])
+        self.assertEqual(r["before"], r["after"])
+        with self.assertRaisesRegex(schema.ValidationError, "energy damage after"):
+            send(e, proposed)
+        self.assertEqual(start, e.snapshot())
+        resolved = send(e, typed_attack(physical=physical, after_defense=None, note=None, d20=1))
+        self.assertEqual(0, resolved["mystaria_attack_log"][-1]["calculation"]["damage"])
+        self.assertEqual("resolved", summary(resolved)["current_turn"]["actions"][0]["status"])
+        self.assertEqual(150, resolved["tokens"][1]["hp"]["current"])
+
+    def test_typed_remote_review_binds_energy_ruling_and_preserves_saved_receipt(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "synthetic.json"
+            e = self.make(path=path)
+            before = e.snapshot()
+            encounter = before["encounter_id"]
+            args = {"request_id": str(uuid4()), "expected_revision": before["revision"],
+                    "operations": [typed_attack(after_defense=29)]}
+            p = dm_commands.submit(e, path, encounter, {**args, "preview_only": True})
+            self.assertEqual(29, p["changes"]["direct_attacks"][0]["calculation"]["damage"])
+            approval = {**args, "dm_confirmed": True, "preview_digest": p["preview_digest"]}
+            with self.assertRaisesRegex(schema.ValidationError, "preview_digest"):
+                dm_commands.submit(e, path, encounter, {**approval, "operations": [typed_attack(after_defense=30)]})
+            self.assertEqual(before, e.snapshot())
+            received = dm_commands.submit(e, path, encounter, approval)
+            reopened = EncounterEngine.open(path)
+            self.assertEqual(received["applied_revision"],
+                             dm_commands.submit(reopened, path, encounter, approval)["applied_revision"])
+            self.assertEqual(29, reopened.snapshot()["mystaria_attack_log"][-1]["calculation"]["damage"])
+            self.assertNotIn("mystaria_attack_log", tactical_backup(reopened.snapshot())["state"])
+
+    def test_typed_rejects_unsourced_or_impossible_energy_inputs(self):
+        e = self.make()
+        start = e.snapshot()
+        for attempt in (typed_attack(after_defense=41), typed_attack(after_defense=-1),
+                        typed_attack(note=None), typed_attack(er=-4),
+                        typed_attack(raw=1_000_000, physical={"raw_damage": 1, "armor": 0, "armor_penetration": 0}),
+                        typed_attack(raw=None)):
+            with self.subTest(attempt=attempt):
+                with self.assertRaises(schema.ValidationError):
+                    send(e, attempt)
+                self.assertEqual(start, e.snapshot())
+
+    def test_local_editor_serves_typed_form_and_applies_reviewed_attack(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "synthetic.json"
+            e = self.make(path=path)
+            server = EditorServer(0, e, path)
+            thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
+            thread.start()
+
+            def request(method, url, body=None, headers=None):
+                conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                try:
+                    conn.request(method, url, body, headers or {})
+                    response = conn.getresponse()
+                    return response.status, response.read()
+                finally:
+                    conn.close()
+
+            try:
+                code, page = request("GET", "/")
+                self.assertEqual(200, code)
+                self.assertIn(b'direct-energy-fields', page)
+                self.assertIn(b'energy_after_defense', page)
+                code, script = request("GET", "/direct-attack.js")
+                self.assertEqual(200, code)
+                self.assertIn(b'function readInputs', script)
+                code, state = request("GET", "/api/state")
+                self.assertEqual(200, code)
+                headers = {"Content-Type": "application/json", "Origin": server.url,
+                           "X-Battleboard-Key": json.loads(state)["key"]}
+                payload = command(e, typed_attack(after_defense=17), preview=True)
+                code, proposed = request("POST", "/api/commands", json.dumps(payload), headers)
+                self.assertEqual(200, code, proposed)
+                self.assertEqual(133, json.loads(proposed)["state"]["mystaria_attack_log"][-1]["after"]["health"])
+                self.assertEqual(150, e.snapshot()["tokens"][1]["hp"]["current"])
+                payload["preview_only"] = False
+                code, applied = request("POST", "/api/commands", json.dumps(payload), headers)
+                self.assertEqual(200, code, applied)
+                self.assertEqual(133, e.snapshot()["tokens"][1]["hp"]["current"])
+            finally:
+                server.shutdown()
+                thread.join()
+                server.server_close()

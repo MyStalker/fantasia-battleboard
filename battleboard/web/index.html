@@ -252,18 +252,33 @@
         <label>Transition / outcome note<input id="action-transition-note" maxlength="500" placeholder="e.g. miss, interrupted by reaction"></label>
         <ol id="action-records"></ol>
         <form id="direct-attack-form" hidden>
-          <h3>Resolve a direct physical attack</h3>
-          <p>Confirm target, path and coverage at the table. Enter effective values before the Quick/Full modifier.</p>
+          <h3>Resolve a direct attack</h3>
+          <p>Confirm target, path and applicable defenses at the table. Enter Attack before the Quick/Full modifier.</p>
+          <label>Damage delivered<select name="delivery"><option value="physical">Physical</option><option value="energy">Magical energy</option><option value="hybrid">Physical + energy</option></select></label>
           <label>Target<select name="target_token_id" required></select></label>
           <div class="two">
             <label>Attack d20<input name="d20" type="number" min="1" max="20" step="1" required></label>
             <label id="direct-confirmation-field" hidden>Confirmation d20<input name="confirmation_d20" type="number" min="1" max="20" step="1"></label>
             <label>Effective Attack<input name="attack_bonus" type="number" step="any" required></label>
             <label>Defender Agility<input name="agility" type="number" step="any" required></label>
-            <label>Final raw physical damage<input name="raw_damage" type="number" min="0" step="1" required></label>
-            <label>Applicable armor<input name="armor" type="number" min="0" step="any" required></label>
-            <label>Fixed armor penetration<input name="armor_penetration" type="number" min="0" step="1" required></label>
           </div>
+          <fieldset id="direct-physical-fields">
+            <legend>Physical damage</legend>
+            <div class="two">
+              <label>Final raw physical damage<input name="raw_damage" type="number" min="0" step="1" required></label>
+              <label>Applicable armor<input name="armor" type="number" min="0" step="any" required></label>
+              <label>Fixed armor penetration<input name="armor_penetration" type="number" min="0" step="1" required></label>
+            </div>
+          </fieldset>
+          <fieldset id="direct-energy-fields" hidden disabled>
+            <legend>Energy damage</legend>
+            <div class="two">
+              <label>Final raw energy damage<input name="energy_raw_damage" type="number" min="0" step="1" required></label>
+              <label>Applicable Energy Resistance (optional reference)<input name="energy_resistance" type="number" min="0" step="any"></label>
+              <label>Energy damage after defenses · before critical<input name="energy_after_defense" type="number" min="0" step="1" placeholder="Blank to request a ruling"></label>
+              <label>Energy defense or DM ruling<input name="energy_defense_note" maxlength="500" placeholder="e.g. No applicable energy defense"></label>
+            </div>
+          </fieldset>
           <label>HP routing<select name="damage_mode"><option value="automatic">Apply approved routing</option><option value="manual">Record DM-adjudicated outcome · HP edits separate</option></select></label>
           <label>DM adjudication / outcome<input name="reason" maxlength="500" required></label>
           <div class="row"><button id="direct-attack-preview" type="submit">Preview calculation</button>
@@ -271,7 +286,7 @@
           <output id="direct-attack-result" aria-live="polite"></output>
         </form>
         <p id="direct-attack-last" hidden></p>
-        <p>Use Resolve (manual) to record a table result. Use the direct attack form to preview and apply approved physical damage. After commitment, use Undo to correct a mistaken action expenditure.</p>
+        <p>Use Resolve (manual) to record a table result. Use the direct attack form to preview hit and damage before applying. After commitment, use Undo to correct a mistaken action expenditure.</p>
         <form id="actions-hold-form" hidden>
           <label>Unresolved decision / reaction<input name="hold" required maxlength="500"></label>
           <button type="submit">Hold turn</button>

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria energy and hybrid direct attacks
+
+- Separate physical armor/AP and DM-adjudicated energy results in one direct attack. Apply critical and Shimmer routing to the combined post-defense damage.
+- Pause landed hits with unresolved energy defense and retain the ruling in the private attack receipt.
+
 ## Unreleased — Mystaria direct physical attacks
 
 - Preview and apply one committed Quick/Full attack, including confirmation and post-armor critical damage.
