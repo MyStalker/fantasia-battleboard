@@ -1,4 +1,5 @@
 import {Board} from "./board.js";
+import {usesPathfinder, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
 import {buildRecapZip} from "./recap.js";
@@ -42,7 +43,7 @@ const board = new Board(element("board"), {
       const {absolute_z_ft = target.absolute_z_ft, support, x, y} = position;
       const operation = {type: "move_token", token_id: target.id,
         position: {x, y, z_ft: absolute_z_ft, ...(support !== undefined && {support})}};
-      return change([operation], "Token moved", revision);
+      return change([operation], usesPathfinder(state) ? "Token moved" : "Position corrected (no movement spent)", revision);
     }
     if (kind === "effect") return change([{type: "put_effect", effect: {...target, ...position}}], "Burst moved", revision);
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
@@ -223,6 +224,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
+  if (name === "effects" && !usesPathfinder(state)) return;
   for (const button of document.querySelectorAll("[data-panel]")) {
     const active = button.dataset.panel === name;
     button.setAttribute("aria-pressed", active);
@@ -277,7 +279,7 @@ function updateTokenShareFields() {
   const token = currentToken();
   const object = token?.kind === "object";
   for (const field of tokenShareFields) {
-    const hidden = object && tokenStatShareFields.includes(field);
+    const hidden = object && tokenStatShareFields.includes(field) || field === "ac" && !usesPathfinder(state);
     tokenSharing.elements[field].disabled = !visible || hidden || (field === "name" && object && token.hide_name);
     if (tokenStatShareFields.includes(field)) element("share-token-" + field).hidden = hidden;
   }
@@ -289,7 +291,11 @@ function updateTokenKind() {
   element("player-character").hidden = object;
   tokenForm.elements.hide_name.disabled = !object;
   for (const id of ["token-support", "token-combat"]) element(id).hidden = object;
-  for (const field of ["support", "hp", "max", "ac", "reach_ft"]) tokenForm.elements[field].disabled = object;
+  for (const field of ["support", "hp", "max"]) tokenForm.elements[field].disabled = object;
+  for (const field of ["ac", "reach"]) {
+    element("token-" + field + "-field").hidden = !usesPathfinder(state);
+    tokenForm.elements[field === "reach" ? "reach_ft" : field].disabled = object || !usesPathfinder(state);
+  }
   renderPortrait();
 }
 
@@ -535,7 +541,7 @@ conditionForm.addEventListener("submit", (event) => {
   const conditions = token.conditions ?? [];
   if (editingCondition === null && conditions.length >= 100) return status("Remove a condition before adding another.", true);
   const condition = {name, icon: condition_icon, show_countdown: conditionForm.elements.show_countdown.checked};
-  if (condition_rounds !== null) condition.expires_at_round = condition_rounds === 0
+  if (usesPathfinder(state) && condition_rounds !== null) condition.expires_at_round = condition_rounds === 0
     ? conditions[editingCondition].expires_at_round : (state.combat.elapsed_rounds ?? 0) + condition_rounds;
   const updated = [...conditions];
   updated[editingCondition ?? updated.length] = condition;
@@ -551,6 +557,15 @@ conditionForm.elements.condition_icon.addEventListener("change", event => {
 function render() {
   draft = false;
   const {arena, terrain, tokens, revision} = state;
+  const legacy = usesPathfinder(state);
+  element("ruleset-label").textContent = rulesetLabel(state);
+  element("effects-tab").hidden = !legacy;
+  element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
+  element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
+  element("condition-duration-field").hidden = !legacy;
+  element("condition-countdown-field").hidden = !legacy;
+  conditionForm.elements.condition_rounds.disabled = !legacy;
+  conditionForm.elements.show_countdown.disabled = !legacy;
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
@@ -574,8 +589,10 @@ function render() {
   turn.hidden = state.combat.round === null;
   turn.textContent = turn.hidden ? "" : `Round ${state.combat.round} · ${active ? active.name + "’s turn" : "No active turn"}`;
   element("side-view").disabled = false;
-  element("ruler").disabled = board.side;
-  element("range").disabled = board.side;
+  element("ruler").disabled = board.side || !legacy;
+  element("range").disabled = board.side || !legacy;
+  element("ruler").hidden = element("range").hidden = !legacy;
+  if (!legacy) element("board-help").textContent = "Drag for manual positioning (no movement spent). Alt-drag pans. Tactical automation is not available yet.";
   const depth = element("side-depth");
   depth.max = arena.height_squares;
   if (!Number.isFinite(board.sideDepth)) board.sideDepth = Math.floor(arena.height_squares / 2) + .5;
@@ -627,7 +644,8 @@ function render() {
     terrainForm.elements.share_region.checked = classified(region, "terrain");
     updateRegionShape();
   }
-  renderEffects();
+  if (legacy) renderEffects();
+  else board.effectOptions = null;
   board.update(state, selectedToken, selectedTerrain);
   if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
@@ -656,7 +674,7 @@ function addToken(kind, position) {
   let slot = 0;
   while (slot < width * height - 1 && occupied.has(`${slot % width},${Math.floor(slot / width)}`)) slot++;
   const id = crypto.randomUUID();
-  const visibility = Object.fromEntries(["token", ...tokenShareFields].map((field) => [field, "player"]));
+  const visibility = Object.fromEntries(["token", ...tokenSharingFields(state, tokenShareFields)].map((field) => [field, "player"]));
   const token = {id, kind, name: kind === "object" ? "New object" : "New token",
     x: slot % width + .5, y: Math.floor(slot / width) + .5,
     absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility, ...position};
@@ -686,7 +704,7 @@ tokenForm.addEventListener("submit", (event) => {
   const properties = {name, kind, height_ft, notes: tokenForm.elements.notes.value.trim(),
     out_of_combat: tokenForm.elements.out_of_combat.checked,
     player_character: !object && tokenForm.elements.player_character.checked,
-    ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ac, reach_ft})};
+    ...(object ? {hide_name: tokenForm.elements.hide_name.checked} : {hp: {current: hp, max}, ...(usesPathfinder(state) ? {ac, reach_ft} : {})})};
   change([move, {...tokenProperties(properties), dm_confirmed: true}], "Token saved");
 });
 
@@ -696,7 +714,7 @@ tokenSharing.addEventListener("submit", (event) => {
   const token = currentToken();
   const visible = tokenSharing.elements.token.checked;
   const visibility = setClassification(token, "token", visible);
-  for (const field of tokenShareFields) {
+  for (const field of tokenSharingFields(state, tokenShareFields)) {
     const input = tokenSharing.elements[field];
     if (token.kind === "object" && tokenStatShareFields.includes(field)) continue;
     visibility[field] = input.checked ? "player" : "dm";
@@ -1000,6 +1018,7 @@ const measureHelp = {
 };
 
 function setMeasureMode(mode) {
+  if (mode && !usesPathfinder(state)) return false;
   if ((board.side && mode && mode !== "burst") || !board.setMeasureMode(mode)) return false;
   board.placeTokenKind = null;
   for (const tool of ["ruler", "range"]) {
@@ -1010,7 +1029,9 @@ function setMeasureMode(mode) {
   element("use-range-token").hidden = mode !== "range";
   updateEffectButton();
   if (board.side) board.draw();
-  else element("board-help").textContent = measureHelp[mode] ?? "Drag to move. Hover a character for reach. Alt-drag to pan.";
+  else element("board-help").textContent = usesPathfinder(state)
+    ? measureHelp[mode] ?? "Drag to move. Hover a character for reach. Alt-drag to pan."
+    : "Drag for manual positioning (no movement spent). Alt-drag pans.";
   return true;
 }
 
@@ -1018,7 +1039,8 @@ element("side-view").addEventListener("click", () => {
   if (!setMeasureMode(null)) return;
   board.side = !board.side;
   element("side-view").setAttribute("aria-pressed", board.side);
-  for (const id of ["ruler", "range", "snap-region"]) element(id).disabled = board.side;
+  for (const id of ["ruler", "range"]) element(id).disabled = board.side || !usesPathfinder(state);
+  element("snap-region").disabled = board.side;
   element("side-depth-label").hidden = !board.side;
   element("board").setAttribute("aria-label", board.side
     ? "Side view of the battlefield along the X axis. Select tokens for elevation details."
@@ -1032,7 +1054,7 @@ for (const tool of ["ruler", "range"]) {
 }
 element("clear-ruler").addEventListener("click", () => board.clearRuler());
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (board.measureMode || board.placeTokenKind) && !playerDialog.open && !historyDialog.open) {
+  if (event.key === "Escape" && (board.measureMode || board.placeTokenKind) && !playerDialog.open && !historyDialog.open && !newEncounterDialog.open) {
     setMeasureMode(null);
   }
 });
@@ -1246,6 +1268,38 @@ restorePngFile.addEventListener("change", async () => {
   }
 });
 
+const newEncounterDialog = element("new-encounter-dialog");
+const newEncounterForm = element("new-encounter-form");
+element("new-encounter").addEventListener("click", () => {
+  if (!state || busy) return;
+  newEncounterForm.reset();
+  element("new-encounter-status").textContent = "";
+  element("open-new-encounter").hidden = true;
+  newEncounterDialog.showModal();
+});
+element("close-new-encounter").addEventListener("click", () => newEncounterDialog.close());
+newEncounterForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = element("create-encounter");
+  if (button.disabled) return;
+  button.disabled = true;
+  element("open-new-encounter").hidden = true;
+  const message = element("new-encounter-status");
+  message.textContent = "Creating separate encounter…";
+  try {
+    const result = await request("/api/new-encounter",
+      values(newEncounterForm, ["ruleset", "width_squares", "height_squares"]));
+    const link = element("open-new-encounter");
+    link.href = result.url;
+    link.hidden = false;
+    message.textContent = "Created. The current board is unchanged; open the separate encounter.";
+  } catch (error) {
+    message.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 const playerImage = element("player-image");
 const playerDownload = element("download-player");
 const playerStatus = element("player-status");
@@ -1386,7 +1440,7 @@ playerDialog.addEventListener("close", () => {
 
 function canSync() {
   return state && !document.hidden && !busy && !draft && !board.pointer &&
-    !historyDialog.open && !playerDialog.open && !presetsDialog.open &&
+    !historyDialog.open && !playerDialog.open && !presetsDialog.open && !newEncounterDialog.open &&
     !document.activeElement?.matches("form :is(input, select, textarea)");
 }
 

@@ -16,6 +16,7 @@
       <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
       <button id="open-dice" type="button" aria-haspopup="dialog">Dice &amp; roll log</button>
       <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
+      <button id="new-encounter" type="button">New encounter</button>
       <button id="open-player" class="primary">Player preview</button>
       <button id="open-presets" type="button">Saved tokens &amp; encounters</button>
       <button id="restore-png" type="button">Recover from PNG</button>
@@ -27,6 +28,7 @@
     <section class="workspace" aria-label="Battlefield">
       <div class="board-tools">
         <div class="board-size" id="board-size">Loading encounter</div>
+        <div id="ruleset-label" role="status"></div>
         <div class="view-tools" aria-label="Map view">
           <button id="side-view" type="button" aria-pressed="false" disabled>Side view</button>
           <label id="side-depth-label" hidden>Placement depth · Y<input id="side-depth" type="number" min="0" step="any"></label>
@@ -60,7 +62,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
-        <button type="button" data-panel="effects" aria-pressed="false">Effects</button>
+        <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
       </nav>
       <section id="tokens" class="panel">
         <div class="section-head"><h2>Tokens</h2><div class="row">
@@ -92,10 +94,10 @@
           <label id="token-support">Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option></select></label>
           <fieldset id="token-combat"><legend>Combat stats</legend>
             <div class="two">
-              <label>Current HP<input name="hp" type="number" step="1"></label>
-              <label>Max HP<input name="max" type="number" min="0" step="1"></label>
-              <label>AC<input name="ac" type="number" step="1"></label>
-              <label>Reach · ft<input name="reach_ft" type="number" min="0" max="50" step="any" required></label>
+              <label><span id="current-hp-label">Current HP</span><input name="hp" type="number" step="1"></label>
+              <label><span id="max-hp-label">Max HP</span><input name="max" type="number" min="0" step="1"></label>
+              <label id="token-ac-field">AC<input name="ac" type="number" step="1"></label>
+              <label id="token-reach-field">Reach · ft<input name="reach_ft" type="number" min="0" max="50" step="any" required></label>
             </div>
           </fieldset>
           <button class="primary" type="submit">Save token</button>
@@ -128,8 +130,8 @@
               <option value="wave">Spell wave</option><option value="anchor">Spell anchor</option>
             </select></label>
             <label>Condition name<input name="condition_name" required maxlength="160"></label>
-            <label>Duration in rounds<input name="condition_rounds" type="number" min="1" max="1000000" placeholder="Ongoing"></label>
-            <label class="toggle"><input name="show_countdown" type="checkbox" checked> Show countdown</label>
+            <label id="condition-duration-field">Duration in rounds<input name="condition_rounds" type="number" min="1" max="1000000" placeholder="Ongoing"></label>
+            <label id="condition-countdown-field" class="toggle"><input name="show_countdown" type="checkbox" checked> Show countdown</label>
             <div class="row"><button id="save-condition" type="submit">Add condition</button><button id="cancel-condition" type="button" hidden>Cancel</button></div>
           </form>
         </details>
@@ -328,6 +330,28 @@
     <p id="dice-status" role="status"></p>
     <h3>Last 50 rolls and attacks</h3>
     <ol id="dice-log"></ol>
+  </dialog>
+  <dialog id="new-encounter-dialog" aria-labelledby="new-encounter-title">
+    <div class="player-header">
+      <h2 id="new-encounter-title">Create a separate encounter</h2>
+      <button id="close-new-encounter" type="button">Close</button>
+    </div>
+    <form id="new-encounter-form">
+      <label>Ruleset<select name="ruleset" required autofocus>
+        <option value="mystaria">Mystaria — manual board (combat automation in development)</option>
+        <option value="pf1e">Pathfinder 1e</option>
+      </select></label>
+      <div class="two">
+        <label>Width · tiles<input type="number" name="width_squares" value="18" min="1" max="10000" required></label>
+        <label>Height · tiles<input type="number" name="height_squares" value="13" min="1" max="10000" required></label>
+      </div>
+      <p>This creates a new offline save with its own encounter ID. The current encounter and bridge are unchanged. Mystaria currently supports manual placement, Health, notes, conditions and manually entered initiative; paid movement, native resources and combat automation come later.</p>
+      <p id="new-encounter-status" role="status"></p>
+      <div class="player-actions">
+        <button id="create-encounter" class="primary" type="submit">Create encounter</button>
+        <a id="open-new-encounter" href="/" target="_blank" rel="noopener" hidden>Open new encounter</a>
+      </div>
+    </form>
   </dialog>
   <dialog id="history-dialog" aria-labelledby="history-title">
     <div class="player-header">

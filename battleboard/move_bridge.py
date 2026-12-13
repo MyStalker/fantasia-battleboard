@@ -14,7 +14,7 @@ from . import schema
 from .bridge_edits import compile_edits, token_view
 from .images import describe_png
 from .operations import require_record
-from .range import measure_range
+from .rulesets import capabilities
 
 
 DEFAULT_BRIDGE_PORT = 8767
@@ -72,6 +72,7 @@ class MoveBridge:
         return {
             "encounter_id": state["encounter_id"],
             "revision": state["revision"],
+            **({"ruleset": capabilities(schema.ruleset_for(state))} if "ruleset" in state else {}),
             "arena": {field: state["arena"][field] for field in arena_fields},
             "tokens": [token_view(state, token) for token in state["tokens"]],
             **({"movement": state["movement"]} if state.get("movement") else {}),
@@ -84,7 +85,7 @@ class MoveBridge:
         target = require_record(tokens, target_token_id, "token", "target_token_id")
         return {"encounter_id": state["encounter_id"], "revision": state["revision"],
                 "source_token_id": source_token_id, "target_token_id": target_token_id,
-                **measure_range(source, target, state["arena"])}
+                **schema.ruleset_for(state).measure_range(source, target, state)}
 
     def _prune_staged(self):
         now = monotonic()

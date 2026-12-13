@@ -1,7 +1,9 @@
-"""Validation for version 1 of the authoritative encounter state."""
+"""Validation for legacy version 1 and ruleset-tagged version 2 encounter state."""
 
 import re
 from uuid import UUID, uuid4
+
+from .rulesets import LEGACY_RULESET, RULESETS, metadata
 
 
 class ValidationError(ValueError):
@@ -12,7 +14,8 @@ class UnsupportedVersion(ValidationError):
     """A document uses a version this engine cannot interpret."""
 
 
-SCHEMA_VERSION = 1
+LEGACY_SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_REVISION = 2**53 - 1
 MAX_SQUARES = 10_000
 MAX_ELEVATION = 100_000
@@ -295,11 +298,55 @@ def validate_hp_changes(changes_by_token, path):
             integer(changes[field], f"{path}.{field}", 0, MAX_REVISION)
 
 
+def ruleset_for(state):
+    """Return the exact adapter; untagged v1 is always legacy PF1e."""
+    value = state.get("schema_version")
+    if type(value) is not int:
+        raise ValidationError("schema_version: expected a positive integer")
+    if value == LEGACY_SCHEMA_VERSION:
+        if "ruleset" in state:
+            raise ValidationError("Version 1 encounters cannot contain a ruleset tag")
+        return RULESETS[LEGACY_RULESET]
+    if value != SCHEMA_VERSION or "ruleset" not in state:
+        raise UnsupportedVersion(f"Unsupported or incomplete encounter schema version {value}")
+    tag = state["ruleset"]
+    fields(tag, "ruleset", {"id", "version"})
+    identifier(tag["id"], "ruleset.id")
+    identifier(tag["version"], "ruleset.version")
+    rule = RULESETS.get(tag["id"])
+    if rule is None or tag["version"] != rule.VERSION:
+        raise UnsupportedVersion("Unsupported encounter ruleset ID or version")
+    return rule
+
+
+def require_capability(state, capability):
+    rule = ruleset_for(state)
+    if capability not in rule.CAPABILITIES:
+        raise ValidationError(f"{rule.LABEL}: this automated operation is not available; adjudicate manually")
+    return rule
+
+
+def same_ruleset(first, second):
+    return ruleset_for(first) is ruleset_for(second)
+
+
+def validate_ruleset_token(token, path, rule):
+    if rule.ID == LEGACY_RULESET:
+        return
+    if "ac" in token or "reach_ft" in token or "ac" in token.get("visibility", {}):
+        raise ValidationError(f"{path}: Pathfinder AC, reach defaults and AC visibility are not Mystaria fields")
+    if any(isinstance(condition, dict) and "expires_at_round" in condition
+           for condition in token.get("conditions", [])):
+        raise ValidationError(f"{path}: timed status automation is not available in Mystaria manual mode")
+
+
 def validate_state(state):
-    if isinstance(state, dict) and "schema_version" in state:
-        version(state["schema_version"], "schema_version", SCHEMA_VERSION)
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
-                            "assets", "terrain", "tokens", "combat"}, {"effects", "movement", *HP_CHANGE_FIELDS})
+                            "assets", "terrain", "tokens", "combat"},
+           {"ruleset", "effects", "movement", *HP_CHANGE_FIELDS})
+    rule = ruleset_for(state)
+    if rule.ID != LEGACY_RULESET and (state.get("movement") or state.get("effects")):
+        raise ValidationError("Mystaria manual mode cannot contain Pathfinder movement records or attack templates")
     encounter_id(state["encounter_id"], "encounter_id")
     revision(state["revision"])
     for field in HP_CHANGE_FIELDS:
@@ -349,6 +396,7 @@ def validate_state(state):
     for index, token in items(state["tokens"], "tokens", 1_000):
         path = f"tokens[{index}]"
         validate_token(token, path, arena, assets)
+        validate_ruleset_token(token, path, rule)
         if token["id"] in token_ids:
             raise ValidationError(f"{path}.id: duplicate token ID")
         token_ids.add(token["id"])
@@ -359,10 +407,18 @@ def validate_state(state):
         raise ValidationError("combat.turn_token_id: token is out of combat")
 
 
-def new_encounter(width_squares, height_squares, *, feet_per_square=5):
-    """Create a validated blank encounter with a new UUID."""
+def new_encounter(width_squares, height_squares, *, feet_per_square=5, ruleset=None):
+    """Create a blank encounter. Omitted ruleset preserves the v1 API contract.
+
+    Production creation explicitly supplies a ruleset; existing callers and
+    synthetic legacy fixtures retain their original v1 shape.
+    """
+    if ruleset is not None and (not isinstance(ruleset, str) or ruleset not in RULESETS):
+        raise ValidationError("Choose a supported ruleset")
+
     state = {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": LEGACY_SCHEMA_VERSION if ruleset is None else SCHEMA_VERSION,
+        **({"ruleset": metadata(RULESETS[ruleset])} if ruleset is not None else {}),
         "encounter_id": str(uuid4()),
         "revision": 0,
         "arena": {

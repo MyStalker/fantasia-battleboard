@@ -7,6 +7,10 @@ from .range import grid_distance
 
 
 def burst_preview(state, arguments):
+    return schema.ruleset_for(state).burst_preview(state, arguments)
+
+
+def pf1e_burst_preview(state, arguments):
     schema.fields(arguments, "hypothetical", {"radius_ft"}, {"token_id", "x", "y", "center_z_ft", "spherical"})
     spherical = arguments.get("spherical", True)
     if type(spherical) is not bool:

@@ -34,6 +34,24 @@ exports embed the full tactical state for recovery, including DM-only fields.
 
 Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to apply token edits from ChatGPT Work, or [connect remote ChatGPT](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) for direct moves. The editor's **Undo history** can restore several saved changes at once.
 
+## Choose a ruleset
+
+The browser **New encounter** action defaults to Mystaria with Pathfinder 1e
+as the alternative; it creates a separate offline save. On Windows,
+**Start-Mystaria-Battleboard.cmd** opens the dedicated `local-data/mystaria.json`
+on port 18876. The existing **Start-Battleboard.cmd** retains its existing
+Pathfinder/connected save workflow. Opening an existing save never converts it.
+Mystaria is currently a manual board; paid movement, separate Shimmer/Mana,
+native attacks and advanced effects are pending. Explicit CLI example:
+
+```powershell
+py -3.10 -m battleboard.editor --ruleset mystaria --file local-data/mystaria.json --port 18876 --open
+```
+
+See [ruleset architecture](RULESET_ARCHITECTURE.md) for the exact phase boundary.
+The player-export filtering patch was deferred; existing recovery PNG metadata
+is unchanged.
+
 ## State engine
 
 Use Python 3.10 or newer. From the repository root, run `py -3.10 -m unittest discover -s tests -v` on Windows. The [state engine guide](docs/STATE_ENGINE.md) documents the Python API, commands, and recovery procedure.

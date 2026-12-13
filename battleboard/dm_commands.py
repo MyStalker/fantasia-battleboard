@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from . import schema
-from .dice import RollLog, resolve_attack
+from .dice import RollLog
 from .initiative import initiative_order
 from .images import MAX_BYTES, describe_png
 from .operations import require_record
@@ -88,6 +88,8 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
                "expected_revision": args["expected_revision"], "operations": operations}
     with engine._lock:
         state = engine.snapshot()
+        if turn:
+            schema.require_capability(state, "pf1e_turn")
         if encounter != state["encounter_id"]:
             raise schema.ValidationError("The bridge is serving a different encounter")
         log = RollLog(save_path, encounter)
@@ -148,7 +150,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
             proposed = engine.submit({**command, "preview_only": True})
         if "attack" in args:
             # Validate all attack fields with a fixed miss before any random draws or edits.
-            resolve_attack(attack["roll"], lambda _: 0)
+            schema.ruleset_for(state).attack(attack["roll"], lambda _: 0)
         review_required = "area" in args or art or sum(op["type"] == "remove_token" for op in operations) > 1
         if review_required:
             reviewed = {k: v for k, v in args.items() if k not in ("preview_only", "dm_confirmed", "preview_digest")}
@@ -166,7 +168,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
             artwork.save(raw, art["kind"])
         if "attack" in args:
             receipt = log.record("attack", {"request_id": request_id, "arguments": attack["roll"]},
-                                 "ChatGPT", context=digest)
+                                 "ChatGPT", context=digest, attack_resolver=schema.ruleset_for(state).attack)
             damage["delta"] = -receipt["result"]["total_damage"]
         updated = engine.submit(command, bridge_digest=digest)
         return {"status": "applied", "applied_revision": updated["revision"], "request_id": request_id,

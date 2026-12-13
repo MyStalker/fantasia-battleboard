@@ -15,6 +15,22 @@ To restart, press **Ctrl+C** in the launcher window, close it if it prompts you 
 double-click **Start-Battleboard.cmd** again. If the launcher reports a port already in use, check
 whether the board is already open at the address above.
 
+## Ruleset foundation smoke (disposable encounters)
+
+- Start the old Pathfinder launcher and verify its existing board still opens
+  with PF ruler/AC/reach controls. New **New encounter** defaults to Mystaria;
+  select Pathfinder as an alternative. Open both new independent saves.
+- On Mystaria verify AC, reach, PF ruler/range and PF effect tab are absent.
+  Drag a token: coordinates change, but no PF movement cost is recorded.
+  Edit manual Health and status labels; enter initiative and manually advance.
+  Reload, undo, redo, save bundle, import preset and recover PNG identity.
+- Starting the new Mystaria launcher uses a different file and port. An
+  existing PF save opened with `--ruleset mystaria` must fail without rewriting
+  it. Do not use a real campaign save for the smoke.
+- For a separately configured test bridge, read tagged ruleset and check PF
+  attack/turn/range reject on Mystaria while generic dice and manual positioning
+  work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
+
 ## Verify a release
 
 Run these from the Battleboard folder in PowerShell.

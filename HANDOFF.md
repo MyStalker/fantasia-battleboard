@@ -9,11 +9,24 @@ architecture and risks; [ROADMAP.md](ROADMAP.md) for the active development
 queue. Unmodified baseline: 86 Python and 31 Node JS tests passed on Linux.
 No user data or live boards changed, and no Windows deployment verified.
 
-**Next:** Stage 0a player-export privacy patch, then Stage 1 PF-preserving
-ruleset boundary and migration on synthetic copies. The existing browser and
-recap exports embed tactical metadata that includes DM-only fields; old exported
-PNGs and recap ZIPs are DM-private. Chat snapshot has a separate no-backup
-path. Preserve local/manual flow and explicit private recovery.
+**Stage 1 foundation — December 13:** The author deferred Stage 0a filtering
+and directed development to proceed. PR #50 stays open/unmerged and current
+export behavior is unchanged. Existing recovery PNG/recap metadata can contain
+DM-only information.
+
+Added tagged v2 encounter identity, backwards-compatible v1 PF1e adapter,
+Mystaria manual-board adapter (C8 source revision), authenticated separate
+encounter creation defaulting to Mystaria, CLI selection, and dedicated
+offline Windows launcher. Legacy PF calculations are unchanged; they fail
+closed in Mystaria rather than applying PF costs, AC, reach, attack or templates.
+Manual positioning, Health, conditions, generic dice, notes, terrain, and
+DM-entered initiative remain available. No automated Mystaria math implied.
+Tested pure metadata-only PF1e conversion preparation, save/reload, undo/redo,
+presets and recovery identity on synthetic files; no live migration or source
+rewrites. 93 Python and 32 Node tests passed on Linux. Windows/browser visual
+smoke and production bridge restart remain unverified. Stage 2 should add
+explicit manual/paid movement distinction, path previews, terrain and water.
+The exact movement measurement/action-timing policy remains a DM ruling.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,
 resource routing edge cases and other source gaps as mapped in

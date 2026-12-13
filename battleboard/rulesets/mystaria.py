@@ -1,0 +1,33 @@
+"""Mystaria additive HP/d20 ruleset identity, currently manual-board only.
+
+Working canon revision bd5f666a7c9f2ded604dd5310fb0b9a823e50d46.
+No Pathfinder tactics or combat arithmetic is authorized in this adapter.
+"""
+
+ID = "mystaria"
+VERSION = "hpd20-2026-12-12-c8"
+LABEL = "Mystaria"
+CAPABILITIES = frozenset()
+
+
+def movement_record(before, token, state):
+    # The shared move operation is a positional correction, not paid movement.
+    # Stage 2 will add separate paid movement with approved measurement policy.
+    return None
+
+
+def _unavailable():
+    from ..schema import ValidationError
+    raise ValidationError("Mystaria automated combat geometry is not implemented; use DM adjudication")
+
+
+def measure_range(source, target, state):
+    return _unavailable()
+
+
+def burst_preview(state, arguments):
+    return _unavailable()
+
+
+def attack(args, draw):
+    return _unavailable()
