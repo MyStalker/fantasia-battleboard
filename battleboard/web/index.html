@@ -62,6 +62,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
+        <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
         <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
       </nav>
       <section id="tokens" class="panel">
@@ -219,6 +220,51 @@
           </div>
           <label class="toggle"><input name="share_region" type="checkbox"> Show region to players</label>
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
+        </form>
+      </section>
+      <section id="movement" class="panel" hidden>
+        <h2>Mystaria movement</h2>
+        <p id="movement-budget">No active combatant.</p>
+        <button id="movement-select-active" type="button">Select active combatant</button>
+        <details>
+          <summary>Encounter movement rulings</summary>
+          <form id="movement-policy-form">
+            <label>Distance policy<select name="distance_method"><option value="manual">DM-entered cost</option><option value="euclidean">Euclidean for simple clear paths (table ruling)</option></select></label>
+            <label>Ordinary movement action cost<select name="ordinary_action_cost"><option value="">Unresolved</option><option value="0">0 actions (table ruling)</option><option value="1">1 action (table ruling)</option></select></label>
+            <label>DM ruling note<input name="ruling" required maxlength="300"></label>
+            <p>Changes apply to future commitments, not existing turns.</p>
+            <button type="submit">Record movement rulings</button>
+          </form>
+        </details>
+        <form id="movement-turn-form">
+          <fieldset><legend>Commit this turn's allowance</legend>
+            <label>Commitment<select name="commitment"><option value="ordinary">Ordinary (×1)</option><option value="dash">Dash (×2, 1 action)</option><option value="double_dash">Double Dash (×4, 2 actions)</option></select></label>
+            <label>Effective Movement proficiency<input name="effective_proficiency" type="number" min="0" step="any" placeholder="Enter 0 if untrained; unknown stays blank"></label>
+            <label>Or DM-set ordinary allowance · ft<input name="override_ft" type="number" min="0" step="any" placeholder="Optional, replaces proficiency calculation"></label>
+            <label>Override reason / source<input name="ruling" maxlength="300" placeholder="Required for an override"></label>
+            <label>Other actions already spent<input name="other_actions" type="number" min="0" max="2" step="1" value="0" required></label>
+            <button type="submit" class="primary" id="movement-begin">Commit allowance</button>
+          </fieldset>
+        </form>
+        <form id="movement-actions-form" hidden>
+          <label>Other actions spent (DM recorded)<input name="other_actions" type="number" min="0" max="2" step="1" required></label>
+          <button type="submit">Record other actions</button>
+        </form>
+        <hr>
+        <form id="movement-path-form">
+          <label>Movement kind<select name="kind"><option value="paid">Paid movement (active turn)</option><option value="forced">Forced displacement (no ordinary allowance)</option><option value="teleport">Teleportation (no ordinary allowance)</option></select></label>
+          <label id="movement-mode-field">Mode<select name="mode"><option value="walk">Walk</option><option value="fly">Fly</option><option value="swim">Swim</option><option value="climb">Climb</option></select></label>
+          <label class="toggle"><input id="movement-plan-drag" type="checkbox"> Capture selected token drags as waypoints (no move until commit)</label>
+          <label>Waypoints · X squares, Y squares, absolute Z feet<textarea name="waypoints" rows="4" required placeholder="6.5, 4.5, 0&#10;8.5, 7.5, 0"></textarea></label>
+          <label>Destination support<select name="support"><option value="">Keep existing</option><option value="unknown">Unknown</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option><option value="wading">Wading</option><option value="water_surface">Water surface</option><option value="swimming">Swimming</option><option value="submerged">Submerged</option><option value="climbing">Climbing</option></select></label>
+          <div id="movement-cost-fields">
+            <label>DM-approved cost · ft<input name="cost_ft" type="number" min=".000001" step="any" placeholder="Blank only for eligible Euclidean policy"></label>
+            <label class="toggle"><input name="retreat" type="checkbox"> Retreating from hostile control</label>
+          </div>
+          <label>DM path ruling<textarea name="ruling" rows="2" maxlength="500" required placeholder="Confirm terrain, vertical clearance, status and control constraints. Record special costs or forced movement source."></textarea></label>
+          <button type="submit" id="movement-preview">Preview movement</button>
+          <p id="movement-preview-result" role="status"></p>
+          <button type="button" class="primary" id="movement-commit" disabled>Commit previewed movement</button>
         </form>
       </section>
       <section id="effects" class="panel" hidden>

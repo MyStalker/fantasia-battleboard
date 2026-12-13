@@ -10,6 +10,8 @@ null until sourced. `read_board` exposes tagged capabilities and actual height
 and support (where known). `read_dm_state` includes full terrain properties.
 Existing PF response shape unchanged. This source is not deployed to the
 Windows adapter yet.
+
+Stage 2b adds authenticated movement ledger operations via existing edit_encounter; see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md) for exact fields, DM approval/preview_digest, current budget summary and limitations. No PF turn resolver used in Mystaria.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

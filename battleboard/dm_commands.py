@@ -9,6 +9,7 @@ from .dice import RollLog
 from .initiative import initiative_order
 from .images import MAX_BYTES, describe_png
 from .operations import require_record
+from .rulesets.movement import OP_TYPES as MOVEMENT_OPS, summary as movement_summary
 from .png_backup import MAX_BACKUP_PNG
 
 
@@ -16,7 +17,7 @@ OPERATIONS = frozenset({
     "add_token", "remove_token", "move_token", "set_token_properties", "adjust_hp",
     "set_arena", "put_terrain", "remove_terrain", "put_effect", "remove_effect", "set_combat",
     "clear_movement",
-})
+}) | MOVEMENT_OPS
 
 
 def advance_combat(state):
@@ -60,6 +61,8 @@ def review(state, proposed):
     for field in ("arena", "combat"):
         if state[field] != proposed[field]:
             changes[field] = {"before": state[field], "after": proposed[field]}
+    if state.get("mystaria_movement") != proposed.get("mystaria_movement"):
+        changes["mystaria_movement"] = {"before": movement_summary(state), "after": movement_summary(proposed)}
     return changes
 
 
@@ -80,7 +83,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
     for _, operation in schema.items(args["operations"], "operations", 40):
         if not isinstance(operation, dict) or not isinstance(operation.get("type"), str) or operation["type"] not in OPERATIONS:
             raise schema.ValidationError("Unsupported remote operation")
-        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp"):
+        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in MOVEMENT_OPS:
             operation = {**operation, "dm_confirmed": True}
         operations.append(operation)
     digest = hashlib.sha256(json.dumps([turn, args], sort_keys=True).encode()).hexdigest()
@@ -151,7 +154,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
         if "attack" in args:
             # Validate all attack fields with a fixed miss before any random draws or edits.
             schema.ruleset_for(state).attack(attack["roll"], lambda _: 0)
-        review_required = "area" in args or art or sum(op["type"] == "remove_token" for op in operations) > 1
+        review_required = "area" in args or art or any(op["type"] in MOVEMENT_OPS for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
         if review_required:
             reviewed = {k: v for k, v in args.items() if k not in ("preview_only", "dm_confirmed", "preview_digest")}
             preview_digest = hashlib.sha256(json.dumps(

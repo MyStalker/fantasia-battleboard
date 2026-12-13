@@ -1,6 +1,7 @@
 import {renderBoard} from "./renderer.js";
 import {usesPathfinder, usesMystaria} from "./rulesets.js";
 import {measureBodyGeometry} from "./geometry.js";
+import {drawMovementPath} from "./movement.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
@@ -39,6 +40,7 @@ export class Board {
     this.artwork = new Map();
     this.grid = true;
     this.showTrails = true;
+    this.movementPlan = null;
     this.side = false;
     this.snap = {token: false, region: false};
     this.pan = {x: 0, y: 0};
@@ -215,6 +217,7 @@ export class Board {
       drawSideView(ctx, this.state, view, {image: (id) => this.image(id), grid: this.grid,
         tokens, selected: this.selected, effects, reach, reachable, highlighted,
         moves: this.showTrails ? this.state.movement ?? [] : []});
+      this.drawMystariaMovement(view);
       this.sideDetails(tokens.find(({id}) => id === this.selected));
       this.drawDragMovement(view);
       return;
@@ -279,7 +282,18 @@ export class Board {
       drawRuler(ctx, measurement, view);
       this.measured(measurement, this.ruler.length > 0);
     }
+    this.drawMystariaMovement(view);
     this.drawDragMovement(view);
+  }
+
+  drawMystariaMovement(view) {
+    if (!usesMystaria(this.state)) return;
+    const scale = this.state.arena.feet_per_square;
+    const event = this.state.mystaria_movement?.events.at(-1);
+    if (event && this.showTrails) drawMovementPath(this.context, event.path, view, scale, this.side,
+      event.kind === "paid" ? `${formatDistance(event.cost_ft)} spent` : event.kind, false);
+    if (this.movementPlan?.points) drawMovementPath(this.context, this.movementPlan.points, view, scale, this.side,
+      this.movementPlan.caption, true);
   }
 
   drawDragMovement(view) {

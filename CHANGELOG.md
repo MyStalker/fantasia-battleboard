@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria movement commitments
+
+- Explicitly commit ordinary/Dash/Double Dash allowance, track spent feet and other actions, preview paths and confirm DM-approved cost. Default unresolved timing/manual costs; optional recorded local ruling.
+- Distinct correction, paid, forced/teleport movement; turn revisit, revision, undo, recovery and authenticated bridge protections. Geometry and possible terrain contacts are not automatic path legality.
+
 ## Unreleased — Mystaria terrain, water and physical geometry
 
 - Native visual terrain categories, DM-defined movement/visibility/cover/hazard properties, surface/bed depth, immersion support and side-view water volumes.
