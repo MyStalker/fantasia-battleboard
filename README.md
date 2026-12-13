@@ -48,8 +48,8 @@ movement costs. See [movement system](MOVEMENT_SYSTEM.md). The **Combatant** pan
 Shimmer, personal Mana and independent reserves, supplied attributes/defenses, and DM-adjudicated
 emergency Break. See [combatant resources](COMBATANT_RESOURCES.md). The **Actions** panel and native initiative track a shared two-action budget,
 Quick/Full commitments, preparation, interruption and DM turn holds. See [Action economy](ACTION_ECONOMY.md).
-Preview and confirm one committed [direct physical attack](DIRECT_ATTACKS.md) with DM-entered
-effective values, critical confirmation, armor and approved Health/Shimmer routing.
+Preview and confirm one committed [direct attack](DIRECT_ATTACKS.md) with physical, energy or
+mixed damage, critical confirmation, relevant defenses and Health/Shimmer routing.
 Special attacks, status resolution and advanced effects are pending. Explicit CLI example:
 
 ```powershell
