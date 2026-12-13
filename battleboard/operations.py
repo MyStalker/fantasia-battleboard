@@ -7,7 +7,7 @@ from .schema import ValidationError
 
 
 MAX_OPERATIONS = 100
-GAME_FIELDS = {"hp", "ac", "reach_ft", "conditions", "initiative", "out_of_combat"}
+GAME_FIELDS = {"hp", "ac", "reach_ft", "conditions", "initiative", "out_of_combat", "mystaria_stats", "mystaria_resources"}
 
 
 def validate_envelope(command):
@@ -65,11 +65,14 @@ def clear_trails(state):
         state[field] = {}
 
 
-def apply_operation(state, operation, path):
+def apply_operation(state, operation, path, *, _resource_update=False):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import movement
+    from .rulesets import movement, resources
+    if isinstance(kind, str) and kind in resources.OP_TYPES:
+        resources.apply(state, operation, path)
+        return kind
     if isinstance(kind, str) and kind in movement.OP_TYPES:
         movement.apply(state, operation, path)
         return kind
@@ -145,6 +148,9 @@ def apply_operation(state, operation, path):
             properties = operation["properties"]
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            if not _resource_update and {"mystaria_resources", "mystaria_stats"} & properties.keys():
+                raise ValidationError("Use the dedicated Mystaria resource or statistics operation")
+            before_resource = deepcopy(token) if rule.ID == "mystaria" and not _resource_update and "hp" in properties else None
             if "hp" in properties:
                 start_trail_hp(state)
             reset_replaced_art_visibility(token, properties, "portrait_asset_id", "portrait")
@@ -174,6 +180,8 @@ def apply_operation(state, operation, path):
                     change = after_hp - before_hp
                     totals = state.setdefault(field, {}).setdefault(token["id"], {"lost": 0, "gained": 0})
                     totals["gained" if change > 0 else "lost"] += abs(change)
+            if before_resource is not None and before_resource.get("hp") != token.get("hp"):
+                resources.record(state, before_resource, token, "set_mystaria_resources", "Manual token Health edit (no damage routing)")
             leaves_tracker = token.get("out_of_combat") or token.get("kind") == "object" or (
                 "initiative" in properties and token.get("initiative") is None)
             if leaves_tracker and state["combat"]["turn_token_id"] == token["id"]:

@@ -48,10 +48,18 @@ preview/digest and revision/idempotence tested; PNG recovery retains budget
 not private path/ruling notes (same limited tactical backup scope).
 102 Python and 36 Node tests pass, including PF regressions; Windows/real
 browser smoke and deployed adapter remain unverified.
-**Next:** finish paint/erase/fill and qualifying movement constraints where
-possible; full path legality awaits author diagonal/vertical cost, ordinary
-movement timing and zone-control rulings. Stage 3 native Shimmer/Mana, resource
-inspector can be developed independently.
+**Stage 3 combatant resources implemented:** see [COMBATANT_RESOURCES.md](COMBATANT_RESOURCES.md).
+Native Combatant inspector, separate Health, Shimmer, personal Mana, named
+independent reserves, visibility/bar flags, nullable supplied attributes and
+combat stats. DM-confirmed single-pool adjustments and adjudicated ordinary-hit
+emergency Shimmer Break (ceil 51% combined maximum, negate HP damage, preserve
+Health/KO, forfeit reserve, 24h lockout). Resource event snapshots persist and
+undo with encounter; remote native resource operations demand preview/digest.
+No automatic ordinary damage routing, KO/recovery, calculations or sheet writes.
+108 Python and 38 Node tests pass, no Windows/browser smoke or live deploy.
+**Next:** Stage 4a two-action commitment and native initiative/action states,
+then source-verified additive attack/mitigation/critical and status resolution.
+Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,

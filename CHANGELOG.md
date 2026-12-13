@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Mystaria combatant resources
+
+- Native Combatant tab, known/unknown attributes, Health/Shimmer/personal Mana and independent named reserves. Red/gold/blue bars and per-pool visual flags.
+- Confirmed revisioned manual resource edits, bounded event snapshots, and approved ordinary-hit emergency Shimmer Break adjudication. No automatic normal damage routing, recovery or character-sheet writes.
+- Full persistence, undo/recovery and authenticated edit preview; PF regression retained. Existing recovery PNG metadata remains private.
+
 ## Unreleased — Mystaria movement commitments
 
 - Explicitly commit ordinary/Dash/Double Dash allowance, track spent feet and other actions, preview paths and confirm DM-approved cost. Default unresolved timing/manual costs; optional recorded local ruling.

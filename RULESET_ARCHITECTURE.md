@@ -19,8 +19,9 @@ These are implementation boundaries, not new canon.
   condition automation, PF attack templates, attack resolution, or PF turn
   execution are allowed. Manual final Health, note/status labels, generic rolls
   and DM-supplied initiative scores/order are supported, not a native combat
-  resolver. HP remains the shared stored ordinary-health field; independent
-  Shimmer and Mana arrive in Stage 3. No invented statistics.
+  resolver. HP remains the shared stored ordinary-health field. Stage 3 adds optional
+  independent resource snapshots and supplied native statistics without invented
+  values; see [combatant resources](COMBATANT_RESOURCES.md).
 - Browser **New encounter** defaults to Mystaria and creates an independent
   offline save; it never replaces the current encounter or attaches the existing
   bridge. Explicit CLI `--ruleset mystaria|pf1e` opens/creates a dedicated file;

@@ -42,7 +42,7 @@ MOVEMENT_MODES = ("walk", "fly", "swim", "climb", "teleport")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources"}
 TRAIL_HP_FIELDS = ("trail_hp", "dm_trail_hp")
 HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp",
                     *TRAIL_HP_FIELDS)
@@ -375,11 +375,18 @@ def same_ruleset(first, second):
 
 def validate_ruleset_token(token, path, rule):
     if rule.ID == LEGACY_RULESET:
+        if "mystaria_stats" in token or "mystaria_resources" in token:
+            raise ValidationError(f"{path}: Mystaria resource/profile fields are not Pathfinder fields")
         if token.get("support") not in LEGACY_SUPPORTS:
             raise ValidationError(f"{path}.support: this support mode is Mystaria-only")
         return
     if "ac" in token or "reach_ft" in token or "ac" in token.get("visibility", {}):
         raise ValidationError(f"{path}: Pathfinder AC, reach defaults and AC visibility are not Mystaria fields")
+    from .rulesets.resources import validate_resources, validate_stats
+    if "mystaria_resources" in token:
+        validate_resources(token["mystaria_resources"], token.get("hp") or {}, f"{path}.mystaria_resources")
+    if "mystaria_stats" in token:
+        validate_stats(token["mystaria_stats"], f"{path}.mystaria_stats")
     if any(isinstance(condition, dict) and "expires_at_round" in condition
            for condition in token.get("conditions", [])):
         raise ValidationError(f"{path}: timed status automation is not available in Mystaria manual mode")
@@ -388,8 +395,12 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
+    if "mystaria_resource_log" in state:
+        require_capability(state, "combatant_resources")
+        from .rulesets.resources import validate_log
+        validate_log(state["mystaria_resource_log"])
     if "mystaria_movement" in state:
         require_capability(state, "movement_ledger")
         from .rulesets.movement import validate_ledger

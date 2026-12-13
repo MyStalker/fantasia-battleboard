@@ -9,6 +9,7 @@ from . import schema
 from .images import PNG_SIGNATURE
 from .storage import reject_constant, unique_object
 from .rulesets.movement import tactical_ledger
+from .rulesets.resources import tactical_token
 
 
 BACKUP_KEY = b"Fantasia Battleboard"
@@ -25,9 +26,7 @@ def tactical_backup(state):
         "arena": {field: value for field, value in state["arena"].items()
                   if field not in ("background_asset_id", "side_map")},
         "assets": {},
-        "tokens": [{field: value for field, value in token.items()
-                    if field not in ("portrait_asset_id", "portrait_crop", "notes")}
-                   for token in state["tokens"]],
+        "tokens": [tactical_token(token) for token in state["tokens"]],
     }}
 
 

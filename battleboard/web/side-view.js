@@ -1,3 +1,4 @@
+import {resourceRows, drawResourceRows, nativeResourceToken} from "./resources.js";
 import {drawPortrait, regionColor} from "./renderer.js";
 import {drawMapConditions} from "./conditions.js";
 import {drawHealthBar} from "./player-labels.js";
@@ -253,7 +254,11 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected = 
     }
     if (tokenLabels && !object) {
       let below = foot + 3;
-      if (token.hp?.current != null && token.hp.max > 0) {
+      const native = nativeResourceToken(token,state);
+      if (native.mystaria_resources) {
+        const barWidth = Math.min(width, 132);
+        below = drawResourceRows(ctx,resourceRows(native),Math.max(0,Math.min(width-barWidth,x-barWidth/2)),below,barWidth);
+      } else if (token.hp?.current != null && token.hp.max > 0) {
         const barWidth = Math.min(width, Math.max(28, Math.min(w, 78)));
         const change = (state.dm_trail_hp ?? state.dm_turn_hp ?? state.turn_hp)?.[token.id];
         drawHealthBar(ctx, token.hp, Math.max(0, Math.min(width - barWidth, x - barWidth / 2)),
