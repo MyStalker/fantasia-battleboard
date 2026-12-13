@@ -1,4 +1,40 @@
-# Proposed terrain and 3D design
+# Terrain and 3D design
+
+## Implemented Stage 2a — December 13
+
+- Mystaria v2 terrain retains existing rectangle/circle region editing and
+  supports categories ordinary, stone, dirt, sand, grass, mud, shallow/deep
+  water, ice, lava, rubble, dense vegetation, smoke, darkness, wall, pit,
+  cliff, platform, bridge, stairs, door, hazardous surface. Category is visual
+  only, with a distinct palette; it is not a newly approved rules table.
+- Optional `terrain_properties` stores `category`, `water_depth_ft`,
+  `movement_cost_multiplier`, nullable `traversable`, `blocks_sight`,
+  `blocks_effect`, cover/hazard notes, and required movement modes. Unknown
+  means absent or null; nothing is applied automatically. Water categories
+  use region `elevation_ft` as the water surface and bed = surface minus
+  explicit depth. Unknown depth has no fabricated bed. Optional `height_ft`
+  for other Mystic regions is physical extent above elevation. Existing
+  stage-1 Mystic regions remain loadable; PF schemas reject the new fields.
+- Token support adds wading, water_surface, swimming, submerged and climbing
+  in Mystaria only. DM explicitly sets support; a side-view position correction
+  does not infer flight/swimming mode. Top-down map and projected side view show
+  water surface and known bed. Overlapping XY positions are allowed; vertical
+  volume geometry is distinct. Geometry does not yet enforce occupancy or
+  collision. Visual fallback token height is not a rules input.
+- Range tool in Mystaria mode is now **Distance (geometry)**; backend
+  `measure_range` and JS preview provide matching physical center/base and
+  footprint distances, signed base elevation, and body gap/overlap when both
+  heights are specified. No Pathfinder rounding; body values stay unknown
+  when a height is missing; both legal reach and movement cost remain null.
+  This is physical measurement only, not approval of Euclidean movement rules.
+- Water depth, properties and supports validate, persist through save/undo and
+  recovery; PF regression fixtures pass. Stage 2a does not modify player
+  filtering. Existing common region color can still render in the old export.
+  Side view is a projection, not a sliced view; water volume collision,
+  brush/erase/fill, inspected tile layers, effects, hazards and paid movement
+  are subsequent increments.
+
+## Planned expansion
 
 Preserve X/Y grid-square centers, absolute Z feet, footprint W/D and body height.
 Shared geometry uses world feet; do not move tokens when artwork, pan or zoom

@@ -41,8 +41,9 @@ as the alternative; it creates a separate offline save. On Windows,
 **Start-Mystaria-Battleboard.cmd** opens the dedicated `local-data/mystaria.json`
 on port 18876. The existing **Start-Battleboard.cmd** retains its existing
 Pathfinder/connected save workflow. Opening an existing save never converts it.
-Mystaria is currently a manual board; paid movement, separate Shimmer/Mana,
-native attacks and advanced effects are pending. Explicit CLI example:
+Mystaria is currently a manual board with native terrain categories, water depth
+and geometric distance previews. Paid movement, separate Shimmer/Mana, native
+attacks and advanced effects are pending. Explicit CLI example:
 
 ```powershell
 py -3.10 -m battleboard.editor --ruleset mystaria --file local-data/mystaria.json --port 18876 --open

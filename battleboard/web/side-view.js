@@ -5,21 +5,26 @@ import {drawTrails} from "./tactical-map.js";
 import {formatDistance, spatialDistance} from "./ruler.js";
 import {DEFAULT_REACH_FT, tokenHeight, verticalGap} from "./reach.js";
 import {burstRows} from "./effects.js";
+import {waterBed, isWater} from "./geometry.js";
+import {usesMystaria} from "./rulesets.js";
 
-const supportLabels = {ground: "Ground", terrain: "Elevated terrain", air: "Flying"};
+const supportLabels = {ground: "Ground", terrain: "Elevated terrain", air: "Flying",
+  wading: "Wading", water_surface: "Water surface", swimming: "Swimming", submerged: "Submerged", climbing: "Climbing"};
 
 export function sideBounds(state) {
   const scale = state.arena.feet_per_square;
   let bottom = Math.min(0, state.arena.side_map?.bottom_ft ?? 0);
   let top = Math.max(scale * 6, state.arena.side_map?.top_ft ?? 0);
-  for (const {elevation_ft, height_ft, tactical} of state.terrain) {
-    bottom = Math.min(bottom, elevation_ft - scale);
+  for (const region of state.terrain) {
+    const {elevation_ft, height_ft, tactical} = region;
+    bottom = Math.min(bottom, (waterBed(region) ?? elevation_ft) - scale);
     const blocking = tactical === "wall" || tactical === "obstacle";
-    top = Math.max(top, elevation_ft + (blocking ? height_ft ?? 5 : 0) + scale);
+    const extent = region.terrain_properties ? height_ft ?? 0 : blocking ? height_ft ?? 5 : 0;
+    top = Math.max(top, elevation_ft + extent + scale);
   }
   for (const token of state.tokens) {
     const {absolute_z_ft} = token;
-    const reach = token.kind === "object" || token.out_of_combat ? 0 : token.reach_ft ?? DEFAULT_REACH_FT;
+    const reach = usesMystaria(state) || token.kind === "object" || token.out_of_combat ? 0 : token.reach_ft ?? DEFAULT_REACH_FT;
     bottom = Math.min(bottom, absolute_z_ft - Math.max(scale, reach));
     top = Math.max(top, absolute_z_ft + tokenHeight(token, scale) + Math.max(scale, reach));
   }
@@ -33,24 +38,27 @@ export function sideBounds(state) {
 }
 
 export function localGround(token, terrain) {
-  let surface = -Infinity;
+  let surface = -Infinity, unknownBed = false;
   for (const region of terrain) {
     const x = (token.x - region.x) / region.width;
     const y = (token.y - region.y) / region.height;
     const contains = region.shape === "circle" ? Math.hypot(x - .5, y - .5) <= .5
       : x >= 0 && x <= 1 && y >= 0 && y <= 1;
-    if (contains && region.elevation_ft <= token.absolute_z_ft) surface = Math.max(surface, region.elevation_ft);
+    const ground = isWater(region) ? waterBed(region) : region.elevation_ft;
+    if (contains && isWater(region) && ground == null) unknownBed = true;
+    if (contains && ground != null && ground <= token.absolute_z_ft) surface = Math.max(surface, ground);
   }
-  return surface === -Infinity ? 0 : surface;
+  return surface === -Infinity ? unknownBed ? null : 0 : surface;
 }
 
 export function sideTokenText(token, terrain, scale) {
   if (!token) return "X position and elevation. Select a token for details.";
   const size = formatDistance(tokenHeight(token, scale));
   if (token.kind === "object") return `${token.hide_name ? "Object" : token.name} · ${size} tall · ${formatDistance(token.absolute_z_ft)} altitude`;
-  const height = token.absolute_z_ft - localGround(token, terrain);
+  const ground = localGround(token, terrain);
+  const height = ground == null ? null : token.absolute_z_ft - ground;
   return [token.name, `${size} tall`, `${formatDistance(token.absolute_z_ft)} altitude`,
-    `${formatDistance(height)} above local ground`, supportLabels[token.support]].filter(Boolean).join(" · ");
+    height == null ? "Local ground unknown" : `${formatDistance(height)} above local ground`, supportLabels[token.support]].filter(Boolean).join(" · ");
 }
 
 export function sideMarkers(tokens, view, scale) {
@@ -68,6 +76,7 @@ export function sidePoint(point, view, scale) {
 
 export function sideSupport(token, terrain) {
   const ground = localGround(token, terrain);
+  if (ground == null) return null;
   if (Math.abs(ground - token.absolute_z_ft) > 1e-6) return "air";
   return ground === 0 ? "ground" : "terrain";
 }
@@ -141,9 +150,21 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected = 
 
   for (const region of state.terrain) {
     ctx.fillStyle = regionColor(region);
-    const blocking = region.tactical === "wall" || region.tactical === "obstacle";
-    const h = blocking ? Math.max(3, (region.height_ft ?? 5) / scale * unit) : 3;
-    ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft) - (blocking ? h : 0), region.width * unit, h);
+    const bed = waterBed(region);
+    if (bed != null) {
+      const waterHeight = Math.max(1, (region.elevation_ft - bed) / scale * unit);
+      const x = left + region.x * unit;
+      ctx.fillStyle = regionColor(region) + "77";
+      ctx.fillRect(x, altitudeY(region.elevation_ft), region.width * unit, waterHeight);
+      ctx.fillStyle = regionColor(region);
+      ctx.fillRect(x, altitudeY(region.elevation_ft), region.width * unit, 3);
+      ctx.fillRect(x, altitudeY(bed), region.width * unit, 2);
+    } else {
+      const blocking = region.tactical === "wall" || region.tactical === "obstacle";
+      const extent = region.terrain_properties ? region.height_ft ?? 0 : blocking ? region.height_ft ?? 5 : 0;
+      const h = extent ? Math.max(3, extent / scale * unit) : 3;
+      ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft) - (extent ? h : 0), region.width * unit, h);
+    }
   }
   drawTrails(ctx, moves, view, scale);
   if (reach) {

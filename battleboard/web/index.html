@@ -91,7 +91,7 @@
             <label>Depth · sq<input name="h" type="number" min=".001" step="any" required></label>
             <label>Height · ft<input name="height_ft" type="number" min="0" max="100000" step="any" placeholder="1 square"></label>
           </div>
-          <label id="token-support">Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option></select></label>
+          <label id="token-support">Support<select name="support"><option value="">Unspecified</option><option value="ground">Ground</option><option value="terrain">Elevated terrain</option><option value="air">Air</option><option data-mystaria value="wading">Wading</option><option data-mystaria value="water_surface">On water surface</option><option data-mystaria value="swimming">Swimming</option><option data-mystaria value="submerged">Submerged</option><option data-mystaria value="climbing">Climbing</option></select></label>
           <fieldset id="token-combat"><legend>Combat stats</legend>
             <div class="two">
               <label><span id="current-hp-label">Current HP</span><input name="hp" type="number" step="1"></label>
@@ -194,9 +194,25 @@
             <label><span id="region-width-label">Width · sq</span><input name="width" type="number" min=".001" step="any" required></label>
             <label id="region-depth">Depth · sq<input name="height" type="number" min=".001" step="any" required></label>
           </div>
-          <label>Elevation · ft<input name="elevation_ft" type="number" step="any" required></label>
-          <label>Terrain type<select name="tactical"><option value="normal">Normal</option><option value="difficult">Difficult terrain</option><option value="hazard">Hazard</option><option value="wall">Wall</option><option value="obstacle">Obstacle</option></select></label>
-          <label id="terrain-height" hidden>Blocking height · ft<input name="height_ft" type="number" min=".001" max="100000" step="any" value="5" disabled required></label>
+          <label><span id="terrain-elevation-label">Elevation · ft</span><input name="elevation_ft" type="number" step="any" required></label>
+          <label id="pf-terrain-type">Terrain type<select name="tactical"><option value="normal">Normal</option><option value="difficult">Difficult terrain</option><option value="hazard">Hazard</option><option value="wall">Wall</option><option value="obstacle">Obstacle</option></select></label>
+          <fieldset id="mystaria-terrain-fields" hidden disabled><legend>Mystaria terrain properties · DM-defined</legend>
+            <label>Category<select name="category">
+              <option value="ordinary">Ordinary ground</option><option value="stone">Stone</option><option value="dirt">Dirt</option><option value="sand">Sand</option><option value="grass">Grass</option><option value="mud">Mud</option><option value="shallow_water">Shallow water</option><option value="deep_water">Deep water</option><option value="ice">Ice</option><option value="lava">Lava</option><option value="rubble">Rubble</option><option value="dense_vegetation">Dense vegetation</option><option value="smoke">Smoke</option><option value="darkness">Darkness</option><option value="wall">Wall</option><option value="pit">Pit</option><option value="cliff">Cliff</option><option value="platform">Platform</option><option value="bridge">Bridge</option><option value="stairs">Stairs</option><option value="door">Door</option><option value="hazardous_surface">Hazardous surface</option>
+            </select></label>
+            <label id="water-depth-field" hidden>Water depth · ft<input name="water_depth_ft" type="number" min=".001" max="100000" step="any" placeholder="Unknown"></label>
+            <label>Movement multiplier (optional)<input name="movement_cost_multiplier" type="number" min=".001" max="1000" step="any" placeholder="Unknown"></label>
+            <div class="two">
+              <label>Traversable<select name="traversable"><option value="">Unknown</option><option value="true">Yes</option><option value="false">No</option></select></label>
+              <label>Blocks sight<select name="blocks_sight"><option value="">Unknown</option><option value="true">Yes</option><option value="false">No</option></select></label>
+              <label>Blocks effect<select name="blocks_effect"><option value="">Unknown</option><option value="true">Yes</option><option value="false">No</option></select></label>
+              <label>Required mode(s)<select name="required_modes" multiple size="3"><option value="walk">Walk</option><option value="fly">Fly</option><option value="swim">Swim</option><option value="climb">Climb</option><option value="teleport">Teleport</option></select></label>
+            </div>
+            <label>Cover description<input name="cover" maxlength="200" placeholder="Unknown"></label>
+            <label>Hazard / effect notes<input name="hazard" maxlength="200" placeholder="None specified"></label>
+            <p>Category is visual. Properties are recorded rulings; no automatic traversal, cover, damage or water effects yet.</p>
+          </fieldset>
+          <label id="terrain-height" hidden><span id="terrain-height-label">Blocking height · ft</span><input name="height_ft" type="number" min=".001" max="100000" step="any" value="5" disabled required></label>
           <div class="two">
             <label>Region color<input name="color" type="color"></label>
             <label class="toggle"><input name="custom_color" type="checkbox"> Custom color</label>

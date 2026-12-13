@@ -32,8 +32,10 @@ These are implementation boundaries, not new canon.
   encounter is independent and retains its own ruleset.
 - Bridge reads advertise tagged board capabilities; legacy untagged read
   responses retain their old shape. Existing encounter UUID and key scope
-  remain. Legacy PF attack, turn and range requests against Mystaria reject
-  before any rolls or effects. The actual installed Slate/Portia service is
+  remain. Legacy PF attack and turn requests against Mystaria reject
+  before any rolls or effects. Stage 2a replaces the blocked range operation
+  with explicitly geometry-only measurement for Mystaria; never PF projectile
+  range or a legal-reach ruling. The actual installed Slate/Portia service is
   unchanged until the user deploys updated source and separately verifies it.
 
 The subsequent sections describe planned extensions, not implemented gameplay.

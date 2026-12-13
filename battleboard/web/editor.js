@@ -1,10 +1,11 @@
 import {Board} from "./board.js";
-import {usesPathfinder, rulesetLabel, tokenSharingFields} from "./rulesets.js";
+import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
 import {buildRecapZip} from "./recap.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
+import {terrainColors} from "./geometry.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
 import {sideSupport, sideTokenText} from "./side-view.js";
 import {movementText} from "./tactical-map.js";
@@ -71,7 +72,10 @@ const board = new Board(element("board"), {
     if (measurement) {
       const {feet, elevationFeet, spatialFeet} = measurement;
       const elevation = (elevationFeet > 0 ? "+" : "") + formatDistance(elevationFeet);
-      text = `Horizontal ${formatDistance(feet)} · Projectile ${formatDistance(spatialFeet)} · Elevation ${elevation}`;
+      text = `Horizontal ${formatDistance(feet)} · ${measurement.measurement === "geometric_only" ? "3D base distance" : "Projectile"} ${formatDistance(spatialFeet)} · Elevation ${elevation}`;
+      if (measurement.measurement === "geometric_only") {
+        text += ` · Body gap ${measurement.bodyGapFeet == null ? "unknown (height needed)" : formatDistance(measurement.bodyGapFeet)} · No reach ruling`;
+      }
       if (outOfCombat) text += " · Out of combat";
       else if (withinReach !== null) text += withinReach ? " · Within reach" : " · Out of reach";
       if (sight) text += " · " + sight;
@@ -590,8 +594,14 @@ function render() {
   turn.textContent = turn.hidden ? "" : `Round ${state.combat.round} · ${active ? active.name + "’s turn" : "No active turn"}`;
   element("side-view").disabled = false;
   element("ruler").disabled = board.side || !legacy;
-  element("range").disabled = board.side || !legacy;
-  element("ruler").hidden = element("range").hidden = !legacy;
+  element("range").disabled = board.side || !(legacy || usesMystaria(state));
+  element("ruler").hidden = !legacy;
+  element("range").hidden = !(legacy || usesMystaria(state));
+  element("range").textContent = legacy ? "Range" : "Distance (geometry)";
+  for (const option of tokenForm.elements.support.querySelectorAll("[data-mystaria]")) option.hidden = option.disabled = legacy;
+  element("mystaria-terrain-fields").hidden = element("mystaria-terrain-fields").disabled = legacy;
+  element("pf-terrain-type").hidden = !legacy;
+  terrainForm.elements.tactical.disabled = !legacy;
   if (!legacy) element("board-help").textContent = "Drag for manual positioning (no movement spent). Alt-drag pans. Tactical automation is not available yet.";
   const depth = element("side-depth");
   depth.max = arena.height_squares;
@@ -640,7 +650,17 @@ function render() {
     assign(terrainForm, {...Object.fromEntries(terrainFields.map((name) => [name, region[name]])),
       shape: region.shape ?? "rectangle", color: regionColor(region),
       tactical: region.tactical ?? "normal", height_ft: region.height_ft ?? 5});
-    terrainForm.elements.custom_color.checked = Boolean(region.color);
+    const props = region.terrain_properties ?? {category: "ordinary"};
+    if (!legacy) {
+      assign(terrainForm, {category: props.category, water_depth_ft: props.water_depth_ft,
+        movement_cost_multiplier: props.movement_cost_multiplier,
+        traversable: props.traversable == null ? "" : String(props.traversable),
+        blocks_sight: props.blocks_sight == null ? "" : String(props.blocks_sight),
+        blocks_effect: props.blocks_effect == null ? "" : String(props.blocks_effect),
+        cover: props.cover, hazard: props.hazard, height_ft: region.height_ft});
+      for (const option of terrainForm.elements.required_modes.options) option.selected = (props.required_modes ?? []).includes(option.value);
+    }
+    terrainForm.elements.custom_color.checked = Boolean(region.color && (legacy || region.color !== terrainColors[props.category]));
     terrainForm.elements.share_region.checked = classified(region, "terrain");
     updateRegionShape();
   }
@@ -678,7 +698,7 @@ function addToken(kind, position) {
   const token = {id, kind, name: kind === "object" ? "New object" : "New token",
     x: slot % width + .5, y: Math.floor(slot / width) + .5,
     absolute_z_ft: 0, support: "ground", footprint: {w: 1, h: 1}, visibility, ...position};
-  if (position) token.support = sideSupport(token, state.terrain);
+  if (position) token.support = usesPathfinder(state) ? sideSupport(token, state.terrain) : null;
   change([{type: "add_token", token}], kind === "object" ? "Object added" : "Token added",
     state.revision, () => { selectedToken = id; board.placeTokenKind = null; });
 }
@@ -757,15 +777,26 @@ function updateRegionShape() {
   element("region-width-label").textContent = circle ? "Diameter · sq" : "Width · sq";
   element("region-depth").hidden = circle;
   terrainForm.elements.height.disabled = circle;
+  const legacy = usesPathfinder(state);
   const blocking = ["wall", "obstacle"].includes(terrainForm.elements.tactical.value);
-  element("terrain-height").hidden = terrainForm.elements.height_ft.disabled = !blocking;
+  const water = ["deep_water", "shallow_water"].includes(terrainForm.elements.category.value);
+  element("terrain-height").hidden = terrainForm.elements.height_ft.disabled = legacy ? !blocking : water;
+  terrainForm.elements.height_ft.required = legacy && blocking;
+  element("terrain-height-label").textContent = legacy ? "Blocking height · ft" : "Physical height above surface · ft";
+  element("water-depth-field").hidden = terrainForm.elements.water_depth_ft.disabled = legacy || !water;
+  element("terrain-elevation-label").textContent = !legacy && water ? "Water surface elevation · ft" : "Elevation · ft";
 }
 
 terrainForm.elements.shape.addEventListener("change", updateRegionShape);
 terrainForm.elements.tactical.addEventListener("change", updateRegionShape);
+terrainForm.elements.category.addEventListener("change", () => {
+  updateRegionShape();
+  if (!terrainForm.elements.custom_color.checked) terrainForm.elements.color.value = terrainColors[terrainForm.elements.category.value];
+});
 terrainForm.elements.color.addEventListener("input", () => { terrainForm.elements.custom_color.checked = true; });
 terrainForm.elements.custom_color.addEventListener("change", (event) => {
-  if (!event.target.checked) terrainForm.elements.color.value = regionColor({elevation_ft: terrainForm.elements.elevation_ft.valueAsNumber});
+  if (!event.target.checked) terrainForm.elements.color.value = usesPathfinder(state)
+    ? regionColor({elevation_ft: terrainForm.elements.elevation_ft.valueAsNumber}) : terrainColors[terrainForm.elements.category.value];
 });
 
 function addRegion(shape) {
@@ -776,7 +807,8 @@ function addRegion(shape) {
   const diameter = Math.min(width, height);
   const terrain = {id, shape, x: 0, y: 0,
     width: shape === "circle" ? diameter : width, height: shape === "circle" ? diameter : height,
-    elevation_ft: 5, visibility: {terrain: "player"}};
+    elevation_ft: usesPathfinder(state) ? 5 : 0, visibility: {terrain: "player"},
+    ...(usesMystaria(state) && {terrain_properties: {category: "ordinary"}, color: terrainColors.ordinary})};
   change([{type: "put_terrain", terrain}], "Terrain region added", state.revision, () => { selectedTerrain = id; });
 }
 element("add-terrain").addEventListener("click", () => addRegion("rectangle"));
@@ -786,11 +818,27 @@ terrainForm.addEventListener("submit", (event) => {
   const previous = state.terrain.find(({id}) => id === selectedTerrain);
   const terrain = {...previous, ...values(terrainForm, terrainFields)};
   terrain.shape = terrainForm.elements.shape.value;
-  terrain.tactical = terrainForm.elements.tactical.value;
-  if (!terrainForm.elements.height_ft.disabled) terrain.height_ft = terrainForm.elements.height_ft.valueAsNumber;
+  if (usesPathfinder(state)) terrain.tactical = terrainForm.elements.tactical.value;
+  else {
+    delete terrain.tactical;
+    const fields = values(terrainForm, ["category", "water_depth_ft", "movement_cost_multiplier", "traversable",
+      "blocks_sight", "blocks_effect", "cover", "hazard"]);
+    const properties = {category: fields.category};
+    if (!terrainForm.elements.water_depth_ft.disabled) properties.water_depth_ft = fields.water_depth_ft;
+    if (fields.movement_cost_multiplier !== null) properties.movement_cost_multiplier = fields.movement_cost_multiplier;
+    for (const name of ["traversable", "blocks_sight", "blocks_effect"]) {
+      if (fields[name] !== "") properties[name] = fields[name] === "true";
+    }
+    for (const name of ["cover", "hazard"]) if (fields[name].trim()) properties[name] = fields[name].trim();
+    const modes = [...terrainForm.elements.required_modes.selectedOptions].map(option => option.value);
+    if (modes.length) properties.required_modes = modes;
+    terrain.terrain_properties = properties;
+  }
+  if (!terrainForm.elements.height_ft.disabled && terrainForm.elements.height_ft.value !== "") terrain.height_ft = terrainForm.elements.height_ft.valueAsNumber;
   else delete terrain.height_ft;
   if (terrain.shape === "circle") terrain.height = terrain.width;
   if (terrainForm.elements.custom_color.checked) terrain.color = terrainForm.elements.color.value;
+  else if (usesMystaria(state)) terrain.color = terrainColors[terrain.terrain_properties.category];
   else delete terrain.color;
   terrain.visibility = setClassification(previous, "terrain", terrainForm.elements.share_region.checked);
   change([{type: "put_terrain", terrain}], "Terrain region saved");
@@ -1018,7 +1066,7 @@ const measureHelp = {
 };
 
 function setMeasureMode(mode) {
-  if (mode && !usesPathfinder(state)) return false;
+  if (mode && !usesPathfinder(state) && !(mode === "range" && usesMystaria(state))) return false;
   if ((board.side && mode && mode !== "burst") || !board.setMeasureMode(mode)) return false;
   board.placeTokenKind = null;
   for (const tool of ["ruler", "range"]) {
@@ -1039,7 +1087,8 @@ element("side-view").addEventListener("click", () => {
   if (!setMeasureMode(null)) return;
   board.side = !board.side;
   element("side-view").setAttribute("aria-pressed", board.side);
-  for (const id of ["ruler", "range"]) element(id).disabled = board.side || !usesPathfinder(state);
+  element("ruler").disabled = board.side || !usesPathfinder(state);
+  element("range").disabled = board.side || !(usesPathfinder(state) || usesMystaria(state));
   element("snap-region").disabled = board.side;
   element("side-depth-label").hidden = !board.side;
   element("board").setAttribute("aria-label", board.side

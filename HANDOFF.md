@@ -24,9 +24,20 @@ DM-entered initiative remain available. No automated Mystaria math implied.
 Tested pure metadata-only PF1e conversion preparation, save/reload, undo/redo,
 presets and recovery identity on synthetic files; no live migration or source
 rewrites. 93 Python and 32 Node tests passed on Linux. Windows/browser visual
-smoke and production bridge restart remain unverified. Stage 2 should add
-explicit manual/paid movement distinction, path previews, terrain and water.
-The exact movement measurement/action-timing policy remains a DM ruling.
+smoke and production bridge restart remain unverified. Stage 2a now adds explicit region terrain categories and nullable
+DM-defined properties, surface/bed/depth, swimming/wading/submerged support,
+physical extent and top-down/side representation. Geometry-only distance
+reads return horizontal/3D base distance, signed elevation, footprint gap and
+actual body gap/overlap when heights are known (otherwise unknown). No
+automatic reach or movement cost. Legacy PF uses the same original metrics.
+96 Python and 34 Node tests passed in Linux; Windows/browser smoke pending.
+Terrain still uses editable regions, not a tile brush/flood-fill yet. No automatic
+terrain consequences, breath timer, forced movement, collision or turn budgets.
+**Next:** Stage 2b movement accounting: ordinary movement, Dash/Double Dash,
+paths, movement remaining, retreats, zone control, and brush/fill editing.
+Author rulings requested for diagonal/3D movement cost and whether ordinary
+movement costs an action. Until answered, manual positioning is not spent movement.
+No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,
 resource routing edge cases and other source gaps as mapped in
