@@ -1,3 +1,4 @@
+import {createStatusesPanel} from "./statuses.js";
 import {actionBudget,createActionsPanel} from "./actions.js";
 import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
@@ -47,6 +48,7 @@ let movementPathOwner = null;
 const renderCombatant = createCombatantPanel({change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
 const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=>{draft=true;}});
+const renderStatuses = createStatusesPanel({request,change,markDraft:()=>{draft=true;}});
 
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
@@ -259,7 +261,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions") && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses") && !usesMystaria(state)) return;
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
     board.movementPlan = null;
@@ -285,7 +287,7 @@ function selectToken(id) {
     selectedToken = id;
     render();
   }
-  if (!usesMystaria(state) || element("combatant").hidden) showPanel("tokens");
+  if (!usesMystaria(state) || element("combatant").hidden && element("statuses").hidden) showPanel("tokens");
 }
 
 function selectRegion(id) {
@@ -637,7 +639,8 @@ function render() {
   element("movement-tab").hidden = !usesMystaria(state);
   element("combatant-tab").hidden = !usesMystaria(state);
   element("actions-tab").hidden = !usesMystaria(state);
-  if (legacy && (!element("combatant").hidden || !element("actions").hidden)) showPanel("tokens");
+  element("statuses-tab").hidden = !usesMystaria(state);
+  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -649,7 +652,7 @@ function render() {
   const token = currentToken();
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);}
+  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria status tracks
+
+- Track delivered buildup, threshold severity, eligibility, sources and independent buildup/active clocks. Record ordinary ally counters or DM-defined removals.
+- Preserve private preview receipts and optional shared active badges. Named exceptions use DM thresholds, clocks and effects.
+
 ## Unreleased — Mystaria Pressure and control maneuvers
 
 - Preview contextual net Pressure, Evasion, Reflex and Trapped on direct checks.

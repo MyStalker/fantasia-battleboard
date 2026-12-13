@@ -31,7 +31,8 @@ not replace, the existing milestones.
 | 4A — action economy and initiative | Implemented and locally tested | Shared two-action budget, one offensive commitment, Quick/Full modifiers, prepared-defense declaration, lifecycle/holds, native initiative d20 + Agility and safe boundaries. |
 | 4B — direct combat | Implemented and locally tested | Single committed physical/energy/hybrid Quick or Full Attack, separate defense calculations and DM energy adjudication, combined critical and safe Health/Shimmer routing. |
 | 4B — Pressure and control checks | Implemented and locally tested | Contextual Pressure and Reflex previews, grapple/trip/shove/disarm/pin checks, DM-approved effect and optional condition label. |
-| 4B follow-on — status resolution | Next | Approved status buildup, timing, thresholds and exceptions with staged testing and atomic receipts. |
+| 4B — status buildup | Implemented and locally tested | Effective ordinary-Health thresholds, default and adjudicated delivered buildup, separate clocks, reduction, badge projection and revisioned receipts. |
+| 4B follow-on — named status effects | Next | Verified triggered outcomes and turn hooks, named effect qualifications and ordered receipts. |
 | 5 — tactical effects | Planned | Prepared defense/interrupts, legal targeting and zones, smoke and cover, water/environment/hazards, status exceptions; geometry and event-order tests. |
 | 6 — AI integration | Planned | Ruleset-aware MCP reads/preview/sequence, revision and idempotency, PC agency stops, durable event cursor and handoff; campaign isolation and hosted synthetic smoke. |
 | 7 — character integration and polish | Planned | Reviewed import, redesigned collapsible interface, Windows offline runs, full synthetic Mystaria and PF encounters, performance and release/rollback check. |

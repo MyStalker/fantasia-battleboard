@@ -173,3 +173,6 @@ textarea { width: 100%; resize: vertical; font: inherit; color: inherit; backgro
 #actions-budget {font-weight:600;color:#ffe0a7}
 
 #direct-attack-result, #direct-attack-last, #direct-maneuver-last { white-space: pre-line; overflow-wrap: anywhere; }
+
+#status-preview-result, #status-tracks p { white-space: pre-line; overflow-wrap: anywhere; }
+#status-tracks {display:grid;gap:8px;padding-left:18px}

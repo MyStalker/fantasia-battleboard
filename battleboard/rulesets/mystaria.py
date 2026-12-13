@@ -7,7 +7,7 @@ No Pathfinder tactics or combat arithmetic is authorized in this adapter.
 ID = "mystaria"
 VERSION = "hpd20-2026-12-12-c8"
 LABEL = "Mystaria"
-CAPABILITIES = frozenset({"manual_geometry", "terrain_properties", "water_depth", "movement_ledger", "combatant_resources", "action_ledger", "direct_physical_attack", "typed_direct_attack", "pressure_checks", "control_maneuvers"})
+CAPABILITIES = frozenset({"manual_geometry", "terrain_properties", "water_depth", "movement_ledger", "combatant_resources", "action_ledger", "direct_physical_attack", "typed_direct_attack", "pressure_checks", "control_maneuvers", "status_buildup"})
 
 
 def movement_record(before, token, state):

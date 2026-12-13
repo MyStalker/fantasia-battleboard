@@ -29,6 +29,14 @@ export function conditionBadges(conditions = [], elapsed = 0) {
   });
 }
 
+export function tokenConditions(token) {
+  const conditions = token.conditions ?? [];
+  if (!token.mystaria_statuses?.length) return conditions;
+  return [...conditions, ...token.mystaria_statuses.filter(t => t.severity).map(t => ({
+    name: `${t.name} ${t.severity === 1 ? "I" : "II"}`, icon: "sparkle",
+  }))];
+}
+
 export function drawConditionIcon(ctx, icon, x, y, size) {
   if (!glyphs.has(icon)) glyphs.set(icon, new Path2D(paths[icon] ?? paths.sparkle));
   ctx.save();

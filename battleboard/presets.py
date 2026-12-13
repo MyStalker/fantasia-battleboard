@@ -104,6 +104,7 @@ class Presets:
         source = engine.snapshot()
         if kind == "token":
             token = deepcopy(require_record(source["tokens"], token_id, "token", "token_id"))
+            token.pop("mystaria_statuses", None)
             state = schema.new_encounter(source["arena"]["width_squares"], source["arena"]["height_squares"],
                                          feet_per_square=source["arena"]["feet_per_square"],
                                          ruleset=schema.ruleset_for(source).ID if "ruleset" in source else None)
@@ -184,6 +185,7 @@ class Presets:
         if len(saved["tokens"]) != 1:
             raise schema.ValidationError("A saved token must contain exactly one token")
         token = saved["tokens"][0]
+        token.pop("mystaria_statuses", None)
         token["id"] = uuid4().hex
         if any(item.get("player_character") for item in current["tokens"]):
             token.pop("player_character", None)

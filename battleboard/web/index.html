@@ -62,6 +62,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
+        <button id="statuses-tab" type="button" data-panel="statuses" aria-pressed="false" hidden>Statuses</button>
         <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
@@ -223,6 +224,54 @@
           <label class="toggle"><input name="share_region" type="checkbox"> Show region to players</label>
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
         </form>
+      </section>
+      <section id="statuses" class="panel" hidden>
+        <h2>Mystaria status tracks</h2>
+        <p id="status-target"></p>
+        <ol id="status-tracks"></ol>
+        <form id="status-apply-form" hidden>
+          <h3>Record qualifying buildup</h3>
+          <label>Track ID<input name="status_id" required maxlength="64" pattern="[a-z0-9][a-z0-9_\-]{0,63}" placeholder="e.g. freeze"></label>
+          <label>Status name<input name="name" required maxlength="80"></label>
+          <label>Source / ability<input name="source" required maxlength="300"></label>
+          <label>Threshold rules<select name="mode"><option value="default">Ordinary 1× / 2× effective Health</option><option value="custom">DM-managed exception</option></select></label>
+          <fieldset id="status-custom-fields" hidden disabled>
+            <legend>DM thresholds and clock</legend>
+            <label>Standard<input name="standard" type="number" min=".000001" step="any" required></label>
+            <label>Advanced<input name="advanced" type="number" min=".000001" step="any" required></label>
+            <label>Buildup review round<input name="custom_buildup_due_round" type="number" min="1" step="1"></label>
+          </fieldset>
+          <label>Buildup input<select name="buildup_method"><option value="amount">Actual delivered points</option><option value="power">Calculate ordinary buildup from Power</option></select></label>
+          <label id="status-amount-field">Delivered buildup<input name="amount" type="number" min=".000001" step="any" required></label>
+          <fieldset id="status-power-fields" hidden disabled>
+            <legend>Approved ordinary calculation</legend>
+            <label>Applicable Power<input name="power" type="number" min=".000001" step="any" required></label>
+            <label>Delivery<select name="delivery"><option value="damaging">Damaging status (×1)</option><option value="pure">Pure status (×3)</option></select></label>
+            <label class="toggle"><input name="incapacitating" type="checkbox"> Advanced incapacitation (halve Power)</label>
+            <label class="toggle"><input name="critical" type="checkbox"> Eligible confirmed critical</label>
+          </fieldset>
+          <label>Active effect review round<input name="active_due_round" type="number" min="1" step="1" placeholder="Optional; separate from buildup"></label>
+          <label>DM effect notes<input name="effect" maxlength="500"></label>
+          <label>Active badge visibility<select name="visibility"><option value="dm">DM only</option><option value="player">Allow shared condition badge</option></select></label>
+          <label>Adjudication reason<input name="reason" required maxlength="500"></label>
+          <button type="submit">Preview buildup</button>
+        </form>
+        <form id="status-edit-form" hidden>
+          <h3>Review or adjust a track</h3>
+          <label>Track<select name="status_id" required></select></label>
+          <label>Change<select name="kind"><option value="reduce">Reduce by delivered points</option><option value="ally_counter">Eligible ordinary ally counter</option><option value="clear_buildup">Clear buildup only</option><option value="end_effect">End active effect only</option><option value="set_clocks">Review and update clocks</option><option value="set_visibility">Change badge visibility</option><option value="remove">Remove entire track</option></select></label>
+          <fieldset id="status-edit-reduce"><legend>Reduction</legend><label>Points<input name="amount" type="number" min=".000001" step="any" required></label></fieldset>
+          <fieldset id="status-edit-clocks" hidden disabled>
+            <legend>Blank clears the selected clock</legend>
+            <label>Buildup review round<input name="buildup_due_round" type="number" min="1" step="1"></label>
+            <label>Active effect review round<input name="active_due_round" type="number" min="1" step="1"></label>
+          </fieldset>
+          <fieldset id="status-edit-visibility" hidden disabled><legend>Visibility</legend><label>Active badge<select name="visibility"><option value="dm">DM only</option><option value="player">Allow shared condition badge</option></select></label></fieldset>
+          <label>Adjudication reason<input name="reason" required maxlength="500"></label>
+          <button type="submit">Preview adjustment</button>
+        </form>
+        <output id="status-preview-result" aria-live="polite"></output>
+        <button id="status-confirm" type="button" class="primary" disabled>Confirm status change</button>
       </section>
       <section id="actions" class="panel" hidden>
         <h2>Mystaria actions</h2>
