@@ -172,4 +172,4 @@ textarea { width: 100%; resize: vertical; font: inherit; color: inherit; backgro
 #action-records button {margin:4px 4px 0 0}
 #actions-budget {font-weight:600;color:#ffe0a7}
 
-#direct-attack-result, #direct-attack-last { white-space: pre-line; overflow-wrap: anywhere; }
+#direct-attack-result, #direct-attack-last, #direct-maneuver-last { white-space: pre-line; overflow-wrap: anywhere; }

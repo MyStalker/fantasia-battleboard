@@ -252,16 +252,29 @@
         <label>Transition / outcome note<input id="action-transition-note" maxlength="500" placeholder="e.g. miss, interrupted by reaction"></label>
         <ol id="action-records"></ol>
         <form id="direct-attack-form" hidden>
-          <h3>Resolve a direct attack</h3>
-          <p>Confirm target, path and applicable defenses at the table. Enter Attack before the Quick/Full modifier.</p>
-          <label>Damage delivered<select name="delivery"><option value="physical">Physical</option><option value="energy">Magical energy</option><option value="hybrid">Physical + energy</option></select></label>
+          <h3>Resolve the committed action</h3>
+          <p>Confirm target, path and applicable defenses. Enter Attack before the Quick/Full modifier.</p>
+          <label>Resolve as<select name="delivery"><option value="physical">Physical attack</option><option value="energy">Magical energy attack</option><option value="hybrid">Physical + energy attack</option><option value="maneuver">Control maneuver</option></select></label>
           <label>Target<select name="target_token_id" required></select></label>
           <div class="two">
             <label>Attack d20<input name="d20" type="number" min="1" max="20" step="1" required></label>
             <label id="direct-confirmation-field" hidden>Confirmation d20<input name="confirmation_d20" type="number" min="1" max="20" step="1"></label>
             <label>Effective Attack<input name="attack_bonus" type="number" step="any" required></label>
             <label>Defender Agility<input name="agility" type="number" step="any" required></label>
+            <label>Net Pressure after counters<input name="net_pressure" type="number" min="0" max="1000000" step="1" placeholder="Optional"></label>
+            <label id="direct-reflex-field" hidden>Reflex before Pressure (optional)<input name="reflex" type="number" step="any" disabled></label>
           </div>
+          <p>Enter Agility before Pressure when supplying net points. Leave net points blank to use the entered Agility as-is.</p>
+          <fieldset id="direct-maneuver-fields" hidden disabled>
+            <legend>Control maneuver</legend>
+            <div class="two">
+              <label>Maneuver<select name="maneuver"><option value="grapple">Grapple</option><option value="trip">Trip</option><option value="shove">Shove</option><option value="disarm">Disarm</option><option value="pin">Pin</option></select></label>
+              <label>Defender Poise<input name="poise" type="number" step="any" required></label>
+            </div>
+            <label>Actual means and legal reach<input name="eligibility" maxlength="500" required placeholder="Confirm reach, equipment or eligible ability"></label>
+            <label>DM-approved effect on success<input name="maneuver_outcome" maxlength="500" placeholder="Required after a successful preview"></label>
+            <label>Optional target condition label<input name="maneuver_condition" maxlength="120" placeholder="Add only if the check succeeds"></label>
+          </fieldset>
           <fieldset id="direct-physical-fields">
             <legend>Physical damage</legend>
             <div class="two">
@@ -279,13 +292,17 @@
               <label>Energy defense or DM ruling<input name="energy_defense_note" maxlength="500" placeholder="e.g. No applicable energy defense"></label>
             </div>
           </fieldset>
-          <label>HP routing<select name="damage_mode"><option value="automatic">Apply approved routing</option><option value="manual">Record DM-adjudicated outcome · HP edits separate</option></select></label>
-          <label>DM adjudication / outcome<input name="reason" maxlength="500" required></label>
+          <fieldset id="direct-hp-routing">
+            <legend>Health and Shimmer</legend>
+            <label>HP routing<select name="damage_mode"><option value="automatic">Apply approved routing</option><option value="manual">Record DM-adjudicated outcome · HP edits separate</option></select></label>
+            <label>DM adjudication / outcome<input name="reason" maxlength="500" required></label>
+          </fieldset>
           <div class="row"><button id="direct-attack-preview" type="submit">Preview calculation</button>
             <button id="direct-attack-apply" type="button" class="primary" disabled>Confirm attack</button></div>
           <output id="direct-attack-result" aria-live="polite"></output>
         </form>
         <p id="direct-attack-last" hidden></p>
+        <p id="direct-maneuver-last" hidden></p>
         <p>Use Resolve (manual) to record a table result. Use the direct attack form to preview hit and damage before applying. After commitment, use Undo to correct a mistaken action expenditure.</p>
         <form id="actions-hold-form" hidden>
           <label>Unresolved decision / reaction<input name="hold" required maxlength="500"></label>

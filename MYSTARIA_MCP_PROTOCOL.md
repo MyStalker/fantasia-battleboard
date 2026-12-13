@@ -28,6 +28,10 @@ values. Typed inputs support separate physical and energy components. The DM
 supplies post-defense energy and its ruling. Review the calculation and routing
 receipt. When `awaiting_ruling` is true,
 obtain the DM decision before finalizing. See [DIRECT_ATTACKS.md](DIRECT_ATTACKS.md).
+Direct attacks accept optional DM-adjudicated net Pressure and pre-Pressure Reflex.
+For a committed control check, `resolve_mystaria_maneuver` returns
+`changes.maneuvers` and binds the effect and optional condition to the reviewed
+command. See [PRESSURE_AND_MANEUVERS.md](PRESSURE_AND_MANEUVERS.md).
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

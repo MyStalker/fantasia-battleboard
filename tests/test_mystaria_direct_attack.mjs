@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {describeAttack} from "../battleboard/web/direct-attack.js";
+import {describeAttack, describeManeuver} from "../battleboard/web/direct-attack.js";
 
 test("attack preview displays separate confirmation, mitigation and pool snapshots", () => {
   const text = describeAttack({
@@ -37,4 +37,17 @@ test("hybrid preview separates physical armor and a DM-supplied energy result", 
   receipt.calculation.post_defense = receipt.calculation.damage = null;
   assert.match(describeAttack(receipt), /after defenses DM ruling needed/);
   assert.match(describeAttack(receipt), /final damage \?/);
+});
+
+test("maneuver preview presents the stronger defense and Pressure ruling", () => {
+  const text = describeManeuver({
+    maneuver: "trip", inputs: {d20: 13, attack_bonus: 4, agility: 9, poise: 5},
+    calculation: {attack_modifier: -2, attack_total: 15, defense: 15, agility_used: 3,
+      defense_basis: "poise", success: true, pressure: {net: 4, effective: 3, penalty: -6,
+        trapped: true, agility_before: 9, agility_after: 3, reflex_before: 8, reflex_after: 2}},
+    eligibility: "DM confirmed", awaiting_ruling: true, outcome: null, condition: null,
+  });
+  assert.match(text, /Agility 3 · Poise 5 · defense uses Poise/);
+  assert.match(text, /Pressure 4 net → 3 effective · Agility 9 → 3 · Reflex 8 → 2 · Trapped/);
+  assert.match(text, /Confirm the effect before applying/);
 });

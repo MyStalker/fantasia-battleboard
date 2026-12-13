@@ -31,6 +31,13 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Pressure and maneuver smoke (disposable Mystaria save)
+
+- Enter net Pressure of four with known Agility and Reflex. Verify the three-point
+  cap and Trapped in the review. Try a trip with the adjusted Agility below Poise.
+- Preview without an effect, then supply a DM effect and optional condition label.
+  Confirm once, reload, undo, and verify that a failed check adds no label.
+
 ## Direct attack smoke (disposable Mystaria save)
 
 - Commit a Quick Attack, preview a direct physical attack against a synthetic
