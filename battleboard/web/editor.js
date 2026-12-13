@@ -1,6 +1,7 @@
 import {Board} from "./board.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
+import {embedBackup} from "./png-backup.js";
 import {buildRecapZip} from "./recap.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
@@ -1224,6 +1225,32 @@ export async function captureHypothetical(revision, effect) {
   board.draw();
   return board.canvas.toDataURL("image/jpeg", 0.86).split(",")[1];
 }
+
+// Recovery is intentionally separate from Player preview and recap export.
+const dmRecovery = element("download-dm-recovery");
+dmRecovery.addEventListener("click", async () => {
+  if (!state || busy) return;
+  dmRecovery.disabled = true;
+  try {
+    const side = board.side;
+    const {preview, backup} = await request("/api/dm-recovery-png-data", {
+      encounter_id: state.encounter_id, expected_revision: state.revision,
+      view: side ? "side" : "overhead",
+    });
+    const png = await makePlayerPng(preview, board.grid, board.showTrails, {side});
+    const url = URL.createObjectURL(embedBackup(png, backup));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "battleboard-DM-PRIVATE-recovery.png";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    status("DM recovery PNG ready. Keep it private: hidden tactical data is embedded.");
+  } catch (error) {
+    status(error.message, true);
+  } finally {
+    dmRecovery.disabled = false;
+  }
+});
 
 const restorePngFile = element("restore-png-file");
 element("restore-png").addEventListener("click", () => restorePngFile.click());

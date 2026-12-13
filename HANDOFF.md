@@ -9,11 +9,16 @@ architecture and risks; [ROADMAP.md](ROADMAP.md) for the active development
 queue. Unmodified baseline: 86 Python and 31 Node JS tests passed on Linux.
 No user data or live boards changed, and no Windows deployment verified.
 
-**Next:** Stage 0a player-export privacy patch, then Stage 1 PF-preserving
-ruleset boundary and migration on synthetic copies. The existing browser and
-recap exports embed tactical metadata that includes DM-only fields; old exported
-PNGs and recap ZIPs are DM-private. Chat snapshot has a separate no-backup
-path. Preserve local/manual flow and explicit private recovery.
+**Stage 0a review branch:** Player-preview and recap responses are now
+allowlisted projections only; the shared player renderer never embeds tactical
+metadata, and DM-private PNG recovery has a separate authenticated editor
+endpoint and distinct filename. Legacy recovery input still works. No save
+or rule changes. Automated API and JS export regression tests pass; actual
+browser and Windows release verification remain pending (Chrome executable
+unavailable in development environment). See [Windows release checks](docs/WINDOWS_RELEASE.md).
+Old exported PNGs and recap ZIPs must be treated as DM-private.
+**Next after review:** Stage 1 PF-preserving ruleset boundary and migration on
+synthetic copies.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,
 resource routing edge cases and other source gaps as mapped in

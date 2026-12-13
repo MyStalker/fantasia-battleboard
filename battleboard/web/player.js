@@ -1,4 +1,3 @@
-import {embedBackup} from "./png-backup.js";
 import {drawPortrait, renderBoard} from "./renderer.js";
 import {drawPlayerLabels, layoutPlayerLabels} from "./player-labels.js";
 import {drawTrails, movementText} from "./tactical-map.js";
@@ -24,7 +23,7 @@ export function playerMapLayout(view, width, crop) {
       y: (height - 44 - h * unit) / 2, w: w * unit, h: h * unit}})};
 }
 function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
-  const {round, entries, hidden_turn} = tracker;
+  const {round, entries} = tracker;
   const current = entries.find((entry) => entry.active);
   const columnWidth = (width - 28) / columns;
   const rows = Math.ceil(entries.length / columns);
@@ -37,7 +36,7 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   ctx.fillText(round === null ? "Initiative" : `Initiative · Round ${round}`, 24, top + 16, width - 48);
   ctx.font = "bold 14px Segoe UI, sans-serif";
   ctx.fillStyle = "#8ce2c3";
-  const turn = current ? `Current turn · ${current.name}` : hidden_turn ? "Current turn · Hidden combatant" : "No active turn";
+  const turn = current ? `Current turn · ${current.name}` : "No visible active turn";
   ctx.fillText(turn, 24, top + 39, width - 48);
   entries.forEach(({name, initiative, active, portrait_asset_id, portrait_crop}, index) => {
     const x = 14 + Math.floor(index / rows) * columnWidth;
@@ -67,7 +66,7 @@ function drawInitiative(ctx, tracker, width, top, columns, rowHeight, artwork) {
   });
 }
 
-export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false, backup = true, resolution = 3} = {}) {
+export async function makePlayerPng(view, grid, showTrails = true, {crop = false, legend = false, side = false, resolution = 3} = {}) {
   const tracker = view.initiative;
   const trackerColumns = Math.max(1, Math.min(6, Math.ceil((tracker?.entries.length ?? 0) / 24)));
   const width = Math.max(760, 170 * trackerColumns + 28);
@@ -156,7 +155,7 @@ export async function makePlayerPng(view, grid, showTrails = true, {crop = false
     const png = await new Promise((resolve, reject) => {
       canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not create the player PNG.")), "image/png");
     });
-    return backup ? embedBackup(png, view.backup) : png;
+    return png;
   } finally {
     for (const image of artwork.values()) image.close();
   }

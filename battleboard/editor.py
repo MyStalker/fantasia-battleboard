@@ -399,7 +399,7 @@ class EditorHandler(LocalHandler):
             if body.get("preview_only"):
                 self.send_json(200, {"state": state})
                 return
-        elif url.path == "/api/player-preview":
+        elif url.path in ("/api/player-preview", "/api/dm-recovery-png-data"):
             body = self.read_json()
             fields(body, "player preview", {"encounter_id", "expected_revision"}, {"view", "hp_mode"})
             state = engine.snapshot()
@@ -414,7 +414,11 @@ class EditorHandler(LocalHandler):
             if view not in ("overhead", "side") or hp_mode not in (None, "turn", "round"):
                 raise ValidationError("Unknown player view or HP mode")
             preview = player_view(state, self.artwork.load, side=view == "side", hp_mode=hp_mode)
-            self.send_json(200, {**preview, "backup": tactical_backup(state)})
+            if url.path == "/api/dm-recovery-png-data":
+                # Private, authenticated editor-only export. Never attach this to player snapshots.
+                self.send_json(200, {"preview": preview, "backup": tactical_backup(state)})
+            else:
+                self.send_json(200, preview)
             return
         elif url.path == "/api/player-recap":
             body = self.read_json()
@@ -438,7 +442,7 @@ class EditorHandler(LocalHandler):
             frames = plan[index][1]
             preview = player_view(recap_state(frames, cadence), self.artwork.load,
                                   side=view == "side", hp_mode=cadence)
-            self.send_json(200, {**preview, "backup": tactical_backup(frames[-1]["state"])})
+            self.send_json(200, preview)
             return
         elif url.path == "/api/restore-png":
             state = read_backup(self.read_body("image/png", MAX_BACKUP_PNG))

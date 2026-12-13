@@ -126,11 +126,19 @@ class EditorTests(unittest.TestCase):
                                    "notes": "Omit this note", "footprint": {"w": 2, "h": 3}}},
                    {"type": "put_terrain", "terrain": {"id": "wall", "x": 2, "y": 3, "width": 4,
                                                          "height": 5, "elevation_ft": 1, "height_ft": 6}})
-        _, preview = self.json_request("POST", "/api/player-preview", {
-            "encounter_id": self.state["encounter_id"], "expected_revision": self.state["revision"], "view": "side",
-        })
-        self.assertEqual([], preview["tokens"])
-        backup = preview["backup"]
+        body = {"encounter_id": self.state["encounter_id"],
+                "expected_revision": self.state["revision"], "view": "side"}
+        code, result = self.json_request("POST", "/api/player-preview", body)
+        self.assertEqual(200, code)
+        self.assertEqual([], result["tokens"])
+        self.assertNotIn("backup", result)
+        self.assertEqual(403, self.json_request("POST", "/api/dm-recovery-png-data", body, headers={})[0])
+        self.assertEqual(409, self.json_request("POST", "/api/dm-recovery-png-data",
+                                              {**body, "expected_revision": 0})[0])
+        code, private = self.json_request("POST", "/api/dm-recovery-png-data", body)
+        self.assertEqual(200, code)
+        self.assertEqual(result, private["preview"])
+        backup = private["backup"]
         chunk = b"iTXtFantasia Battleboard" + bytes(5) + json.dumps(backup).encode()
         image = png(bytes(3))
         tagged = (image[:-12] + struct.pack(">I", len(chunk) - 4) + chunk
@@ -212,7 +220,8 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(15, first["tokens"][0]["hp"]["current"])
         self.assertEqual(1, len(first["movement"]))
         self.assertEqual(7.5, first["movement"][0]["to"]["x"])
-        self.assertEqual(15, first["backup"]["state"]["tokens"][0]["hp"]["current"])
+        self.assertNotIn("backup", first)
+        self.assertNotIn("Wyvern", json.dumps(first))
         self.assertEqual(1, len(first["tokens"]))
         last = recap(scope=1, cadence="round", frame=0)
         self.assertEqual({"lost": 5, "gained": 0}, last["tokens"][0]["hp_change"])
@@ -301,13 +310,14 @@ class EditorTests(unittest.TestCase):
         combat = {"round": 2, "turn_token_id": "scout", "order": ["sentinel", "scout", "wyvern"]}
         self.apply(*operations, {"type": "set_combat", "combat": combat, "dm_confirmed": True})
         view = player_view(self.state, lambda _: None)["initiative"]
-        self.assertEqual({"round": 2, "hidden_turn": False, "entries": [
+        self.assertEqual({"round": 2, "entries": [
             {"name": "Unnamed token", "initiative": None, "active": True},
             {"name": "Sentinel", "initiative": 20, "active": False},
         ]}, view)
         self.apply({"type": "set_combat", "combat": {**combat, "turn_token_id": "wyvern"}, "dm_confirmed": True})
         view = player_view(self.state, lambda _: None)["initiative"]
-        self.assertTrue(view["hidden_turn"])
+        self.assertNotIn("hidden_turn", view)
+        self.assertFalse(any(row["active"] for row in view["entries"]))
         self.assertEqual(["Sentinel", "Unnamed token"], [row["name"] for row in view["entries"]])
         self.apply({"type": "remove_token", "token_id": "sentinel"})
         self.assertEqual(["scout", "wyvern"], EncounterEngine.open(self.path).snapshot()["combat"]["order"])
@@ -595,8 +605,9 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual({"arena": {"width_squares": 18, "height_squares": 13, "feet_per_square": 5},
                           "tokens": [], "terrain": [], "assets": {}},
-                         {field: value for field, value in view.items() if field != "backup"})
-        self.assertEqual(3, len(view["backup"]["state"]["tokens"]))
+                         view)
+        self.assertNotIn("backup", view)
+        self.assertNotIn("Wyvern", json.dumps(view))
         status, result = self.preview(revision=1)
         self.assertEqual(409, status)
         self.assertEqual({"error"}, result.keys())
@@ -614,6 +625,9 @@ class EditorTests(unittest.TestCase):
         self.assertEqual([{"x": 10.5, "y": 9.5, "footprint": {"w": 1, "h": 1}, "ac": 16}], view["tokens"])
         self.assertEqual([{field: public_region[field] for field in
                            ("x", "y", "width", "height", "elevation_ft")}], view["terrain"])
+        self.assertNotIn("backup", view)
+        for secret in ("Scout", "Wyvern", "Sentinel", "encounter_id", "revision", "visibility"):
+            self.assertNotIn(secret, json.dumps(view))
 
     def test_object_projection_hides_stats_and_undo_restores_character(self):
         token = self.state["tokens"][2]

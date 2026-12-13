@@ -131,7 +131,8 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
                       token.get("kind") != "object"), None)
         if token is not None:
             order.insert(0, token)
-    index = next((index for index, token in enumerate(order) if token["id"] == active), 0)
+    index = next((index for index, token in enumerate(order)
+                  if token["id"] == active and active in public_tokens), 0)
     entries = []
     for token in order[index:] + order[:index]:
         public_token = public_tokens.get(token["id"])
@@ -146,8 +147,7 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
                     entry[field] = public_token[field]
             entries.append(entry)
     if entries or round_number is not None:
-        view["initiative"] = {"round": round_number, "entries": entries,
-                              "hidden_turn": active is not None and not any(row["active"] for row in entries)}
+        view["initiative"] = {"round": round_number, "entries": entries}
     tokens = {token["id"]: token for token in state["tokens"]}
     moves = []
     for move in state.get("movement", []):

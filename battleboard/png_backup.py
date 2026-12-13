@@ -50,7 +50,7 @@ def read_backup(raw):
             backup = chunk[len(BACKUP_HEADER):]
         if kind == b"IEND" and length == 0 and end + 4 == len(data):
             if backup is None:
-                raise schema.ValidationError("This PNG has no Battleboard backup. Use the original exported file.")
+                raise schema.ValidationError("This PNG has no Battleboard backup. Use a DM-private recovery PNG or an original legacy recovery export.")
             try:
                 payload = json.loads(bytes(backup).decode("utf-8"), object_pairs_hook=unique_object,
                                      parse_constant=reject_constant)
