@@ -65,8 +65,13 @@ open actions, holds, exact initiative ties and player-decision boundaries. Adopt
 in-progress legacy Mystaria turns with prior spending preserved. No attack,
 channel expenditure, effects or reaction automation. PF unchanged.
 117 Python and 40 Node tests pass; browser/Windows smoke and live MCP not performed.
-**Next:** Stage 4B source-verified additive attack, mitigation and critical resolution;
-then status and effect integration with manual rulings for unsourced cases.
+**Stage 4B direct physical attack slice implemented:** see [DIRECT_ATTACKS.md](DIRECT_ATTACKS.md).
+One committed Quick/Full attack with supplied effective values, natural die overrides,
+critical confirmation, fixed AP, subtractive armor, and an exact revision preview.
+Atomic Health/Shimmer adjustments for approved routes. Pause at unresolved overflow
+and incapacitation, with manual adjustment available. Attack receipts are DM-only.
+124 Python and 41 Node tests pass. Windows/browser and live deployment remain open.
+**Next:** magical/hybrid damage and defense, then status/maneuver rules and effect integration.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

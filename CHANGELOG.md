@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria direct physical attacks
+
+- Preview and apply one committed Quick/Full attack, including confirmation and post-armor critical damage.
+- Apply adjudicated ordinary damage and approved Shimmer routing in the same revision as attack resolution. Pause for overflow, unknown resources, or a knockout ruling.
+
 ## Unreleased — Mystaria action economy
 
 - Shared movement and action budget, one offensive commitment, Quick/Full previews and explicit proposed/committed/interrupted/resolved/cancelled steps.
