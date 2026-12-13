@@ -76,7 +76,13 @@ physical and energy HP damage. Apply AP and armor to the physical share, record
 DM-adjudicated energy after defenses, combine and check critical/Shimmer once.
 An unknown energy result holds a landed hit. Original receipts load unchanged.
 131 Python and 42 Node tests pass. Windows/browser smoke and live deployment pending.
-**Next:** pressure, status and maneuver rules and effect integration.
+**Stage 4B Pressure and control checks implemented:** see [PRESSURE_AND_MANEUVERS.md](PRESSURE_AND_MANEUVERS.md).
+DM-entered net Pressure adjusts Evasion and previewed Reflex, with Trapped at three.
+One committed grapple, trip, shove, disarm or pin uses the higher of adjusted
+Agility and Poise. A success waits for a DM effect and can add an explicit condition
+label. A failure resolves the commitment without an effect.
+137 Python and 43 Node tests pass. Windows visual smoke and live MCP deployment remain open.
+**Next:** status buildup, thresholds, timing and named exceptions.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

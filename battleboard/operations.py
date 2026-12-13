@@ -69,7 +69,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import actions, direct_attack, movement, resources
+    from .rulesets import actions, direct_attack, maneuvers, movement, resources
+    if kind == maneuvers.OP:
+        maneuvers.apply(state, operation, path, preview=preview)
+        return kind
     if kind == direct_attack.OP:
         direct_attack.apply(state, operation, path, preview=preview)
         return kind

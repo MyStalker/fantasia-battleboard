@@ -82,6 +82,34 @@ def require_workable_turn(state, token_id, *, movement=False):
     return turn
 
 
+
+def committed_offense(state, token_id, action_id):
+    turn = require_workable_turn(state, token_id)
+    schema.identifier(action_id, "action_id")
+    action = next((a for a in turn["actions"] if a["id"] == action_id), None)
+    if action is None or action["status"] != "committed" or action["kind"] not in ATTACKS:
+        raise schema.ValidationError("Resolve an exact committed Quick or Full Attack; resume interrupted attacks first")
+    return turn, action
+
+
+def offensive_target(state, target_id, actor_id, path):
+    from ..operations import require_record
+    target = require_record(state["tokens"], target_id, "target", path)
+    if target.get("kind") == "object" or target["id"] == actor_id or target.get("out_of_combat"):
+        raise schema.ValidationError("Choose a different in-combat character as target")
+    return target
+
+
+def attack_modifier(commitment):
+    if not isinstance(commitment, str) or commitment not in ATTACKS:
+        raise schema.ValidationError("Attack requires a committed Quick or Full Attack")
+    return -2 if commitment == "quick_attack" else 0
+
+
+def attack_hits(d20, total, defense):
+    return d20 == 20 or (d20 != 1 and total >= defense)
+
+
 def movement_turn(state, turn):
     return next((m for m in state.get("mystaria_movement", {}).get("turns", [])
                  if (m["round"], m["token_id"]) == (turn["round"], turn["token_id"])), None)
@@ -101,7 +129,7 @@ def metadata(action):
     cap = None if full is None else floor(full * fraction)
     if kind == "quick_attack" and full is not None and full >= 1 and action["minimum_one_mp"]:
         cap = max(1, cap)
-    return {"attack_modifier": -2 if kind == "quick_attack" else 0,
+    return {"attack_modifier": attack_modifier(kind),
             "channel_fraction": fraction, "channel_cap": cap}
 
 

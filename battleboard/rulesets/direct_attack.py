@@ -3,7 +3,7 @@ from copy import deepcopy
 from math import floor
 
 from .. import schema
-from . import actions, resources
+from . import actions, pressure, resources
 
 OP = "resolve_mystaria_direct_attack"
 MAX_LOG = 128
@@ -15,8 +15,7 @@ ROUTES = ("no_damage", "ordinary_health", "activate_shimmer", "active_shimmer", 
 
 
 def attack_check(inputs, commitment):
-    if not isinstance(commitment, str) or commitment not in actions.ATTACKS:
-        raise schema.ValidationError("Direct attack requires a committed Quick or Full Attack")
+    adjustment = actions.attack_modifier(commitment)
     roll = inputs["d20"]
     confirmation = inputs["confirmation_d20"]
     schema.integer(roll, "attack d20", 1, 20)
@@ -26,15 +25,16 @@ def attack_check(inputs, commitment):
         raise schema.ValidationError("Only a natural 20 needs a confirmation die")
     for field in ("attack_bonus", "agility"):
         schema.number(inputs[field], field, -LIMIT, LIMIT)
-    adjustment = -2 if commitment == "quick_attack" else 0
     bonus = inputs["attack_bonus"] + adjustment
-    defense = 10 + inputs["agility"]
+    agility, pressure_result = pressure.defense_context(inputs)
+    defense = 10 + agility
     total = roll + bonus
     confirmation_total = confirmation + bonus if confirmation is not None else None
-    hit = roll == 20 or (roll != 1 and total >= defense)
-    critical = roll == 20 and (confirmation == 20 or (confirmation != 1 and confirmation_total >= defense))
+    hit = actions.attack_hits(roll, total, defense)
+    critical = roll == 20 and actions.attack_hits(confirmation, confirmation_total, defense)
     return {"attack_modifier": adjustment, "attack_total": total, "defense": defense,
-            "confirmation_total": confirmation_total, "hit": hit, "critical": critical}
+            "confirmation_total": confirmation_total, "hit": hit, "critical": critical,
+            **({"pressure": pressure_result} if pressure_result is not None else {})}
 
 
 def physical_damage(component, hit):
@@ -68,13 +68,13 @@ def calculate(inputs, commitment):
         raise schema.ValidationError("Direct attack inputs must be an object")
     if "physical" not in inputs and "energy" not in inputs:
         # Keep the original physical-only receipt calculation byte-compatible.
-        schema.fields(inputs, "direct physical attack", ROLL_FIELDS | PHYSICAL_FIELDS)
+        schema.fields(inputs, "direct physical attack", ROLL_FIELDS | PHYSICAL_FIELDS, pressure.FIELDS)
         check = attack_check(inputs, commitment)
         physical = physical_damage(inputs, check["hit"])
         return {**check, **physical,
                 "damage": physical["post_armor"] * (2 if check["critical"] else 1)}
 
-    schema.fields(inputs, "typed direct attack", ROLL_FIELDS | {"physical", "energy"})
+    schema.fields(inputs, "typed direct attack", ROLL_FIELDS | {"physical", "energy"}, pressure.FIELDS)
     check = attack_check(inputs, commitment)
     physical, energy = inputs["physical"], inputs["energy"]
     if physical is None and energy is None:
@@ -158,7 +158,6 @@ def apply_route(state, target, damage, route, note, path):
 
 
 def apply(state, operation, path, *, preview):
-    from ..operations import require_record
     schema.require_capability(state, "direct_physical_attack")
     schema.fields(operation, path, {"type", "token_id", "action_id", "target_token_id",
                                     "inputs", "damage_mode", "reason", "dm_confirmed"})
@@ -168,17 +167,14 @@ def apply(state, operation, path, *, preview):
     mode = operation["damage_mode"]
     if mode not in ("automatic", "manual"):
         raise schema.ValidationError("Choose automatic routing or DM-recorded manual resolution")
-    turn = actions.require_workable_turn(state, operation["token_id"])
-    schema.identifier(operation["action_id"], "action_id")
-    a = next((a for a in turn["actions"] if a["id"] == operation["action_id"]), None)
-    if a is None or a["status"] != "committed" or a["kind"] not in actions.ATTACKS:
-        raise schema.ValidationError("Resolve an exact committed Quick or Full Attack; resume interrupted attacks first")
-    target = require_record(state["tokens"], operation["target_token_id"], "target", path)
-    if target.get("kind") == "object" or target["id"] == turn["token_id"] or target.get("out_of_combat"):
-        raise schema.ValidationError("Choose a different in-combat character as target")
+    turn, a = actions.committed_offense(state, operation["token_id"], operation["action_id"])
+    target = actions.offensive_target(state, operation["target_token_id"], turn["token_id"], path)
     attack_inputs = operation["inputs"]
-    if isinstance(attack_inputs, dict) and ("physical" in attack_inputs or "energy" in attack_inputs):
-        schema.require_capability(state, "typed_direct_attack")
+    if isinstance(attack_inputs, dict):
+        if "physical" in attack_inputs or "energy" in attack_inputs:
+            schema.require_capability(state, "typed_direct_attack")
+        if pressure.FIELDS & attack_inputs.keys():
+            schema.require_capability(state, "pressure_checks")
     math = calculate(attack_inputs, a["kind"])
     damage = math["damage"]
     route, routing_note = routing(target, damage)

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria Pressure and control maneuvers
+
+- Preview contextual net Pressure, Evasion, Reflex and Trapped on direct checks.
+- Preview one committed grapple, trip, shove, disarm or pin against the higher of adjusted Agility and Poise. Record the confirmed outcome and optional condition label on success.
+
 ## Unreleased — Mystaria energy and hybrid direct attacks
 
 - Separate physical armor/AP and DM-adjudicated energy results in one direct attack. Apply critical and Shimmer routing to the combined post-defense damage.

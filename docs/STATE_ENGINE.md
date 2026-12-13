@@ -65,6 +65,10 @@ The Mystaria [direct attack resolver](../DIRECT_ATTACKS.md) atomically resolves
 a committed physical, energy or hybrid attack and updates approved Health/Shimmer
 pools. Missing energy adjudication or ambiguous routing yields a blocked preview.
 
+[Pressure and control checks](../PRESSURE_AND_MANEUVERS.md) reuse the active
+committed offense and persist a DM maneuver receipt. An approved condition
+label commits atomically with success.
+
 The optional Mystaria [action ledger](../ACTION_ECONOMY.md) persists
 round/actor commitments and holds, and validates the shared movement budget.
 A tracked turn cannot be removed or advanced while a decision/action is pending.

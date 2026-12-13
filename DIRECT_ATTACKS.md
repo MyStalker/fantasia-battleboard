@@ -45,7 +45,8 @@ damage delivered when a spell propels a physical object. **Preview calculation**
 shows hit/confirmation totals, armor after AP, post-armor and critical damage,
 and projected Health and Shimmer changes. Approve the exact reviewed revision.
 A confirmed attack writes the breakdown, spends the existing commitment once,
-and resolves the action with its damage in the same revision.
+and resolves the action with its damage in the same revision. The optional
+[Pressure preview](PRESSURE_AND_MANEUVERS.md) applies separately from Quick/Full.
 
 ## Energy defense adjudication
 
