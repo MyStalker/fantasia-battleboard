@@ -157,7 +157,7 @@ async function exportPlayerPng(chromePath, directory, editorPort, encounterId, r
             body: JSON.stringify(${JSON.stringify({encounter_id: encounterId, expected_revision: revision, view: playerView})})});
           const projection = await response.json();
           if (!response.ok) throw new Error(projection.error);
-          const options = {side: ${playerView === "side"}, backup: false, resolution: 2};
+          const options = {side: ${playerView === "side"}, resolution: 2};
           let png = await makePlayerPng(projection, true, true, options);
           if (png.size > 5 * 1024 * 1024) {
             png = await makePlayerPng(projection, true, true, {...options, resolution: 1});

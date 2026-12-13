@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Separate player sharing from private recovery
+
+- Player PNGs and recap frames no longer include tactical recovery metadata; hidden initiative actors are no longer explicitly identified.
+- Explicit DM-only recovery PNG download retains tactical recovery, including old PNG imports. Legacy exports may contain private data. No save or game-mechanics change.
+
 ## Unreleased - Reusable scenes and effect previews
 
 - Browse, export and import named token and encounter presets with artwork.

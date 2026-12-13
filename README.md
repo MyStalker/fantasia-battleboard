@@ -1,6 +1,6 @@
 # Fantasia Battleboard
 
-A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based PNG snapshots with embedded tactical recovery data.
+A local-first tactical battleboard for tabletop RPGs, initially Pathfinder 1e. Built for a Windows DM editor and portrait-based player PNG snapshots and separate private tactical recovery exports.
 
 **Status:** The offline editor, encounter state engine, and PNG export and recovery are implemented and tested.
 
@@ -29,8 +29,7 @@ py -3.10 -m battleboard.editor --demo --open
 
 The editor runs locally and saves after each committed edit. See the [manual editor guide](docs/MANUAL_EDITOR.md) to create a blank encounter, choose a save path, or move a save with its artwork.
 
-Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download a player-facing PNG. Original
-exports embed the full tactical state for recovery, including DM-only fields.
+Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download a player-facing PNG without private recovery metadata. Use **DM recovery PNG (private)** for tactical recovery; never share that file or legacy exported PNGs/recap ZIPs that contain DM-only recovery data.
 
 Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to apply token edits from ChatGPT Work, or [connect remote ChatGPT](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) for direct moves. The editor's **Undo history** can restore several saved changes at once.
 
@@ -39,7 +38,7 @@ Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to apply to
 Use Python 3.10 or newer. From the repository root, run `py -3.10 -m unittest discover -s tests -v` on Windows. The [state engine guide](docs/STATE_ENGINE.md) documents the Python API, commands, and recovery procedure.
 
 ## Repository separation
-This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this private repository.
+This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this repository.
 
 ## Development policy
 ChatGPT is authorized to merge Battleboard pull requests after verification. Routine merges require no manual action from the repository owner.

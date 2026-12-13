@@ -34,7 +34,7 @@ py -3.10 -m battleboard.bridge_client export-player-png local-data/battleboard-p
 
 This saves the current player-visible board using the same renderer and default grid setting as Player preview. The command requires Node.js 22.4 or newer and Chrome. It detects standard Chrome installations on Windows. Use `--chrome` to specify another Chrome executable.
 
-The editor port defaults to the bridge port minus one. If your ports are not consecutive, pass `--editor-port` after `export-player-png`. The command verifies that both listeners refer to the same encounter and revision, then prints the saved path and image dimensions. PNG creation is local and leaves the encounter unchanged.
+The editor port defaults to the bridge port minus one. If your ports are not consecutive, pass `--editor-port` after `export-player-png`. The command verifies that both listeners refer to the same encounter and revision, then prints the saved path and image dimensions. PNG creation is local and leaves the encounter unchanged. Player PNGs and recap ZIPs do not embed tactical recovery metadata. Use the editor’s DM-private recovery control for recoverable PNGs; legacy exported files may contain private tactical data.
 
 ### Export a combat sequence
 
