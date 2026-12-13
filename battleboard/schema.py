@@ -388,8 +388,12 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
+    if "mystaria_movement" in state:
+        require_capability(state, "movement_ledger")
+        from .rulesets.movement import validate_ledger
+        validate_ledger(state["mystaria_movement"])
     if rule.ID != LEGACY_RULESET and (state.get("movement") or state.get("effects")):
         raise ValidationError("Mystaria manual mode cannot contain Pathfinder movement records or attack templates")
     encounter_id(state["encounter_id"], "encounter_id")

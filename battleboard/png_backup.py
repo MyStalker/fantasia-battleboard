@@ -8,6 +8,7 @@ from uuid import uuid4
 from . import schema
 from .images import PNG_SIGNATURE
 from .storage import reject_constant, unique_object
+from .rulesets.movement import tactical_ledger
 
 
 BACKUP_KEY = b"Fantasia Battleboard"
@@ -20,6 +21,7 @@ def tactical_backup(state):
         **{field: state[field] for field in
            ("schema_version", "ruleset", "encounter_id", "revision", "terrain", "combat",
             "effects", *schema.HP_CHANGE_FIELDS) if field in state},
+        **({"mystaria_movement": tactical_ledger(state)} if "mystaria_movement" in state else {}),
         "arena": {field: value for field, value in state["arena"].items()
                   if field not in ("background_asset_id", "side_map")},
         "assets": {},

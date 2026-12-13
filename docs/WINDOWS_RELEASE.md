@@ -31,6 +31,20 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Movement ledger smoke (disposable Mystaria save)
+
+Set a DM table ruling (free ordinary movement and manual cost for this fixture),
+start initiative, select a test actor and commit ordinary, Dash or Double Dash.
+Preview a captured drag waypoint, enter a cost and adjudication note, confirm
+position is unchanged until commit, then confirm budget decreases once.
+Reject overspend. Check normal drag correction and forced/teleport displacement
+do not spend ordinary movement. Advance/revisit the same numbered turn and
+verify it retains expenditure; new turn starts uncommitted. Reload/undo/redo,
+check tactical recovery retains numerical ledger. Retain no private movement
+path/ruling notes in tactical recovery metadata; source filtering PR #50 remains
+deferred. Test explicit bridge preview/approval and request retry on disposable
+boards. Do not run on a real encounter.
+
 ## Verify a release
 
 Run these from the Battleboard folder in PowerShell.

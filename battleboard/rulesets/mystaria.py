@@ -7,12 +7,12 @@ No Pathfinder tactics or combat arithmetic is authorized in this adapter.
 ID = "mystaria"
 VERSION = "hpd20-2026-12-12-c8"
 LABEL = "Mystaria"
-CAPABILITIES = frozenset({"manual_geometry", "terrain_properties", "water_depth"})
+CAPABILITIES = frozenset({"manual_geometry", "terrain_properties", "water_depth", "movement_ledger"})
 
 
 def movement_record(before, token, state):
     # The shared move operation is a positional correction, not paid movement.
-    # Stage 2 will add separate paid movement with approved measurement policy.
+    # Paid movement is a separate explicit, revisioned ledger operation.
     return None
 
 

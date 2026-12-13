@@ -201,6 +201,13 @@ TOOLS += [
          "footprint:{w,h}, portrait_asset_id, portrait_crop, visibility, kind, notes, and other token fields); "
          "adjust_hp {token_id,delta}; set_arena {changes}; put_terrain {terrain}; remove_terrain {terrain_id}; "
          "put_effect {effect}; remove_effect {effect_id}; set_combat {combat}; clear_movement {}. "
+         "Mystaria only: set_movement_policy {policy:{distance_method:manual|euclidean,ordinary_action_cost:null|0|1,ruling}}; "
+         "begin_movement_turn {token_id,commitment:ordinary|dash|double_dash,base:{effective_proficiency,override_ft,ruling},other_actions}; "
+         "set_movement_other_actions {token_id,other_actions}; spend_movement {token_id,path:[{x,y,z_ft}],mode:walk|fly|swim|climb,"
+         "cost_ft,retreat,ruling,support?}; displace_token {token_id,path:[{x,y,z_ft}],mode:forced|teleport,ruling,support?}. "
+         "Path excludes current position. Provide explicit DM-adjudicated path/cost, null cost only under a configured simple Euclidean policy. "
+         "For every Mystaria movement operation preview the final batch and include preview_digest after approval. "
+         "move_token in Mystaria is only a positional correction. "
          "Include type in every operation. An area selects tokens by center in the half-open rectangle "
          "[left,right) by [top,bottom). Preview deletion and show the matched names before asking for approval. "
          "To load artwork, preview art alone to get its asset_id; use the same art with an operation "
@@ -352,6 +359,7 @@ class RemoteBridge:
                 **({"ruleset": state["ruleset"]} if "ruleset" in state else {}),
                 "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
                 **({"movement": state["movement"]} if state.get("movement") else {}),
+                **({"mystaria_movement": state["mystaria_movement"]} if "mystaria_movement" in state else {}),
             }
         if name == "apply_move":
             schema.fields(arguments, "arguments", MOVE_ARGUMENTS.keys())

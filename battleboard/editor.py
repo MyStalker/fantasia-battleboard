@@ -36,6 +36,7 @@ STATIC = {
     "/board.js": ("board.js", "text/javascript; charset=utf-8"),
     "/rulesets.js": ("rulesets.js", "text/javascript; charset=utf-8"),
     "/geometry.js": ("geometry.js", "text/javascript; charset=utf-8"),
+    "/movement.js": ("movement.js", "text/javascript; charset=utf-8"),
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),
     "/reach.js": ("reach.js", "text/javascript; charset=utf-8"),
     "/effects.js": ("effects.js", "text/javascript; charset=utf-8"),

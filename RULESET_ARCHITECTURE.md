@@ -38,6 +38,8 @@ These are implementation boundaries, not new canon.
   range or a legal-reach ruling. The actual installed Slate/Portia service is
   unchanged until the user deploys updated source and separately verifies it.
 
+Stage 2b adds explicitly committed, DM-adjudicated paid movement and independent displacement. See [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md). No native attack resolver yet.
+
 The subsequent sections describe planned extensions, not implemented gameplay.
 
 

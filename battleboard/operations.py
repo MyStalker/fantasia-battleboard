@@ -69,6 +69,10 @@ def apply_operation(state, operation, path):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
+    from .rulesets import movement
+    if isinstance(kind, str) and kind in movement.OP_TYPES:
+        movement.apply(state, operation, path)
+        return kind
     rule = schema.ruleset_for(state)
     if kind in ("put_effect", "remove_effect"):
         schema.require_capability(state, "pf1e_effects")
@@ -229,6 +233,8 @@ def apply_operation(state, operation, path):
             combat = operation["combat"]
             schema.validate_combat(combat, None)
             previous = state["combat"]
+            if rule.ID == "mystaria":
+                movement.reset_for_new_combat(state, previous, combat)
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)
                 state.pop("dm_turn_hp", None)

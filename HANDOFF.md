@@ -33,10 +33,25 @@ automatic reach or movement cost. Legacy PF uses the same original metrics.
 96 Python and 34 Node tests passed in Linux; Windows/browser smoke pending.
 Terrain still uses editable regions, not a tile brush/flood-fill yet. No automatic
 terrain consequences, breath timer, forced movement, collision or turn budgets.
-**Next:** Stage 2b movement accounting: ordinary movement, Dash/Double Dash,
-paths, movement remaining, retreats, zone control, and brush/fill editing.
-Author rulings requested for diagonal/3D movement cost and whether ordinary
-movement costs an action. Until answered, manual positioning is not spent movement.
+**Stage 2b movement ledger implemented:** see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md).
+Ordinary 30 ft foundation, approved effective-Movement ladder/cap and Dash x2/
+Double Dash x4 with one/two committed actions. Ordinary action cost remains
+unresolved by default; optional encounter ruling can specify 0/1, and DM
+can select manual cost or explicitly configured Euclidean simple clear path.
+No new game canon. Per round/token commitment persists with remaining movement
+and manually recorded other actions. Plan paths by coordinates or selected
+token drag capture, preview, confirm; normal drags are positional corrections.
+Retreat first tile exemption flag (Double Dash only); terrain contacts
+conservative and DM-adjudicated, no actual collision/ZOC check. Forced and
+teleport displacement preserve ordinary allowance. Bridge edit operations
+preview/digest and revision/idempotence tested; PNG recovery retains budget
+not private path/ruling notes (same limited tactical backup scope).
+102 Python and 36 Node tests pass, including PF regressions; Windows/real
+browser smoke and deployed adapter remain unverified.
+**Next:** finish paint/erase/fill and qualifying movement constraints where
+possible; full path legality awaits author diagonal/vertical cost, ordinary
+movement timing and zone-control rulings. Stage 3 native Shimmer/Mana, resource
+inspector can be developed independently.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,

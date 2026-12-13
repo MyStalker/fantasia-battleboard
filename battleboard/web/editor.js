@@ -6,6 +6,7 @@ import {buildRecapZip} from "./recap.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {terrainColors} from "./geometry.js";
+import {activeMovement, parseWaypoints, geometricLength} from "./movement.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
 import {sideSupport, sideTokenText} from "./side-view.js";
 import {movementText} from "./tactical-map.js";
@@ -32,15 +33,39 @@ let state, key, selectedToken, selectedTerrain, busy = false;
 let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 let initiativeOrder = [];
+const movementPolicyForm = element("movement-policy-form");
+const movementTurnForm = element("movement-turn-form");
+const movementActionsForm = element("movement-actions-form");
+const movementPathForm = element("movement-path-form");
+let movementPreview = null;
+let movementDraftRevision = 0;
+let movementRenderIdentity = null;
+let movementPathOwner = null;
+
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
   form.addEventListener("input", () => { draft = true; });
 }
 
 const board = new Board(element("board"), {
-  select: (kind, id) => (kind === "token" ? selectToken(id) : selectRegion(id)),
+  select: (kind, id) => {
+    if (kind === "token" && element("movement-plan-drag").checked) {
+      if (id !== selectedToken) status("Select the intended movement token before capturing waypoints.", true);
+      return;
+    }
+    return kind === "token" ? selectToken(id) : selectRegion(id);
+  },
   move: (kind, target, position, revision) => {
     if (kind === "token") {
+      if (usesMystaria(state) && element("movement-plan-drag").checked) {
+        if (target.id !== selectedToken) return status("Dragging another token is disabled during path planning.", true);
+        const input = movementPathForm.elements.waypoints;
+        const next = [position.x, position.y, position.absolute_z_ft ?? target.absolute_z_ft].join(", ");
+        input.value = [input.value.trim(), next].filter(Boolean).join("\n");
+        invalidateMovementPreview();
+        status("Waypoint captured. No position or movement budget changed.");
+        return;
+      }
       const {absolute_z_ft = target.absolute_z_ft, support, x, y} = position;
       const operation = {type: "move_token", token_id: target.id,
         position: {x, y, z_ft: absolute_z_ft, ...(support !== undefined && {support})}};
@@ -228,7 +253,15 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || name === "movement" && !usesMystaria(state)) return;
+  if (name !== "movement") {
+    element("movement-plan-drag").checked = false;
+    board.movementPlan = null;
+    movementPreview = null;
+    movementDraftRevision++;
+    element("movement-commit").disabled = true;
+    board.draw();
+  }
   for (const button of document.querySelectorAll("[data-panel]")) {
     const active = button.dataset.panel === name;
     button.setAttribute("aria-pressed", active);
@@ -564,6 +597,7 @@ function render() {
   const legacy = usesPathfinder(state);
   element("ruleset-label").textContent = rulesetLabel(state);
   element("effects-tab").hidden = !legacy;
+  element("movement-tab").hidden = !usesMystaria(state);
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -574,6 +608,7 @@ function render() {
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
   renderConditions(token);
+  renderMovementPanel();
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -602,7 +637,7 @@ function render() {
   element("mystaria-terrain-fields").hidden = element("mystaria-terrain-fields").disabled = legacy;
   element("pf-terrain-type").hidden = !legacy;
   terrainForm.elements.tactical.disabled = !legacy;
-  if (!legacy) element("board-help").textContent = "Drag for manual positioning (no movement spent). Alt-drag pans. Tactical automation is not available yet.";
+  if (!legacy) element("board-help").textContent = "Drag for position correction. Use Movement to plan and commit paid movement. Alt-drag pans.";
   const depth = element("side-depth");
   depth.max = arena.height_squares;
   if (!Number.isFinite(board.sideDepth)) board.sideDepth = Math.floor(arena.height_squares / 2) + .5;
@@ -670,6 +705,169 @@ function render() {
   if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
 }
+
+function movementTurnLabel(turn) {
+  if (!turn) return "No movement commitment for the active turn.";
+  return `${turn.commitment.replaceAll("_", " ")} · ${formatDistance(turn.spent_ft)} spent / ${formatDistance(turn.allowance_ft)} · ${formatDistance(Math.max(0, turn.allowance_ft - turn.spent_ft))} remaining · ${2-turn.movement_actions-turn.other_actions} actions remaining`;
+}
+
+function invalidateMovementPreview() {
+  movementPreview = null;
+  movementDraftRevision++;
+  element("movement-commit").disabled = true;
+  element("movement-preview-result").textContent = "Preview the current route before committing.";
+  const token = currentToken();
+  board.movementPlan = null;
+  if (usesMystaria(state) && token && !element("movement").hidden) {
+    try {
+      const points = [{x: token.x, y: token.y, z_ft: token.absolute_z_ft},
+        ...parseWaypoints(movementPathForm.elements.waypoints.value)];
+      board.movementPlan = {points, caption: `Plan · ${formatDistance(geometricLength(points, state.arena.feet_per_square))} geometry`};
+    } catch (_) { /* Incomplete waypoints are not committed or drawn. */ }
+  }
+  draft = true;
+  board.draw();
+}
+
+function renderMovementPanel() {
+  if (!usesMystaria(state)) return;
+  const identity = `${state.encounter_id}/${state.revision}/${selectedToken}`;
+  if (movementRenderIdentity !== identity) {
+    movementRenderIdentity = identity;
+    if (movementPathOwner !== selectedToken) {
+      movementPathForm.elements.waypoints.value = "";
+      movementPathOwner = selectedToken;
+    }
+    movementPreview = null;
+    movementDraftRevision++;
+    board.movementPlan = null;
+    element("movement-commit").disabled = true;
+    element("movement-preview-result").textContent = "";
+  }
+  const policy = state.mystaria_movement?.policy ?? {distance_method:"manual", ordinary_action_cost:null,
+    ruling:"Unresolved; use explicit DM adjudication"};
+  assign(movementPolicyForm, policy);
+  const actor = state.tokens.find(token => token.id === state.combat.turn_token_id);
+  const turn = activeMovement(state);
+  element("movement-budget").textContent = `Active: ${actor?.name ?? "No combatant"}. ${movementTurnLabel(turn)}`;
+  movementTurnForm.hidden = !!turn;
+  element("movement-begin").disabled = !actor || actor.out_of_combat || actor.kind === "object";
+  movementActionsForm.hidden = !turn;
+  if (turn) {
+    assign(movementActionsForm, {other_actions: turn.other_actions});
+    movementActionsForm.elements.other_actions.max = 2 - turn.movement_actions;
+  }
+  element("movement-select-active").disabled = !actor;
+  updateMovementPathKind();
+}
+
+function updateMovementPathKind() {
+  const paid = movementPathForm.elements.kind.value === "paid";
+  element("movement-mode-field").hidden = !paid;
+  element("movement-cost-fields").hidden = !paid;
+  movementPathForm.elements.mode.disabled = !paid;
+  movementPathForm.elements.cost_ft.disabled = !paid;
+  movementPathForm.elements.retreat.disabled = !paid;
+  element("movement-preview").disabled = !currentToken() || (paid &&
+    (!activeMovement(state) || state.combat.turn_token_id !== selectedToken));
+}
+
+element("movement-select-active").addEventListener("click", () => {
+  if (state?.combat.turn_token_id) {
+    selectToken(state.combat.turn_token_id);
+    showPanel("movement");
+  }
+});
+movementPolicyForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const {distance_method, ordinary_action_cost, ruling} = values(movementPolicyForm,
+    ["distance_method", "ordinary_action_cost", "ruling"]);
+  change([{type:"set_movement_policy", policy:{distance_method, ordinary_action_cost:
+    ordinary_action_cost === "" ? null : Number(ordinary_action_cost), ruling:ruling.trim()},
+    dm_confirmed:true}], "Movement ruling recorded");
+});
+movementTurnForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const {commitment, effective_proficiency, override_ft, ruling, other_actions} =
+    values(movementTurnForm, ["commitment","effective_proficiency","override_ft","ruling","other_actions"]);
+  change([{type:"begin_movement_turn", token_id:state.combat.turn_token_id, commitment,
+    base:{effective_proficiency, override_ft, ruling:ruling.trim() || null},
+    other_actions, dm_confirmed:true}], "Movement allowance committed");
+});
+movementActionsForm.addEventListener("submit", event => {
+  event.preventDefault();
+  change([{type:"set_movement_other_actions", token_id:state.combat.turn_token_id,
+    other_actions:movementActionsForm.elements.other_actions.valueAsNumber, dm_confirmed:true}], "Other actions recorded");
+});
+movementPathForm.addEventListener("input", () => {
+  if (state) {
+    updateMovementPathKind();
+    invalidateMovementPreview();
+  }
+});
+movementPathForm.elements.kind.addEventListener("change", updateMovementPathKind);
+movementPathForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (busy || !state) return;
+  movementPreview = null;
+  element("movement-commit").disabled = true;
+  const result = element("movement-preview-result");
+  try {
+    const input = values(movementPathForm, ["kind","mode","support","waypoints","ruling","cost_ft"]);
+    const paid = input.kind === "paid";
+    const operation = {type:paid ? "spend_movement":"displace_token", token_id:selectedToken,
+      path:parseWaypoints(input.waypoints), mode:paid ? input.mode : input.kind,
+      ruling:input.ruling.trim(), dm_confirmed:true};
+    if (input.support) operation.support = input.support === "unknown" ? null : input.support;
+    if (paid) {
+      operation.cost_ft = input.cost_ft;
+      operation.retreat = movementPathForm.elements.retreat.checked;
+    }
+    const command = {encounter_id:state.encounter_id, expected_revision:state.revision,
+      request_id:crypto.randomUUID(), operations:[operation]};
+    const draftRevision = movementDraftRevision;
+    busy = true;
+    const response = await request("/api/commands", {...command, preview_only:true});
+    if (draftRevision !== movementDraftRevision || state.revision !== command.expected_revision || selectedToken !== operation.token_id) throw new Error("Board or selected token changed; preview again.");
+    const latest = response.state.mystaria_movement.events.at(-1);
+    const turn = activeMovement(response.state);
+    const candidates = latest.terrain_candidates.map(id => {
+      const region = state.terrain.find(item => item.id === id);
+      return `${region?.terrain_properties?.category ?? "region"} (${id})`;
+    });
+    result.textContent = `${formatDistance(latest.geometric_ft)} geometry · ${formatDistance(latest.cost_ft)} spent (${latest.cost_source}). ${turn ? movementTurnLabel(turn) : ""}`
+      + (candidates.length ? ` Potential terrain contacts: ${candidates.join(", ")}. Not a collision or traversal ruling.` : "")
+      + (latest.first_retreat_tile_exempt ? " Double Dash: first retreat tile ZOC exemption only; later constraints remain." : "")
+      + " Commit only after confirming actual path legality.";
+    board.movementPlan = {points:latest.path, caption:paid ? `Preview: ${formatDistance(latest.cost_ft)} cost` : input.kind};
+    board.draw();
+    movementPreview = command;
+    element("movement-commit").disabled = false;
+  } catch (error) {
+    result.textContent = error.message;
+  } finally {
+    busy = false;
+  }
+});
+element("movement-commit").addEventListener("click", async () => {
+  const command = movementPreview;
+  if (!command || busy || command.expected_revision !== state?.revision) return;
+  busy = true;
+  element("movement-commit").disabled = true;
+  try {
+    const response = await request("/api/commands", command);
+    movementPathForm.elements.waypoints.value = "";
+    element("movement-plan-drag").checked = false;
+    acceptEditorView(response);
+    render();
+    status("Approved movement committed");
+  } catch (error) {
+    element("movement-preview-result").textContent = error.message;
+  } finally {
+    movementPreview = null;
+    busy = false;
+  }
+});
 
 function arenaFields(arena) {
   const {width_squares, height_squares, feet_per_square} = arena;

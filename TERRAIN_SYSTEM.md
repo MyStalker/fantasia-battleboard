@@ -34,6 +34,8 @@
   brush/erase/fill, inspected tile layers, effects, hazards and paid movement
   are subsequent increments.
 
+Stage 2b now previews ordered paths against conservative candidate terrain boxes and stores DM-adjudicated movement costs; see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md). This is not automated collision, legal reach, traversal, cover or condition resolution.
+
 ## Planned expansion
 
 Preserve X/Y grid-square centers, absolute Z feet, footprint W/D and body height.
