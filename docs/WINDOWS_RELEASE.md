@@ -31,6 +31,13 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Action economy smoke (disposable Mystaria save)
+
+- Record initiative d20 + Agility, resolve a tie with manual order, and Start.
+- In Actions preview Quick/Full, commit Dash plus a Quick Attack, then interrupt
+  and resolve the action. Verify blocked advancement, spend once, and round wrap.
+- Verify player confirmation, manual hold, undo/reload, and no Actions tab on PF.
+
 ## Combatant resource smoke (disposable Mystaria save)
 
 - Select a character and Combatant tab; leave unknown stats blank. Save a synthetic

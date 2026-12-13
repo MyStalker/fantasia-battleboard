@@ -121,7 +121,7 @@ class EncounterEngine:
             frames = []
             for index, operation in enumerate(command["operations"]):
                 before = deepcopy(candidate) if isinstance(operation, dict) and operation.get("type") in (
-                    "set_combat", "set_token_properties", "remove_token") else None
+                    "set_combat", "advance_mystaria_turn", "set_token_properties", "remove_token") else None
                 kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]"))
                 if before is not None and turn_key(before) != turn_key(candidate):
                     _, outgoing = turn_key(before)

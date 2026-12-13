@@ -9,6 +9,7 @@ from . import schema
 from .images import PNG_SIGNATURE
 from .storage import reject_constant, unique_object
 from .rulesets.movement import tactical_ledger
+from .rulesets.actions import tactical_ledger as tactical_actions
 from .rulesets.resources import tactical_token
 
 
@@ -23,6 +24,7 @@ def tactical_backup(state):
            ("schema_version", "ruleset", "encounter_id", "revision", "terrain", "combat",
             "effects", *schema.HP_CHANGE_FIELDS) if field in state},
         **({"mystaria_movement": tactical_ledger(state)} if "mystaria_movement" in state else {}),
+        **({"mystaria_actions": tactical_actions(state)} if "mystaria_actions" in state else {}),
         "arena": {field: value for field, value in state["arena"].items()
                   if field not in ("background_asset_id", "side_map")},
         "assets": {},

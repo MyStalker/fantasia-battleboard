@@ -18,8 +18,9 @@ SPD, legacy 1.5×/2× Dash, or old Technique contests.
   unknown, not zero. Zero allowance is accepted for a DM-adjudicated restriction.
 - Ordinary allowance ×1, Dash ×2 (one action), Double Dash ×4 (two actions).
   Dash commitment includes its selected allowance; no extra independent attack.
-  Track other actions as a DM-entered count within the same two-action budget.
-  This is movement accounting, not the final offensive-action or interrupt engine.
+  The [Stage 4A action ledger](ACTION_ECONOMY.md) shares the two-action budget.
+  Tracked turns mirror nonmovement spending; pre-upgrade turns retain the
+  DM-entered counter until adopted.
 - Exact diagonal/vertical movement costs and ordinary movement's action cost
   remain unapproved. Default encounter policy: DM-entered movement cost,
   ordinary action cost unknown. The DM may explicitly select 0 or 1 action for
@@ -116,8 +117,9 @@ avoid costs.
 
 Terrain region brush/erase/fill, actual layered swept collision, automated
 traversal and status effects, native zone control/interrupt contests, ordinary
-movement/action and metric canon ruling, full turn/action economy, damage
-resolution, Shimmer/Mana, and real Windows/browser release checks remain.
+movement/action and metric canon ruling, damage resolution, and real
+Windows/browser release checks remain. See [combatant resources](COMBATANT_RESOURCES.md)
+and [action economy](ACTION_ECONOMY.md) for later stages.
 Neither player export privacy PR #50 nor production deployment is included.
 
 Verification: Linux 102 Python and 36 Node tests pass, original PF regression

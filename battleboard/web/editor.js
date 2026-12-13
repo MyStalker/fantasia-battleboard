@@ -1,3 +1,4 @@
+import {actionBudget,createActionsPanel} from "./actions.js";
 import {createCombatantPanel} from "./combatant.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
@@ -43,6 +44,7 @@ let movementDraftRevision = 0;
 let movementRenderIdentity = null;
 let movementPathOwner = null;
 const renderCombatant = createCombatantPanel({change,markDraft:()=>{draft=true;}});
+const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
 
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
@@ -255,7 +257,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant") && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions") && !usesMystaria(state)) return;
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
     board.movementPlan = null;
@@ -372,15 +374,31 @@ function renderInitiative() {
   options(picker, combatants, selected?.id, (token) => token.name);
   initiativeForm.hidden = !selected;
   initiativeForm.elements.score.value = selected?.initiative ?? "";
-  element("remove-initiative").disabled = selected?.initiative == null;
+  element("remove-initiative").disabled = selected?.initiative == null ||
+    (usesMystaria(state) && state.mystaria_actions?.enabled && selected.id === turn_token_id);
+  const native=usesMystaria(state);
+  const nativeForm=element("mystaria-initiative-form");
+  nativeForm.hidden=!native||!selected;
+  if(native&&selected) {
+    nativeForm.elements.agility.value=selected.mystaria_stats?.agility??"";
+    nativeForm.elements.d20.value="";
+    nativeForm.elements.context_modifier.value=0;
+  }
+  const budget=native?actionBudget(state):null;
+  const actionStatus=element("initiative-action-status");
+  actionStatus.hidden=!native;
+  actionStatus.textContent=budget?`${budget.remaining} actions remaining${budget.blocked?" · unresolved action or hold":""}`:
+    round===null?"Start activates the unified Mystaria action ledger. Resolve tied scores with manual order.":"Adopt this existing turn in Actions before advancing.";
   element("initiative-round").textContent = round === null ? "Combat ready" :
     `Round ${round} · ${byId.get(turn_token_id)?.name ?? "No active turn"}`;
   if (!initiativeOrder.length) element("initiative-round").textContent = "Add an initiative score to start.";
   element("sort-initiative").disabled = initiativeOrder.length < 2;
-  element("previous-turn").disabled = activeIndex < 0 || (round === 1 && activeIndex === 0);
-  element("next-turn").disabled = !initiativeOrder.length;
+  element("confirm-mystaria-order").hidden = !native;
+  element("confirm-mystaria-order").disabled = initiativeOrder.length < 2;
+  element("previous-turn").disabled = (native && state.mystaria_actions?.enabled) || activeIndex < 0 || (round === 1 && activeIndex === 0);
+  element("next-turn").disabled = !initiativeOrder.length || (native && (budget?.blocked || (turn_token_id!=null&&!budget)));
   element("next-turn").textContent = round === null ? "Start combat" : "Next turn";
-  element("end-combat").disabled = round === null;
+  element("end-combat").disabled = round === null || !!budget?.blocked;
   const start = Math.max(0, activeIndex);
   const displayed = [...initiativeOrder.slice(start), ...initiativeOrder.slice(0, start)];
   const rows = displayed.map((id) => {
@@ -464,12 +482,27 @@ initiativeForm.addEventListener("submit", (event) => {
   event.preventDefault();
   saveInitiativeScore(initiativeForm.elements.score.valueAsNumber);
 });
+element("mystaria-initiative-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const f=event.currentTarget;
+  change([{type:"record_mystaria_initiative",token_id:initiativeForm.elements.token_id.value,d20:f.elements.d20.valueAsNumber,
+    agility:f.elements.agility.valueAsNumber,context_modifier:f.elements.context_modifier.valueAsNumber,reason:"DM supplied initiative roll",dm_confirmed:true}],"Initiative roll recorded");
+});
+element("actions-open-initiative").addEventListener("click",()=>toggleInitiative(true));
 element("remove-initiative").addEventListener("click", () => saveInitiativeScore(null));
+element("confirm-mystaria-order").addEventListener("click", () => updateCombat({order: [...initiativeOrder]}, "DM confirmed displayed order"));
 element("sort-initiative").addEventListener("click", () => updateCombat({order: []}, "Turn order sorted"));
 element("end-combat").addEventListener("click", () => updateCombat({round: null, turn_token_id: null}, "Combat ended"));
 for (const [id, step] of [["previous-turn", -1], ["next-turn", 1]]) {
   element(id).addEventListener("click", () => {
     const {round, turn_token_id} = state.combat;
+    if (usesMystaria(state) && step===1) {
+      const actor=state.tokens.find(t=>t.id===turn_token_id);
+      const complete=actor?.player_character===true;
+      if(complete&&!window.confirm("Confirm the player has finished their decision and all required reactions."))return;
+      change([{type:"advance_mystaria_turn",token_id:turn_token_id,player_decision_complete:complete,reason:"DM confirmed initiative advance",dm_confirmed:true}],"Turn advanced");
+      return;
+    }
     const index = initiativeOrder.indexOf(turn_token_id);
     const length = initiativeOrder.length;
     const next = index < 0 ? 0 : (index + step + length) % length;
@@ -601,7 +634,8 @@ function render() {
   element("effects-tab").hidden = !legacy;
   element("movement-tab").hidden = !usesMystaria(state);
   element("combatant-tab").hidden = !usesMystaria(state);
-  if (legacy && !element("combatant").hidden) showPanel("tokens");
+  element("actions-tab").hidden = !usesMystaria(state);
+  if (legacy && (!element("combatant").hidden || !element("actions").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -613,7 +647,7 @@ function render() {
   const token = currentToken();
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) renderCombatant(token,state);
+  if (!legacy) {renderCombatant(token,state);renderActions(state);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -757,7 +791,13 @@ function renderMovementPanel() {
   element("movement-budget").textContent = `Active: ${actor?.name ?? "No combatant"}. ${movementTurnLabel(turn)}`;
   movementTurnForm.hidden = !!turn;
   element("movement-begin").disabled = !actor || actor.out_of_combat || actor.kind === "object";
-  movementActionsForm.hidden = !turn;
+  const tracked=state.mystaria_actions?.enabled===true,budget=actionBudget(state);
+  movementActionsForm.hidden = !turn || tracked;
+  movementTurnForm.elements.other_actions.readOnly=tracked;
+  if(tracked) {
+    movementTurnForm.elements.other_actions.value=budget?.nonmovement??0;
+    if(!budget || budget.blocked || budget.closed)element("movement-begin").disabled=true;
+  }
   if (turn) {
     assign(movementActionsForm, {other_actions: turn.other_actions});
     movementActionsForm.elements.other_actions.max = 2 - turn.movement_actions;
@@ -774,7 +814,7 @@ function updateMovementPathKind() {
   movementPathForm.elements.cost_ft.disabled = !paid;
   movementPathForm.elements.retreat.disabled = !paid;
   element("movement-preview").disabled = !currentToken() || (paid &&
-    (!activeMovement(state) || state.combat.turn_token_id !== selectedToken));
+    (!activeMovement(state) || state.combat.turn_token_id !== selectedToken || (state.mystaria_actions?.enabled && (!actionBudget(state) || actionBudget(state).blocked || actionBudget(state).closed))));
 }
 
 element("movement-select-active").addEventListener("click", () => {

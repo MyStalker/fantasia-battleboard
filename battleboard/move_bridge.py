@@ -16,6 +16,7 @@ from .images import describe_png
 from .operations import require_record
 from .rulesets import capabilities
 from .rulesets.movement import summary as movement_summary
+from .rulesets.actions import summary as action_summary
 
 
 DEFAULT_BRIDGE_PORT = 8767
@@ -77,6 +78,7 @@ class MoveBridge:
             "arena": {field: state["arena"][field] for field in arena_fields},
             "tokens": [token_view(state, token) for token in state["tokens"]],
             **({"movement": state["movement"]} if state.get("movement") else {}),
+            **({"mystaria_actions": action_summary(state)} if schema.ruleset_for(state).ID == "mystaria" else {}),
             **({"mystaria_movement": movement_summary(state)} if schema.ruleset_for(state).ID == "mystaria" else {}),
         }
 

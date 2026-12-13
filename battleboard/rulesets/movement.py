@@ -195,6 +195,12 @@ def apply(state, operation, path):
         return
     token = token_for(state, operation.get("token_id"), on_turn=kind != "displace_token")
     turn = current_turn(state)
+    from . import actions as action_module
+    action_turn = None
+    if action_module.enabled(state) and kind != "displace_token":
+        if kind == "set_movement_other_actions":
+            raise schema.ValidationError("Use the unified action ledger, not a separate other-actions counter")
+        action_turn = action_module.require_workable_turn(state, token["id"], movement=True)
     if kind == "begin_movement_turn":
         schema.fields(operation, path, {"type", "token_id", "commitment", "base", "other_actions", "dm_confirmed"})
         if turn is not None:
@@ -208,6 +214,8 @@ def apply(state, operation, path):
         policy = deepcopy(ledger["policy"])
         actions = action_cost(commitment, policy)
         schema.integer(operation["other_actions"], "other actions already spent", 0, 2 - actions)
+        if action_turn is not None and operation["other_actions"] != action_module.nonmovement_spent(action_turn):
+            raise schema.ValidationError("Other actions must match the unified action ledger")
         ledger["turns"].append({"round": state["combat"]["round"], "token_id": token["id"],
                                 "policy": policy, "base": deepcopy(operation["base"]), "commitment": commitment,
                                 "allowance_ft": base * COMMITMENT_MULTIPLIERS[commitment],

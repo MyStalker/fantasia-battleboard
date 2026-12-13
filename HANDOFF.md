@@ -57,8 +57,16 @@ Health/KO, forfeit reserve, 24h lockout). Resource event snapshots persist and
 undo with encounter; remote native resource operations demand preview/digest.
 No automatic ordinary damage routing, KO/recovery, calculations or sheet writes.
 108 Python and 38 Node tests pass, no Windows/browser smoke or live deploy.
-**Next:** Stage 4a two-action commitment and native initiative/action states,
-then source-verified additive attack/mitigation/critical and status resolution.
+**Stage 4A action economy implemented:** see [ACTION_ECONOMY.md](ACTION_ECONOMY.md).
+Movement and native action commitments share a two-action budget. Quick/Full
+previews, single offensive commitment, prepared-defense declaration, turn holds,
+explicit outcomes and initiative d20 + Agility/DM override. Advance respects
+open actions, holds, exact initiative ties and player-decision boundaries. Adopts
+in-progress legacy Mystaria turns with prior spending preserved. No attack,
+channel expenditure, effects or reaction automation. PF unchanged.
+117 Python and 40 Node tests pass; browser/Windows smoke and live MCP not performed.
+**Next:** Stage 4B source-verified additive attack, mitigation and critical resolution;
+then status and effect integration with manual rulings for unsourced cases.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
