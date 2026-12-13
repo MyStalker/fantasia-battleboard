@@ -200,7 +200,7 @@ def apply_operation(state, operation, path):
         case "put_terrain":
             schema.fields(operation, path, {"type", "terrain"})
             region = operation["terrain"]
-            schema.validate_terrain(region, f"{path}.terrain", arena)
+            schema.validate_terrain(region, f"{path}.terrain", arena, rule)
             existing = find_record(terrain, region["id"])
             if existing is None:
                 terrain.append(region)

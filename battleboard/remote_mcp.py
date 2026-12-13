@@ -161,8 +161,8 @@ TOOLS = [
     tool("clear_hypothetical", "Remove the temporary effect preview from the DM board.", {}, read_only=False),
     tool("read_board", "Read token IDs, positions, combat status, board dimensions and recent movement costs for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
-    tool("measure_range", "Pathfinder-only: measure 3D projectile range in feet between two token bases, including elevation. "
-         "Also returns horizontal distance and signed elevation difference. Use exact IDs from read_board.",
+    tool("measure_range", "Pathfinder: projectile range, horizontal distance, and signed elevation difference. "
+         "Mystaria: geometric center/base/footprint/body distances only, with unknown heights explicit; not legal reach or movement cost. Use exact IDs from read_board.",
          RANGE_ARGUMENTS, read_only=True),
     tool("apply_move", "Apply and save a single horizontal token move immediately. "
          "Use the latest revision and exact token ID from read_board. X and Y are absolute token-center "
@@ -345,6 +345,8 @@ class RemoteBridge:
             schema.fields(arguments, "arguments", set())
             state = self.board()
             fields = ("id", "name", "kind", "hide_name", "out_of_combat", "x", "y", "absolute_z_ft", "footprint")
+            if state.get("ruleset", {}).get("id") == "mystaria":
+                fields += ("support", "height_ft")
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
                 **({"ruleset": state["ruleset"]} if "ruleset" in state else {}),

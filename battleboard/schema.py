@@ -30,6 +30,15 @@ ARENA_REQUIRED = {"width_squares", "height_squares", "feet_per_square"}
 ARENA_OPTIONAL = {"background_asset_id", "side_map", "visibility"}
 TOKEN_REQUIRED = {"id", "name", "x", "y", "absolute_z_ft", "footprint"}
 TOKEN_KINDS = ("character", "object")
+LEGACY_SUPPORTS = (None, "ground", "terrain", "air")
+MYSTARIA_SUPPORTS = ("wading", "water_surface", "swimming", "submerged", "climbing")
+TERRAIN_CATEGORIES = ("ordinary", "stone", "dirt", "sand", "grass", "mud", "shallow_water",
+                      "deep_water", "ice", "lava", "rubble", "dense_vegetation", "smoke",
+                      "darkness", "wall", "pit", "cliff", "platform", "bridge", "stairs",
+                      "door", "hazardous_surface")
+WATER_CATEGORIES = ("shallow_water", "deep_water")
+MOVEMENT_MODES = ("walk", "fly", "swim", "climb", "teleport")
+
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
@@ -157,8 +166,8 @@ def validate_token(token, path, arena, assets):
     number(token["x"], f"{path}.x", half_width, width - half_width)
     number(token["y"], f"{path}.y", half_height, height - half_height)
     number(token["absolute_z_ft"], f"{path}.absolute_z_ft", -MAX_ELEVATION, MAX_ELEVATION)
-    if token.get("support") not in (None, "ground", "terrain", "air"):
-        raise ValidationError(f"{path}.support: expected 'ground', 'terrain', 'air' or null")
+    if token.get("support") not in (*LEGACY_SUPPORTS, *MYSTARIA_SUPPORTS):
+        raise ValidationError(f"{path}.support: unknown support mode")
     asset_reference(token.get("portrait_asset_id"), assets, "portrait", f"{path}.portrait_asset_id")
     if token.get("portrait_crop") is not None:
         crop = token["portrait_crop"]
@@ -194,8 +203,10 @@ def validate_token(token, path, arena, assets):
     visibility(token, path, {"token", "name", "portrait", "hp", "ac", "altitude", "conditions", "initiative"})
 
 
-def validate_terrain(region, path, arena):
-    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"}, {"visibility", "shape", "color", "tactical", "height_ft"})
+def validate_terrain(region, path, arena, rule=None):
+    mystaria = rule is not None and rule.ID == "mystaria"
+    fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"},
+           {"visibility", "shape", "color", "tactical", "height_ft"} | ({"terrain_properties"} if mystaria else set()))
     if region.get("tactical", "normal") not in ("normal", "difficult", "hazard", "wall", "obstacle"):
         raise ValidationError(f"{path}.tactical: unknown terrain type")
     if "height_ft" in region:
@@ -216,6 +227,38 @@ def validate_terrain(region, path, arena):
     number(region["y"], f"{path}.y", 0, arena["height_squares"] - region["height"])
     number(region["elevation_ft"], f"{path}.elevation_ft", -MAX_ELEVATION, MAX_ELEVATION)
     visibility(region, path, {"terrain"})
+    if "terrain_properties" in region:
+        p = f"{path}.terrain_properties"
+        properties = region["terrain_properties"]
+        fields(properties, p, {"category"}, {"water_depth_ft", "movement_cost_multiplier", "traversable",
+                                              "blocks_sight", "blocks_effect", "cover", "hazard", "required_modes"})
+        category = properties["category"]
+        if category not in TERRAIN_CATEGORIES:
+            raise ValidationError(f"{p}.category: unknown editor category")
+        if "water_depth_ft" in properties:
+            if category not in WATER_CATEGORIES:
+                raise ValidationError(f"{p}: water depth requires a water category")
+            depth = properties["water_depth_ft"]
+            if depth is not None:
+                number(depth, f"{p}.water_depth_ft", .001, MAX_ELEVATION)
+                if region["elevation_ft"] - depth < -MAX_ELEVATION:
+                    raise ValidationError(f"{p}: water bed is below the elevation limit")
+        if properties.get("movement_cost_multiplier") is not None:
+            number(properties["movement_cost_multiplier"], f"{p}.movement_cost_multiplier", .001, 1000)
+        for name in ("traversable", "blocks_sight", "blocks_effect"):
+            if properties.get(name) is not None and type(properties[name]) is not bool:
+                raise ValidationError(f"{p}.{name}: expected boolean or unknown")
+        for name in ("cover", "hazard"):
+            if properties.get(name) is not None:
+                text(properties[name], f"{p}.{name}", 200)
+        modes = properties.get("required_modes", [])
+        for _, mode in items(modes, f"{p}.required_modes", len(MOVEMENT_MODES)):
+            if mode not in MOVEMENT_MODES:
+                raise ValidationError(f"{p}.required_modes: unknown mode")
+        if len(set(modes)) != len(modes):
+            raise ValidationError(f"{p}.required_modes: duplicate mode")
+        if region.get("height_ft") is not None and region["elevation_ft"] + region["height_ft"] > MAX_ELEVATION:
+            raise ValidationError(f"{path}: physical extent exceeds elevation limit")
 
 
 def validate_arena(arena, assets):
@@ -332,6 +375,8 @@ def same_ruleset(first, second):
 
 def validate_ruleset_token(token, path, rule):
     if rule.ID == LEGACY_RULESET:
+        if token.get("support") not in LEGACY_SUPPORTS:
+            raise ValidationError(f"{path}.support: this support mode is Mystaria-only")
         return
     if "ac" in token or "reach_ft" in token or "ac" in token.get("visibility", {}):
         raise ValidationError(f"{path}: Pathfinder AC, reach defaults and AC visibility are not Mystaria fields")
@@ -379,7 +424,7 @@ def validate_state(state):
     terrain_ids = set()
     for index, region in items(state["terrain"], "terrain", 1_000):
         path = f"terrain[{index}]"
-        validate_terrain(region, path, arena)
+        validate_terrain(region, path, arena, rule)
         if region["id"] in terrain_ids:
             raise ValidationError(f"{path}.id: duplicate terrain ID")
         terrain_ids.add(region["id"])

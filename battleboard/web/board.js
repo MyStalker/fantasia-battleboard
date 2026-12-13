@@ -1,5 +1,6 @@
 import {renderBoard} from "./renderer.js";
-import {usesPathfinder} from "./rulesets.js";
+import {usesPathfinder, usesMystaria} from "./rulesets.js";
+import {measureBodyGeometry} from "./geometry.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
@@ -125,7 +126,7 @@ export class Board {
   }
 
   setMeasureMode(mode) {
-    if (mode && !usesPathfinder(this.state)) return false;
+    if (mode && !usesPathfinder(this.state) && !(mode === "range" && usesMystaria(this.state))) return false;
     if (this.pointer && this.pointer.kind !== "ruler") return false;
     this.measureMode = mode;
     this.rangeTokens = [];
@@ -224,7 +225,7 @@ export class Board {
     this.hoveredToken = hovered?.id ?? null;
     const reachToken = legacy && !this.pointer ? source ?? hovered : null;
     const showReach = reachToken && reachToken.kind !== "object" && !reachToken.out_of_combat;
-    const measurement = legacy && target ? measureRange(source, target, arena) : null;
+    const measurement = target ? (legacy ? measureRange(source, target, arena) : usesMystaria(this.state) ? measureBodyGeometry(source, target, arena) : null) : null;
     const sight = legacy && target ? sightStatus(source, target, this.state.terrain, arena.feet_per_square) : null;
     const reachElevation = measurement?.elevationFeet ?? 0;
     const reachableTokens = new Set();
@@ -267,10 +268,10 @@ export class Board {
       const altitude = formatDistance((target ?? reachToken).absolute_z_ft ?? 0);
       drawMeasurementLabel(ctx, `${distance} reach at ${altitude}`, position, view, "#8ce2c3");
     }
-    if (legacy && this.measureMode === "range") {
+    if (this.measureMode === "range") {
       if (sight) drawSight(ctx, sight, view);
-      if (measurement) drawRuler(ctx, measurement, view, `Projectile ${formatDistance(measurement.spatialFeet)}`);
-      const within = measurement && source.kind !== "object" && !source.out_of_combat
+      if (measurement) drawRuler(ctx, measurement, view, `${legacy ? "Projectile" : "Geometry"} ${formatDistance(measurement.spatialFeet)}`);
+      const within = legacy && measurement && source.kind !== "object" && !source.out_of_combat
         ? rangeIsWithinReach(source, measurement, arena) : null;
       this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true, sight?.label);
     } else if (legacy) {
@@ -411,7 +412,7 @@ export class Board {
           : placeAxis(target.x, dx / view.unit, target.footprint.w, view.columns, true, this.snap.token);
         const absolute_z_ft = dy === 0 ? target.absolute_z_ft
           : this.sideElevation(target.absolute_z_ft - dy / view.unit * scale, this.snap.token);
-        const support = x === target.x && absolute_z_ft === target.absolute_z_ft ? target.support
+        const support = !usesPathfinder(this.state) || x === target.x && absolute_z_ft === target.absolute_z_ft ? target.support
           : sideSupport({...target, x, absolute_z_ft}, this.state.terrain);
         pointer.position = {x, y: target.y, absolute_z_ft, support};
       }

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria terrain, water and physical geometry
+
+- Native visual terrain categories, DM-defined movement/visibility/cover/hazard properties, surface/bed depth, immersion support and side-view water volumes.
+- Geometric distance preview and scoped bridge measurement; body gap/overlap unknown when height is absent. No reach ruling, movement expenditure or new combat mechanics.
+
 ## Unreleased — Ruleset foundation
 
 - New explicitly tagged Pathfinder/Mystaria encounter types, independent new encounter creation and dedicated Mystaria launcher.

@@ -1,11 +1,12 @@
 import {drawMapConditions} from "./conditions.js";
 import {drawHealthBar} from "./player-labels.js";
+import {terrainColors, isWater} from "./geometry.js";
 
 const clamp = (value, minimum, maximum) => Math.min(maximum, Math.max(minimum, value));
 
 export function regionColor(region) {
   const tacticalColors = {difficult: "#c39e5d", hazard: "#dc7676", wall: "#8697a6", obstacle: "#9c87b8"};
-  return region.color ?? tacticalColors[region.tactical] ?? (region.elevation_ft < 0 ? "#b67d4e" : "#42a79e");
+  return region.color ?? terrainColors[region.terrain_properties?.category] ?? tacticalColors[region.tactical] ?? (region.elevation_ft < 0 ? "#b67d4e" : "#42a79e");
 }
 
 export function drawPortrait(ctx, image, crop, x, y, width, height) {
@@ -60,7 +61,7 @@ export function renderBoard(ctx, state, view, {
     ctx.lineWidth = region.id === selectedTerrain ? 2 : 1;
     ctx.stroke();
     if (w >= 44 && h >= 25) {
-      const label = `${region.elevation_ft} ft`;
+      const label = isWater(region) ? `Water · ${region.terrain_properties.water_depth_ft ?? "?"} ft deep` : `${region.elevation_ft} ft`;
       if (circle) drawLabel(ctx, label, x + w / 2, y + h / 2 - 8 * labelScale, "center", w - 10, width, labelScale);
       else drawLabel(ctx, label, x + 5, y + 6, "left", w - 10, width, labelScale);
     }

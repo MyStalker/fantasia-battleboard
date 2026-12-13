@@ -17,7 +17,12 @@ test("legacy and tagged Pathfinder retain their tools; Mystaria/unknown never fa
     assert.deepEqual(tokenSharingFields(state, ["hp", "ac", "portrait"]), ["hp", "portrait"]);
     const board = {state};
     assert.equal(Board.prototype.setMeasureMode.call(board, "ruler"), false);
-    assert.equal(Board.prototype.setMeasureMode.call(board, "range"), false);
+    if (state !== mystaria) assert.equal(Board.prototype.setMeasureMode.call(board, "range"), false);
+    else {
+      const geometryBoard = {state, canvas: {classList: {toggle: () => {}}}, clearRuler: () => {}};
+      assert.equal(Board.prototype.setMeasureMode.call(geometryBoard, "range"), true);
+      assert.equal(geometryBoard.measureMode, "range");
+    }
     assert.equal(Board.prototype.setMeasureMode.call(board, "burst"), false);
     assert.deepEqual(Board.prototype.effectsForView.call(board), []);
     // Calling the guarded paths never invokes the legacy canvas/tactical methods.

@@ -52,7 +52,7 @@ fail closed. No operation can switch an existing encounter.
 
 Mystaria manual mode accepts shared positions (corrections, not charged
 movement), ordinary Health, notes, manual condition labels, entered initiative
-and shared artwork/terrain. PF1e movement costs, AC/reach, attack resolution,
+and shared artwork/terrain. Mystaria geometry-only range and DM-defined terrain properties/water are available (see [terrain design](../TERRAIN_SYSTEM.md)). PF1e movement costs, AC/reach, attack resolution,
 timed status/effect templates and automatic PF turns reject. The dedicated
 ruleset adapter will expand in later stages. Legacy PF state specification below
 continues to apply without changed calculations.

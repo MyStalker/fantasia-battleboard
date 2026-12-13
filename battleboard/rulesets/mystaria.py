@@ -7,7 +7,7 @@ No Pathfinder tactics or combat arithmetic is authorized in this adapter.
 ID = "mystaria"
 VERSION = "hpd20-2026-12-12-c8"
 LABEL = "Mystaria"
-CAPABILITIES = frozenset()
+CAPABILITIES = frozenset({"manual_geometry", "terrain_properties", "water_depth"})
 
 
 def movement_record(before, token, state):
@@ -22,7 +22,8 @@ def _unavailable():
 
 
 def measure_range(source, target, state):
-    return _unavailable()
+    from ..geometry import measure_body_geometry
+    return measure_body_geometry(source, target, state["arena"])
 
 
 def burst_preview(state, arguments):

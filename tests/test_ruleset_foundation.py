@@ -91,8 +91,10 @@ class RulesetFoundationTests(unittest.TestCase):
             with self.subTest(op=operation), self.assertRaises(schema.ValidationError):
                 command(engine, operation)
             self.assertEqual(before, engine.snapshot())
-        with self.assertRaises(schema.ValidationError):
-            MoveBridge(engine).measure_range("hero", "enemy")
+        distance = MoveBridge(engine).measure_range("hero", "enemy")
+        self.assertEqual("geometric_only", distance["measurement"])
+        self.assertNotIn("projectile_ft", distance)
+        self.assertIsNone(distance["legal_reach"])
         with self.assertRaises(schema.ValidationError):
             engine.preview_effect({"token_id": "hero", "radius_ft": 5})
         with tempfile.TemporaryDirectory() as temp:

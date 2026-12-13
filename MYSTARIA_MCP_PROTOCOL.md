@@ -1,6 +1,15 @@
 # Proposed Mystaria MCP and DM sequence protocol
 
 Existing authenticated bridge bound to an encounter and namespace remains.
+
+Stage 2a: for tagged Mystaria boards, `measure_range` now returns
+`measurement: geometric_only`, horizontal center/base 3D distances, signed
+elevation, horizontal footprint gap, optional body gap and overlap. Unknown
+height means null volume geometry; legal reach and movement cost are always
+null until sourced. `read_board` exposes tagged capabilities and actual height
+and support (where known). `read_dm_state` includes full terrain properties.
+Existing PF response shape unchanged. This source is not deployed to the
+Windows adapter yet.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only
