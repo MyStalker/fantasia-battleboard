@@ -1,0 +1,47 @@
+# Proposed terrain and 3D design
+
+Preserve X/Y grid-square centers, absolute Z feet, footprint W/D and body height.
+Shared geometry uses world feet; do not move tokens when artwork, pan or zoom
+changes. Terrain regions and sparse painted tiles coexist. An editable region
+has stable ID, horizontal shape/mask, surface elevations, vertical solid interval
+or fluid interval, traversal/visibility/line-of-effect/cover properties, required
+movement modes, optional hazard reference, independent DM/player visibility.
+Layers can overlap: ground, raised platform, water surface/bed, transient clouds
+and walls. Define explicit precedence per property; never use highest elevation
+alone to determine support. Solid collision uses body volume, not XY overlap.
+Smoke, darkness and water are not automatically solid. Separate terrain
+(persistent) from timed/attached effects (source, clocks, affected tiles/volumes).
+
+Editor categories proposed by Stalker: ordinary, stone, dirt, sand, grass, mud,
+shallow/deep water, ice, lava, rubble, vegetation, smoke, darkness, walls, pits,
+cliffs, platforms, bridges, stairs, doors, hazardous surfaces. Starting palette
+is visual and properties are DM-configurable, not rule presets until qualified.
+Brush, erase, flood fill, selection/inspect, bulk reversible batch; map opacity,
+pattern and color controls ensure artwork remains readable. Obstruction, movement
+cost, hazards and cover independently configured. Secret terrain excluded from
+player projection and movement/targeting overlays if they would leak it.
+
+Water: store bed and surface depths by tile/region, distinct support or immersion
+state (ground, supported platform, water surface, swimming, submerged, air).
+Validate actual body vertical interval, not just token base. Same XY is allowed
+when vertical volumes do not collide. Side view/slice selector displays selected
+vertical layer. Manually annotate breath remaining, aquatic capability, unknown
+penalties and environmental consequences. Separate geometric horizontal/vertical/
+3D distances from rule-specific reach and movement costs.
+
+Path preview: ordered waypoints/modes, costs by segment, actual footprint
+clearance, obstacles, transitions and controlled tiles, remaining allowance,
+unresolved rule/reaction boundaries, manual correction vs spent movement vs
+forced displacement/teleportation. A paid move uses approved action/movement
+budget and revalidates against current revision. Manual corrections do not spend
+allowance. Double Dash ignores first qualifying retreat tile only; no bypass
+of solid/body/wall or binding constraints. Do not finalize diagonal/step or
+swim/climb policies from PF or simulation. Suggested design question: continuous
+Euclidean measurement vs grid-based distances; until ruled, show geometric
+distances and accept DM-adjudicated expenditure explicitly.
+
+Test synthetic layered platform over deep water, flyer over same XY, actual
+submerged obstacle and footprint overlap; movement across mixed terrain,
+disjoint higher layers, stair/door toggles, no secret overlays; line/cone/circle/
+rectangle/custom volume and moving zones; smoke distinct tiles and endpoints.
+No automatic new terrain consequences without ruling.

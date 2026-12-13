@@ -1,5 +1,27 @@
 # Development Handoff
 
+## Current checkpoint — Battleboard 2.0 (December 13, 2026)
+
+The technical audit has been completed against main `e5e547e` plus pinned
+current Codex, Combat Lab and campaign snapshots. See
+[MYSTARIA_INTEGRATION.md](MYSTARIA_INTEGRATION.md) for evidence, proposed interface,
+architecture and risks; [ROADMAP.md](ROADMAP.md) for the active development
+queue. Unmodified baseline: 86 Python and 31 Node JS tests passed on Linux.
+No user data or live boards changed, and no Windows deployment verified.
+
+**Next:** Stage 0a player-export privacy patch, then Stage 1 PF-preserving
+ruleset boundary and migration on synthetic copies. The existing browser and
+recap exports embed tactical metadata that includes DM-only fields; old exported
+PNGs and recap ZIPs are DM-private. Chat snapshot has a separate no-backup
+path. Preserve local/manual flow and explicit private recovery.
+Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
+No unapproved formulas or saved sheet migration. Resolve movement measurement,
+resource routing edge cases and other source gaps as mapped in
+[MYSTARIA_RULES_MAPPING.md](MYSTARIA_RULES_MAPPING.md).
+Follow README PR review/backup/merge policy and keep this single checkpoint current.
+
+## Historical implementation checkpoint (November 12, 2026)
+
 **Checked:** November 12, 2026 (America/Chicago)  
 **Repository:** https://github.com/MyStalker/fantasia-battleboard (private)  
 **Foundation:** PRs [#1](https://github.com/MyStalker/fantasia-battleboard/pull/1) and [#2](https://github.com/MyStalker/fantasia-battleboard/pull/2) merged.  

@@ -12,9 +12,31 @@
 | 5. Tactics | Movement, range, reach, and burst templates implemented | Movement/range/reach/AoE, PF1e diagonals, 3D side view, initiative and durations | Pathfinder fixtures and edge-case tests |
 | 6. Hardening | Windows startup and recovery checks in place | Undo/recovery refinement, usability, documentation, regression suite | Release checklist and rollback test |
 
-## Recommended next development step
+## Battleboard 2.0 — current development queue
 
-Tactical tools and [token and player-map polish](docs/MANUAL_EDITOR.md#share-a-player-map) are in place. Portable encounter bundles, PNG recovery, and direct file imports are implemented. The [Windows setup and release checks](docs/WINDOWS_RELEASE.md) cover startup, persistence, and rollback.
+The milestones above retain their existing Pathfinder history. Mystaria is the
+primary target for new development; PF1e remains fully supported. The
+[Stage 0 audit](MYSTARIA_INTEGRATION.md) and [source map](MYSTARIA_RULES_MAPPING.md)
+identify the baseline, source versions and gaps. The following stages extend,
+not replace, the existing milestones.
+
+| Stage | Status | Deliverable / acceptance gate |
+| --- | --- | --- |
+| 0 — technical audit | Audit complete; architecture proposed | Four pinned main snapshots, 86 Python + 31 JS baseline pass; architecture, migration, mockup, rule-source and MCP boundaries documented. |
+| 0a — export privacy | Next / release-blocking | Remove private data from ordinary player PNG and recap frames, maintain explicit private recovery route, verify raw chunks and recovery tests; legacy exported files stay private. |
+| 1 — shared engine and rulesets | Planned | PF behavior unchanged; versioned registry, explicit creation ruleset, migration on copies with verified backup; unknown rulesets reject; round-trip legacy saves, undo, presets, imports and bridge. |
+| 2 — battlefield and movement | Planned | Configurable terrain, water/elevation volumes, path previews, Dash/Double Dash/source-qualified policy; positional correction vs paid movement; diagonal/3D movement ruling; synthetic geometry tests. |
+| 3 — combatant resources | Planned | Manual native inspector, independent health/Shimmer/personal and equipment MP, known/unknown stats, per-resource visibility; save/undo and export privacy. |
+| 4 — combat mechanics | Planned | Two actions and offensive commitment, initiative, approved d20/mitigation/critical, Shimmer and buildup, pressure/conditions, manual overrides; golden canon fixtures and atomic event receipts. |
+| 5 — tactical effects | Planned | Prepared defense/interrupts, legal targeting and zones, smoke and cover, water/environment/hazards, status exceptions; geometry and event-order tests. |
+| 6 — AI integration | Planned | Ruleset-aware MCP reads/preview/sequence, revision and idempotency, PC agency stops, durable event cursor and handoff; campaign isolation and hosted synthetic smoke. |
+| 7 — character integration and polish | Planned | Reviewed import, redesigned collapsible interface, Windows offline runs, full synthetic Mystaria and PF encounters, performance and release/rollback check. |
+
+Every phase must deliver usable manual operation, independently testable changes,
+no speculative mechanics, no live save mutation for tests, and a reviewed PR
+with fixed backup branches. The initial safety patch must not change game rules
+or on-disk formats. Stage 1 must not expose a misleadingly playable ruleset
+until the necessary guards and manual controls are present.
 
 ## Branch and merge policy
 

@@ -1,0 +1,54 @@
+# Proposed Mystaria MCP and DM sequence protocol
+
+Existing authenticated bridge bound to an encounter and namespace remains.
+MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
+Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
+range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only
+schema inspection; no claim that native Windows integration is deployed.
+Preserve all existing Portia behavior, receipts and auth; no shared global active
+board or arbitrary path/file operations. Bridge identity must match campaign,
+encounter ID, ruleset/version, revision; reject mismatches before mutation.
+
+Read capabilities: compact revision, IDs, resources/unknowns, available actions,
+active actor, pending reactions, terrain/volumes, rule version. Read private
+inspector only for DM. Range, path, LOS/LOE/AoE preview returns breakdown,
+affected IDs, unresolved rulings and current revision. Player PNG through strictly
+sanitized projection only. Legacy PF-shaped attack must refuse Mystaria states.
+Manual DM outcomes accepted through explicitly typed, revisioned commands.
+
+Proposed sequence envelope: preview request with encounter/campaign/ruleset,
+base revision, bounded ordered NPC plan (actor IDs, actions, intended targets,
+movement path/commitment, allowed branches and stopping predicates), plus
+no-RNG checks. Return plan ID/content digest, preview findings and unresolved
+choices. DM approves exact proposal incl explicitly specified fallbacks.
+Execution references digest, expected revision, distinct UUID per committed turn,
+scope and approval record. Recheck per-turn state/targets, actor eligibility,
+costs, reactions, triggers, environmental consequences and approved fallback.
+Do not skip turn order. Pause at next PC decision, unapproved reaction, plan
+invalidation, unresolved ruling or significant change. No PC voluntary
+actions/resource choices. No reapproval for routine operations already covered.
+Turn transaction atomic, sequence resumable with committed cursor rather than
+all-or-nothing across independent turns; exact retry returns prior receipt, stale
+or different payload rejected, no reroll, no duplicate damage. Do not claim
+approval solely from a caller flag unsupported by trusted DM workflow. Store
+receipt + rolls + effects + cursor in same durable mechanical transaction; current
+separate roll log and bounded revision history require strengthening.
+
+Append encounter-scoped monotonic mechanical event IDs; include action intent,
+actual rolls, rule/source/override, conditions, resource deltas, actor/target,
+revisions, visibility. Undo records compensating events and reconciles pending
+handoff; never silently erases adjudicated history. Persist handoff at next
+player decision, valid encounter/revision and exclusive start/inclusive end
+cursor, preceding confirmed handoff ID, outcome and pending rulings. Use stable
+handoff ID for retries, publish one consolidated report rather than repeated
+turn summaries; filter player-facing secrets. Fantasia campaign protocol at
+[campaign main snapshot](https://github.com/MyStalker/fantasia-campaign/blob/cde2957fc4b329fc645dbd6ffd1cf40c0aedf781/BATTLEBOARD_PROTOCOL.md)
+retains its existing Pending/Drafted/Confirmed workflow. Mystaria handoff target
+requires campaign-specific mapping; do not write Slate events into Fantasia.
+Update DM-approved campaign docs only when relevant and authorized.
+
+Acceptance: synthetic dual-namespace auth/isolation, same-revision duplicate and
+stale tests, preview no state/roll mutation, sequence pauses at PC reaction and
+invalidated fallback, cross-campaign/encounter rejection, crash after roll/commit
+retry, stable ordered handoff event coverage, no private metadata in player PNG.
+Windows connected smoke on disposable scenarios required before deployment.
