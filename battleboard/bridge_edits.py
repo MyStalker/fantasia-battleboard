@@ -5,6 +5,7 @@ from copy import deepcopy
 from . import schema
 from .operations import apply_operation, require_record
 from .player_view import is_public
+from .rulesets import LEGACY_RULESET
 
 
 VISIBILITY_FIELDS = ("token", "name", "portrait", "hp", "ac", "altitude")
@@ -20,15 +21,18 @@ MAX_EDITS = 24
 def token_view(state, token):
     portrait_id = token.get("portrait_asset_id")
     kind = token.get("kind", "character")
+    legacy = schema.ruleset_for(state).ID == LEGACY_RULESET
+    stat_fields = STAT_FIELDS if legacy else STAT_FIELDS - {"ac"}
+    visibility_fields = VISIBILITY_FIELDS if legacy else tuple(field for field in VISIBILITY_FIELDS if field != "ac")
     return {
         **{field: token[field] for field in ("id", "name", "x", "y", "footprint")},
         "kind": kind,
         "out_of_combat": token.get("out_of_combat", False),
-        **({field: token.get(field) for field in STAT_FIELDS} if kind == "character" else {}),
+        **({field: token.get(field) for field in stat_fields} if kind == "character" else {}),
         **({"hide_name": token.get("hide_name", False)} if kind == "object" else {}),
         "portrait_asset_id": portrait_id,
         "portrait_crop": token.get("portrait_crop"),
-        "visibility": {field: token.get("visibility", {}).get(field) for field in VISIBILITY_FIELDS
+        "visibility": {field: token.get("visibility", {}).get(field) for field in visibility_fields
                        if kind == "character" or field not in STAT_VISIBILITY},
         "player_portrait": bool(portrait_id and is_public(token, "token") and is_public(token, "portrait")
                                 and is_public(state["assets"].get(portrait_id, {}), "asset")),
@@ -122,6 +126,7 @@ def compile_edits(state, edits, staged):
     if not edits:
         raise schema.ValidationError("operations: expected at least one token edit")
     candidate = deepcopy(state)
+    legacy = schema.ruleset_for(state).ID == LEGACY_RULESET
     commands = []
 
     def emit(operation):
@@ -139,7 +144,7 @@ def compile_edits(state, edits, staged):
             token = {
                 **{field: fields[field] for field in required},
                 "absolute_z_ft": 0, "support": "ground", "footprint": {"w": 1, "h": 1},
-                "visibility": dict.fromkeys(VISIBILITY_FIELDS, "player"),
+                "visibility": dict.fromkeys((field for field in VISIBILITY_FIELDS if legacy or field != "ac"), "player"),
             }
             changes = {field: value for field, value in fields.items() if field not in required}
             asset = apply_token_fields(token, changes, candidate, staged, path)
@@ -161,6 +166,8 @@ def compile_edits(state, edits, staged):
             schema.fields(changes, f"{path}.changes", set(), EDIT_FIELDS | {"hp_delta"})
             changes = dict(changes)
             if "hp_delta" in changes:
+                if not legacy:
+                    raise schema.ValidationError("Mystaria: record a DM-adjudicated final Health value; damage routing is not implemented")
                 delta = changes.pop("hp_delta")
                 schema.integer(delta, f"{path}.hp_delta", -2_000_000, 2_000_000)
                 hp = token.get("hp")

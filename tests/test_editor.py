@@ -89,6 +89,23 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(404, self.request("GET", "/api/art?id=" + asset_id)[0])
         return asset_id, {"type": "put_asset", "asset_id": asset_id, "asset": result["asset"]}
 
+    def test_new_ruleset_encounters_are_separate_and_default_to_mystaria(self):
+        original = self.server.engine.snapshot()
+        self.assertEqual(403, self.json_request("POST", "/api/new-encounter", {}, headers={})[0])
+        for selection, expected in (({}, "mystaria"), ({"ruleset": "pf1e"}, "pf1e")):
+            code, result = self.json_request("POST", "/api/new-encounter", selection)
+            self.assertEqual(201, code, result)
+            self.assertEqual(expected, result["ruleset"]["id"])
+            self.assertNotEqual(original["encounter_id"], result["encounter_id"])
+            code, opened = self.json_request("GET", result["url"] + "api/state")
+            self.assertEqual(200, code)
+            self.assertEqual(result["ruleset"], opened["state"]["ruleset"])
+            self.assertFalse(opened["bridge_enabled"])
+            self.assertEqual(original, self.server.engine.snapshot())
+        for invalid in ({"ruleset": "other"}, {"ruleset": None}, {"width_squares": 0}):
+            self.assertEqual(422, self.json_request("POST", "/api/new-encounter", invalid)[0])
+        self.assertEqual(original, self.server.engine.snapshot())
+
     def test_file_imports_token_and_portable_encounter_with_artwork(self):
         from zipfile import ZipFile
         from io import BytesIO

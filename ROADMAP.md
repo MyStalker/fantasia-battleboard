@@ -23,8 +23,8 @@ not replace, the existing milestones.
 | Stage | Status | Deliverable / acceptance gate |
 | --- | --- | --- |
 | 0 — technical audit | Audit complete; architecture proposed | Four pinned main snapshots, 86 Python + 31 JS baseline pass; architecture, migration, mockup, rule-source and MCP boundaries documented. |
-| 0a — export privacy | Next / release-blocking | Remove private data from ordinary player PNG and recap frames, maintain explicit private recovery route, verify raw chunks and recovery tests; legacy exported files stay private. |
-| 1 — shared engine and rulesets | Planned | PF behavior unchanged; versioned registry, explicit creation ruleset, migration on copies with verified backup; unknown rulesets reject; round-trip legacy saves, undo, presets, imports and bridge. |
+| 0a — export privacy | Deferred by author; PR #50 open | Remove private data from ordinary player PNG and recap frames, maintain explicit private recovery route, verify raw chunks and recovery tests; legacy exported files stay private. |
+| 1 — shared engine and rulesets | Foundation implemented and locally tested; Windows smoke pending | PF behavior unchanged; versioned registry, explicit creation ruleset, migration on copies with verified backup; unknown rulesets reject; round-trip legacy saves, undo, presets, imports and bridge. |
 | 2 — battlefield and movement | Planned | Configurable terrain, water/elevation volumes, path previews, Dash/Double Dash/source-qualified policy; positional correction vs paid movement; diagonal/3D movement ruling; synthetic geometry tests. |
 | 3 — combatant resources | Planned | Manual native inspector, independent health/Shimmer/personal and equipment MP, known/unknown stats, per-resource visibility; save/undo and export privacy. |
 | 4 — combat mechanics | Planned | Two actions and offensive commitment, initiative, approved d20/mitigation/critical, Shimmer and buildup, pressure/conditions, manual overrides; golden canon fixtures and atomic event receipts. |
@@ -34,9 +34,12 @@ not replace, the existing milestones.
 
 Every phase must deliver usable manual operation, independently testable changes,
 no speculative mechanics, no live save mutation for tests, and a reviewed PR
-with fixed backup branches. The initial safety patch must not change game rules
-or on-disk formats. Stage 1 must not expose a misleadingly playable ruleset
-until the necessary guards and manual controls are present.
+with fixed backup branches. The author deferred Stage 0a so development can proceed without changing
+player export filtering. PR #50 remains separate, not deployed. Stage 1 uses
+an explicit manual-board mode with Pathfinder calculations disabled; mechanics
+are implemented in subsequent stages. Legacy v1 stays exactly PF1e; new v2
+records have immutable ruleset identity. No live save migration. See
+[RULESET_ARCHITECTURE.md](RULESET_ARCHITECTURE.md).
 
 ## Branch and merge policy
 

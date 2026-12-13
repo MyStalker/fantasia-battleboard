@@ -1,4 +1,5 @@
 import {renderBoard} from "./renderer.js";
+import {usesPathfinder} from "./rulesets.js";
 import {drawMeasurementLabel, drawRuler, formatDistance, measurePath, rulerPoint} from "./ruler.js";
 import {DEFAULT_REACH_FT, drawReach, measureRange, rangeIsWithinReach} from "./reach.js";
 import {burstOrigin, drawBurst, touchesBurst} from "./effects.js";
@@ -124,6 +125,7 @@ export class Board {
   }
 
   setMeasureMode(mode) {
+    if (mode && !usesPathfinder(this.state)) return false;
     if (this.pointer && this.pointer.kind !== "ruler") return false;
     this.measureMode = mode;
     this.rangeTokens = [];
@@ -133,6 +135,7 @@ export class Board {
   }
 
   effectsForView(view) {
+    if (!usesPathfinder(this.state)) return [];
     const settings = this.effectOptions;
     const effects = (this.state.effects ?? []).map((effect) =>
       ({...(effect.id === settings?.id ? {x: effect.x, y: effect.y, ...settings} : effect),
@@ -196,11 +199,12 @@ export class Board {
     const ctx = this.context;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const arena = this.state.arena;
+    const legacy = usesPathfinder(this.state);
     if (this.side) {
       const tokens = this.orderedTokens().map((token) => ({...token, ...this.dragPosition("token", token.id)}));
       const hovering = this.hoverPoint && !this.pointer && !this.measureMode ? this.sideTarget(this.hoverPoint, view).target : null;
       const source = tokens.find(({id}) => id === (this.pointer?.kind === "token" ? this.pointer.target.id : hovering?.id));
-      const reach = source && source.kind !== "object" && !source.out_of_combat ? source : null;
+      const reach = legacy && source && source.kind !== "object" && !source.out_of_combat ? source : null;
       const effects = this.effectsForView(view);
       const reachable = new Set(), highlighted = new Set();
       for (const token of tokens) {
@@ -218,10 +222,10 @@ export class Board {
     const hovered = this.hoverPoint && !this.pointer && this.measureMode !== "ruler" && this.measureMode !== "burst"
       ? this.tokenAt(this.hoverPoint, view) : null;
     this.hoveredToken = hovered?.id ?? null;
-    const reachToken = !this.pointer ? source ?? hovered : null;
+    const reachToken = legacy && !this.pointer ? source ?? hovered : null;
     const showReach = reachToken && reachToken.kind !== "object" && !reachToken.out_of_combat;
-    const measurement = target ? measureRange(source, target, arena) : null;
-    const sight = target ? sightStatus(source, target, this.state.terrain, arena.feet_per_square) : null;
+    const measurement = legacy && target ? measureRange(source, target, arena) : null;
+    const sight = legacy && target ? sightStatus(source, target, this.state.terrain, arena.feet_per_square) : null;
     const reachElevation = measurement?.elevationFeet ?? 0;
     const reachableTokens = new Set();
     if (showReach) {
@@ -263,13 +267,13 @@ export class Board {
       const altitude = formatDistance((target ?? reachToken).absolute_z_ft ?? 0);
       drawMeasurementLabel(ctx, `${distance} reach at ${altitude}`, position, view, "#8ce2c3");
     }
-    if (this.measureMode === "range") {
+    if (legacy && this.measureMode === "range") {
       if (sight) drawSight(ctx, sight, view);
       if (measurement) drawRuler(ctx, measurement, view, `Projectile ${formatDistance(measurement.spatialFeet)}`);
       const within = measurement && source.kind !== "object" && !source.out_of_combat
         ? rangeIsWithinReach(source, measurement, arena) : null;
       this.rangeMeasured(measurement, within, Boolean(source), source?.out_of_combat === true, sight?.label);
-    } else {
+    } else if (legacy) {
       const measurement = measurePath(this.ruler, arena.feet_per_square);
       drawRuler(ctx, measurement, view);
       this.measured(measurement, this.ruler.length > 0);
@@ -281,12 +285,12 @@ export class Board {
     const pointer = this.pointer;
     if (pointer?.kind !== "token" || !pointer.position || pointer.target.kind === "object") return;
     const {target, position} = pointer;
-    const cost = dragMovement(target, position, this.state);
+    const cost = usesPathfinder(this.state) ? dragMovement(target, position, this.state) : null;
     const x = view.left + position.x * view.unit;
     const y = this.side
       ? view.top + (view.upper - position.absolute_z_ft) / this.state.arena.feet_per_square * view.unit
       : view.top + position.y * view.unit;
-    drawMeasurementLabel(this.context, movementText(cost), {x, y}, view);
+    drawMeasurementLabel(this.context, cost ? movementText(cost) : "Position correction", {x, y}, view);
   }
 
   orderedTokens() {

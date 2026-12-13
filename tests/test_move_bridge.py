@@ -14,6 +14,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 from battleboard.editor import BridgeServer, EditorServer, demo_encounter
+from battleboard.schema import new_encounter
 from battleboard.dice import roll
 from battleboard.engine import EncounterEngine
 from battleboard.images import Artwork
@@ -52,6 +53,38 @@ class MoveBridgeTests(unittest.TestCase):
             "request_id": str(uuid4()), "encounter_id": self.state["encounter_id"],
             "expected_revision": 0, "token_id": "wyvern", "position": {"x": 12.5, "y": 9.5},
         }
+
+    def test_mystaria_bridge_rejects_pf_attack_and_turn_without_rolling(self):
+        path = self.path.with_name("synthetic-mystaria.json")
+        mystaria = EncounterEngine.create(path, new_encounter(18, 13, ruleset="mystaria"))
+        key = open_bridge_key(path.with_name("mystaria.bridge-key"))
+        server = self.serve(BridgeServer(0, MoveBridge(mystaria), key, path))
+        auth = {"Authorization": "Bearer " + key}
+        state = mystaria.snapshot()
+        identity = state["encounter_id"]
+        remote = RemoteBridge(server.server_port, key, identity)
+        board = remote.call("read_board", {})
+        self.assertEqual("mystaria", board["ruleset"]["id"])
+        self.assertTrue(board["ruleset"]["manual_only"])
+        arguments = {"attack_bonus": 10, "ac": 15,
+                     "damage": [{"formula": "1d6", "type": "slashing", "multiplied_on_crit": True}]}
+        code, result = self.call(server, "POST", "/bridge/dice/attack", auth, {
+            "encounter_id": identity, "request_id": str(uuid4()), "arguments": arguments,
+        })
+        self.assertEqual(422, code, result)
+        code, result = self.call(server, "POST", "/bridge/dm/turn", auth, {
+            "encounter_id": identity, "arguments": {"actor_token_id": "hero", "operations": [],
+                "request_id": str(uuid4()), "expected_revision": 0, "advance": True, "dm_confirmed": True},
+        })
+        self.assertEqual(422, code, result)
+        self.assertFalse(path.with_name(path.name + ".dice.sqlite3").exists())
+        self.assertEqual(state, mystaria.snapshot())
+        self.assertEqual(self.state, self.engine.snapshot())
+        code, result = self.call(server, "POST", "/bridge/dice", auth, {
+            "encounter_id": identity, "request_id": str(uuid4()), "arguments": {"rolls": [{"formula": "1d20"}]},
+        })
+        self.assertEqual(200, code, result)
+        self.assertEqual(1, len(result["result"]["rolls"]))
 
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Ruleset foundation
+
+- New explicitly tagged Pathfinder/Mystaria encounter types, independent new encounter creation and dedicated Mystaria launcher.
+- Original v1 Pathfinder state and mechanics remain compatible. Mystaria manual boards reject Pathfinder automation; resource and tactical rule work follows.
+- Metadata-only migration candidate preparation preserves old history; no automatic live migration.
+
 ## Unreleased - Reusable scenes and effect previews
 
 - Browse, export and import named token and encounter presets with artwork.

@@ -175,12 +175,12 @@ class RollLog:
         except sqlite3.Error as error:
             raise SaveError("The dice receipt could not be read.") from error
 
-    def record(self, kind, body, source, draw=secrets.randbelow, *, context=None):
+    def record(self, kind, body, source, draw=secrets.randbelow, *, context=None, attack_resolver=None):
         schema.fields(body, "dice request", {"request_id", "arguments"})
         request_id = body["request_id"]
         schema.encounter_id(request_id, "request_id")
         payload = json.dumps([kind, body["arguments"]] + ([context] if context else []), sort_keys=True)
-        resolver = resolve_attack if kind == "attack" else roll_batch
+        resolver = (attack_resolver or resolve_attack) if kind == "attack" else roll_batch
         try:
             with closing(self.connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")

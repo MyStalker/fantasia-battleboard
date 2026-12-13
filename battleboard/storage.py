@@ -50,7 +50,8 @@ def validate_session(session):
     for stack in ("undo", "redo"):
         for index, snapshot in schema.items(session[stack], stack, UNDO_LIMIT):
             schema.validate_state(snapshot)
-            if snapshot["encounter_id"] != state["encounter_id"] or snapshot["revision"] >= state["revision"]:
+            if (snapshot["encounter_id"] != state["encounter_id"] or snapshot["revision"] >= state["revision"]
+                    or snapshot["schema_version"] != state["schema_version"] or not schema.same_ruleset(snapshot, state)):
                 raise schema.ValidationError(f"{stack}[{index}]: invalid snapshot identity or revision")
 
     last = 0
@@ -69,6 +70,8 @@ def validate_session(session):
             schema.validate_state(entry["state"])
             if (type(entry["closes_round"]) is not bool or
                     entry["state"]["encounter_id"] != state["encounter_id"] or
+                    entry["state"]["schema_version"] != state["schema_version"] or
+                    not schema.same_ruleset(entry["state"], state) or
                     entry["state"]["revision"] >= number):
                 raise schema.ValidationError("recap: invalid turn snapshot")
     cursors = session.get("recap_cursors", {})

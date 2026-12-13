@@ -40,6 +40,23 @@ engine.submit({
 
 Create the ignored `local-data` directory before running the example.
 
+## Version 2 ruleset identity
+
+New explicitly selected encounters use `schema_version: 2` and required
+`ruleset: {id, version}` as described in [ruleset architecture](../RULESET_ARCHITECTURE.md).
+`new_encounter(..., ruleset="pf1e")` or `ruleset="mystaria"` creates v2;
+omitting the keyword preserves legacy v1 programmatic compatibility. Version 1
+saves are implicitly PF1e and are not rewritten to version 2. All current/history
+snapshots must have the same version and ruleset. Unsupported ruleset versions
+fail closed. No operation can switch an existing encounter.
+
+Mystaria manual mode accepts shared positions (corrections, not charged
+movement), ordinary Health, notes, manual condition labels, entered initiative
+and shared artwork/terrain. PF1e movement costs, AC/reach, attack resolution,
+timed status/effect templates and automatic PF turns reject. The dedicated
+ruleset adapter will expand in later stages. Legacy PF state specification below
+continues to apply without changed calculations.
+
 ## Version 1 state
 
 | Field | Contract |

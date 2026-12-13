@@ -4,7 +4,6 @@ from copy import deepcopy
 
 from . import schema
 from .schema import ValidationError
-from .tactics import movement_record
 
 
 MAX_OPERATIONS = 100
@@ -70,6 +69,11 @@ def apply_operation(state, operation, path):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
+    rule = schema.ruleset_for(state)
+    if kind in ("put_effect", "remove_effect"):
+        schema.require_capability(state, "pf1e_effects")
+    if kind == "adjust_hp":
+        schema.require_capability(state, "pf1e_attack")
     arena = state["arena"]
     tokens = state["tokens"]
     terrain = state["terrain"]
@@ -91,13 +95,14 @@ def apply_operation(state, operation, path):
             if "footprint" in position:
                 token["footprint"] = position["footprint"]
             schema.validate_token(token, f"{path}.position", arena, None)
-            movement = movement_record(before, token, state)
+            movement = rule.movement_record(before, token, state)
             if movement:
                 state["movement"] = (state.get("movement", []) + [movement])[-64:]
         case "add_token":
             schema.fields(operation, path, {"type", "token"})
             token = operation["token"]
             schema.validate_token(token, f"{path}.token", arena, None)
+            schema.validate_ruleset_token(token, f"{path}.token", rule)
             if find_record(tokens, token["id"]) is not None:
                 raise ValidationError(f"{path}.token.id: duplicate token ID")
             tokens.append(token)
@@ -144,6 +149,7 @@ def apply_operation(state, operation, path):
             was_public = token.get("visibility", {}).get("hp") == "player" and token.get("visibility", {}).get("token") == "player"
             token.update(properties)
             schema.validate_token(token, f"{path}.properties", arena, None)
+            schema.validate_ruleset_token(token, f"{path}.properties", rule)
             if properties.get("player_character"):
                 for other in tokens:
                     if other is not token and other.get("player_character"):

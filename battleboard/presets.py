@@ -105,7 +105,8 @@ class Presets:
         if kind == "token":
             token = deepcopy(require_record(source["tokens"], token_id, "token", "token_id"))
             state = schema.new_encounter(source["arena"]["width_squares"], source["arena"]["height_squares"],
-                                         feet_per_square=source["arena"]["feet_per_square"])
+                                         feet_per_square=source["arena"]["feet_per_square"],
+                                         ruleset=schema.ruleset_for(source).ID if "ruleset" in source else None)
             state["tokens"] = [token]
             portrait = token.get("portrait_asset_id")
             if portrait:
@@ -174,6 +175,8 @@ class Presets:
 
         schema.fields(arguments, "token placement", {"expected_revision"}, {"x", "y", "z_ft"})
         current = engine.snapshot()
+        if not schema.same_ruleset(current, saved):
+            raise schema.ValidationError("Token preset belongs to a different ruleset; review and recreate it manually")
         expected = arguments["expected_revision"]
         schema.revision(expected, "expected_revision")
         if current["revision"] != expected:

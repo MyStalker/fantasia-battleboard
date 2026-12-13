@@ -11,7 +11,7 @@ const covered = (rows, x, y) => rows.some((row) => row.y === y && row.left <= x 
 test("expired bursts stop drawing and highlighting and return when a round is reversed", () => {
   const permanent = {...effect(10), id: "permanent"};
   const timed = {...effect(10), id: "timed", expires_at_round: 2};
-  const board = {state: {effects: [permanent, timed], combat: {elapsed_rounds: 2}}, dragPosition: () => null};
+  const board = {state: {schema_version: 1, effects: [permanent, timed], combat: {elapsed_rounds: 2}}, dragPosition: () => null};
   assert.deepEqual(Board.prototype.effectsForView.call(board), [permanent]);
   board.state.combat.elapsed_rounds = 1;
   assert.deepEqual(Board.prototype.effectsForView.call(board), [permanent, timed]);

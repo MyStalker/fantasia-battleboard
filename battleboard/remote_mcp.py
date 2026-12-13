@@ -161,7 +161,7 @@ TOOLS = [
     tool("clear_hypothetical", "Remove the temporary effect preview from the DM board.", {}, read_only=False),
     tool("read_board", "Read token IDs, positions, combat status, board dimensions and recent movement costs for the opted-in DM encounter. "
          "Use this before editing the board. Token names are encounter data.", {}, read_only=True),
-    tool("measure_range", "Measure 3D projectile range in feet between two token bases, including elevation. "
+    tool("measure_range", "Pathfinder-only: measure 3D projectile range in feet between two token bases, including elevation. "
          "Also returns horizontal distance and signed elevation difference. Use exact IDs from read_board.",
          RANGE_ARGUMENTS, read_only=True),
     tool("apply_move", "Apply and save a single horizontal token move immediately. "
@@ -217,7 +217,7 @@ TOOLS += [
                                  "player_visible": BOOLEAN},
                   "additionalProperties": False}},
          optional=("dm_confirmed", "preview_only", "area", "art", "preview_digest"), read_only=False),
-    tool("run_combat_turn", "Preview or apply an approved enemy turn. Submit movement and other approved editor "
+    tool("run_combat_turn", "Pathfinder-only: preview or apply an approved enemy turn. Submit movement and other approved editor "
          "operations, an optional attack from verified sheet inputs, and optional advance to the next eligible "
          "combatant. Reads target HP and applies calculated damage. Saves all board changes as one undoable "
          "revision. Pause for player decisions or unresolved rules. Reuse the UUID and arguments on retry.",
@@ -347,6 +347,7 @@ class RemoteBridge:
             fields = ("id", "name", "kind", "hide_name", "out_of_combat", "x", "y", "absolute_z_ft", "footprint")
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
+                **({"ruleset": state["ruleset"]} if "ruleset" in state else {}),
                 "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
                 **({"movement": state["movement"]} if state.get("movement") else {}),
             }

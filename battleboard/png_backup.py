@@ -18,7 +18,7 @@ MAX_BACKUP_PNG = 128 * 1024 * 1024
 def tactical_backup(state):
     return {"version": 1, "state": {
         **{field: state[field] for field in
-           ("schema_version", "encounter_id", "revision", "terrain", "combat",
+           ("schema_version", "ruleset", "encounter_id", "revision", "terrain", "combat",
             "effects", *schema.HP_CHANGE_FIELDS) if field in state},
         "arena": {field: value for field, value in state["arena"].items()
                   if field not in ("background_asset_id", "side_map")},

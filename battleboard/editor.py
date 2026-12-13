@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
-from . import dm_commands
+from . import dm_commands, schema
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -24,6 +24,7 @@ from .png_backup import MAX_BACKUP_PNG, read_backup, tactical_backup
 from .recap import recap_plan, recap_state
 from .presets import Presets
 from .schema import ValidationError, encounter_id, fields, new_encounter, revision
+from .rulesets import DEFAULT_NEW_RULESET, LEGACY_RULESET, RULESETS, metadata
 from .storage import SaveConflict, SaveError, reject_constant, unique_object
 
 
@@ -33,6 +34,7 @@ STATIC = {
     "/editor.css": ("editor.css", "text/css; charset=utf-8"),
     "/editor.js": ("editor.js", "text/javascript; charset=utf-8"),
     "/board.js": ("board.js", "text/javascript; charset=utf-8"),
+    "/rulesets.js": ("rulesets.js", "text/javascript; charset=utf-8"),
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),
     "/reach.js": ("reach.js", "text/javascript; charset=utf-8"),
     "/effects.js": ("effects.js", "text/javascript; charset=utf-8"),
@@ -253,11 +255,15 @@ class BridgeHandler(LocalHandler):
                 raise RequestError(503, "The encounter dice log is unavailable")
             body = self.read_json()
             fields(body, "bridge dice request", {"encounter_id", "request_id", "arguments"})
-            encounter = self.server.bridge.engine.snapshot()["encounter_id"]
+            state = self.server.bridge.engine.snapshot()
+            encounter = state["encounter_id"]
             if body.pop("encounter_id") != encounter:
                 raise RequestError(409, "The bridge is serving a different encounter")
+            attack = url.path.endswith("/attack")
+            rule = schema.require_capability(state, "pf1e_attack") if attack else None
             log = RollLog(self.server.save_path, encounter)
-            self.send_json(200, log.record("attack" if url.path.endswith("/attack") else "roll", body, "ChatGPT"))
+            self.send_json(200, log.record("attack" if attack else "roll", body, "ChatGPT",
+                                          attack_resolver=rule.attack if rule else None))
             return
         if url.path in ("/bridge/presets/list", "/bridge/presets/save", "/bridge/presets/load", "/bridge/hypothetical"):
             bridge = self.server.bridge
@@ -369,6 +375,20 @@ class EditorHandler(LocalHandler):
         if self.headers.get_all("Origin") != [self.server.url] or not self.has_editor_key():
             raise RequestError(403, "Open the editor directly to edit the board")
         engine = self.engine
+        if url.path == "/api/new-encounter":
+            body = self.read_json()
+            fields(body, "new encounter", set(), {"ruleset", "width_squares", "height_squares", "feet_per_square"})
+            fresh = new_encounter(body.get("width_squares", 18), body.get("height_squares", 13),
+                                  feet_per_square=body.get("feet_per_square", 5),
+                                  ruleset=body.get("ruleset", DEFAULT_NEW_RULESET))
+            if "ruleset" not in fresh:
+                raise ValidationError("Select an explicit ruleset for new encounters")
+            recovery_id = uuid4().hex[:12]
+            path = self.server.save_path.with_name(f"recovered-{recovery_id}.json")
+            EncounterEngine.create(path, fresh)
+            self.send_json(201, {"url": f"/recovered/{recovery_id}/", "encounter_id": fresh["encounter_id"],
+                                 "ruleset": fresh["ruleset"], "file": str(path)})
+            return
         if url.path == "/api/dice":
             self.send_json(200, self.dice_log().record("roll", self.read_json(), "DM"))
             return
@@ -474,11 +494,16 @@ def main():
     parser.add_argument("--restore-png", type=Path,
                         help="Recover an original Battleboard PNG into a new save at --file")
     parser.add_argument("--recover-backup", action="store_true", help="Restore a missing or damaged --file from its backup")
+    parser.add_argument("--ruleset", choices=tuple(RULESETS), help="Choose the ruleset for a new encounter; cannot switch an existing board")
     parser.add_argument("--demo", action="store_true", help="Seed a new save with a sample encounter")
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
     parser.add_argument("--bridge-key-file", type=Path, help="Enable the local token bridge with this private key file")
     parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
     args = parser.parse_args()
+    if args.ruleset and (args.restore_png or args.recover_backup):
+        parser.error("Recovery preserves the saved ruleset; do not pass --ruleset")
+    if args.demo and args.ruleset == DEFAULT_NEW_RULESET:
+        parser.error("The existing demo is Pathfinder only; create a blank Mystaria encounter instead")
     if args.recover_backup and (not args.file or args.demo or args.restore_png):
         parser.error("--recover-backup requires --file and cannot be combined with --demo or --restore-png")
     if args.restore_png and (not args.file or args.demo):
@@ -499,9 +524,16 @@ def main():
             return
         elif path.exists():
             engine = EncounterEngine.open(path)
+            if args.ruleset and schema.ruleset_for(engine.snapshot()).ID != args.ruleset:
+                raise ValidationError("Existing encounter uses a different ruleset; select a new save file")
         else:
+            # A missing primary with a backup is recovery, never a fresh save.
+            if path.with_name(path.name + ".bak").exists():
+                raise ValidationError("A backup exists; recover the existing encounter before creating a new one")
             path.parent.mkdir(parents=True, exist_ok=True)
-            state = demo_encounter() if args.demo else new_encounter(18, 13)
+            state = demo_encounter() if args.demo else new_encounter(18, 13, ruleset=args.ruleset or LEGACY_RULESET)
+            if args.demo and args.ruleset:
+                state = {**state, "schema_version": schema.SCHEMA_VERSION, "ruleset": metadata(RULESETS[args.ruleset])}
             engine = EncounterEngine.create(path, state)
         with ExitStack() as stack:
             server = stack.enter_context(EditorServer(args.port, engine, path))

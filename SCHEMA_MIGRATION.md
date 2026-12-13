@@ -1,6 +1,14 @@
 # Proposed safe schema migration
 
-No schema migration was performed in Stage 0. Existing version 1 encounters
+No live schema migration has been performed. Stage 1 adds transparent v1
+compatibility and typed v2 creation, plus
+`battleboard.migration.prepare_pf1e_v2_copy(session)`: an I/O-free validated
+candidate conversion for legacy PF1e. It copies rather than mutates its input,
+tags current, undo, redo and recap snapshots, and preserves history, IDs,
+resources, revisions and cursors. Tests use a disposable verified original
+file copy; production file migration (including assets, .bak and roll logs)
+is not exposed or run. Old saves need no conversion to remain playable.
+Existing version 1 encounters
 and all snapshot formats are PF-compatible by historical identity; never
 reclassify existing Slate boards as Mystaria automatically.
 

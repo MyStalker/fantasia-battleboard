@@ -1,7 +1,43 @@
-# Battleboard 2.0 — proposed ruleset architecture
+# Battleboard 2.0 — ruleset architecture and Stage 1 foundation
 
 See [audit](MYSTARIA_INTEGRATION.md) and [migration](SCHEMA_MIGRATION.md).
 These are implementation boundaries, not new canon.
+
+## Implemented Stage 1 contract (December 13, 2026)
+
+- Schema 1 untagged saves continue through the same PF1e mechanics and retain
+  schema 1 through read, write and history. They are never implicitly converted.
+- Schema 2 requires an exact `ruleset: {id, version}`: PF1e
+  `{"id":"pf1e","version":"legacy-1"}` or Mystaria
+  `{"id":"mystaria","version":"hpd20-2026-12-12-c8"}`. Both have independent
+  registry adapters in `battleboard/rulesets/`; ID/version is immutable in the
+  engine. Unknown identities and mismatched history snapshots reject.
+- The PF adapter delegates to existing tested movement/range/attack geometry;
+  legacy imports and calculations are preserved. The Mystaria adapter is
+  deliberately *manual-board only*. Its move command is a position correction
+  with no PF distance, no movement expenditure. No PF AC/reach fields, timed
+  condition automation, PF attack templates, attack resolution, or PF turn
+  execution are allowed. Manual final Health, note/status labels, generic rolls
+  and DM-supplied initiative scores/order are supported, not a native combat
+  resolver. HP remains the shared stored ordinary-health field; independent
+  Shimmer and Mana arrive in Stage 3. No invented statistics.
+- Browser **New encounter** defaults to Mystaria and creates an independent
+  offline save; it never replaces the current encounter or attaches the existing
+  bridge. Explicit CLI `--ruleset mystaria|pf1e` opens/creates a dedicated file;
+  a mismatch on reopen rejects. Unscoped CLI creation stays PF1e for historical
+  launcher compatibility, with an explicit tag on new blank saves.
+- Tagged ruleset identity survives save, undo/redo, recap frames, bundle,
+  token preset and tactical PNG recovery. Cross-ruleset token preset imports
+  reject instead of silently transforming stats. A recovered/imported full
+  encounter is independent and retains its own ruleset.
+- Bridge reads advertise tagged board capabilities; legacy untagged read
+  responses retain their old shape. Existing encounter UUID and key scope
+  remain. Legacy PF attack, turn and range requests against Mystaria reject
+  before any rolls or effects. The actual installed Slate/Portia service is
+  unchanged until the user deploys updated source and separately verifies it.
+
+The subsequent sections describe planned extensions, not implemented gameplay.
+
 
 ## Three layers
 
