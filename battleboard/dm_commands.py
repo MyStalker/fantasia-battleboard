@@ -12,6 +12,7 @@ from .operations import require_record
 from .rulesets.movement import OP_TYPES as MOVEMENT_OPS, summary as movement_summary
 from .rulesets.resources import OP_TYPES as RESOURCE_OPS
 from .rulesets.actions import OP_TYPES as ACTION_OPS, summary as action_summary
+from .rulesets.direct_attack import OP as DIRECT_ATTACK
 from .png_backup import MAX_BACKUP_PNG
 
 
@@ -19,7 +20,7 @@ OPERATIONS = frozenset({
     "add_token", "remove_token", "move_token", "set_token_properties", "adjust_hp",
     "set_arena", "put_terrain", "remove_terrain", "put_effect", "remove_effect", "set_combat",
     "clear_movement",
-}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS
+}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | {DIRECT_ATTACK}
 
 
 def advance_combat(state):
@@ -74,6 +75,11 @@ def review(state, proposed):
         old = state.get("mystaria_actions", {}).get("next_event", 1)
         changes["mystaria_actions"] = {"before": action_summary(state), "after": action_summary(proposed),
                                       "events": [e for e in proposed.get("mystaria_actions", {}).get("events", []) if e["sequence"] >= old]}
+    old_attacks = state.get("mystaria_attack_log", [])
+    new_attacks = proposed.get("mystaria_attack_log", [])
+    if old_attacks != new_attacks:
+        previous = old_attacks[-1]["sequence"] if old_attacks else 0
+        changes["direct_attacks"] = [e for e in new_attacks if e["sequence"] > previous]
     return changes
 
 
@@ -94,7 +100,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
     for _, operation in schema.items(args["operations"], "operations", 40):
         if not isinstance(operation, dict) or not isinstance(operation.get("type"), str) or operation["type"] not in OPERATIONS:
             raise schema.ValidationError("Unsupported remote operation")
-        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS):
+        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | {DIRECT_ATTACK}):
             operation = {**operation, "dm_confirmed": True}
         operations.append(operation)
     digest = hashlib.sha256(json.dumps([turn, args], sort_keys=True).encode()).hexdigest()
@@ -165,7 +171,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
         if "attack" in args:
             # Validate all attack fields with a fixed miss before any random draws or edits.
             schema.ruleset_for(state).attack(attack["roll"], lambda _: 0)
-        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
+        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | {DIRECT_ATTACK}) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
         if schema.ruleset_for(state).ID == "mystaria" and any(op["type"] == "set_combat" for op in operations):
             review_required = True
         if review_required:

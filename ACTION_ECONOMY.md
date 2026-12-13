@@ -114,8 +114,9 @@ sanitized; player export metadata filtering stays deferred (PR #50).
 
 ## Not part of this stage
 
-Attack checks, criticals, damage/mitigation, status/Pressure automation, actual
-mana and shared channel usage, ability-specific action exceptions, automatic
+The [direct physical attack resolver](DIRECT_ATTACKS.md) extends this stage.
+Special attacks, status/Pressure automation, actual mana and shared channel
+usage, ability-specific action exceptions, automatic
 prepared-defense triggers and expiry, start/end-of-turn effects, and coordinated
 sequence execution remain separate. Ordinary movement timing and diagonal metrics
 remain DM-configured. No automatic decisions for players, no automatic KO

@@ -119,10 +119,11 @@ class EncounterEngine:
                 start_trail_hp(candidate)
             kinds = []
             frames = []
+            preview = command.get("preview_only", False)
             for index, operation in enumerate(command["operations"]):
                 before = deepcopy(candidate) if isinstance(operation, dict) and operation.get("type") in (
                     "set_combat", "advance_mystaria_turn", "set_token_properties", "remove_token") else None
-                kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]"))
+                kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]", preview=preview))
                 if before is not None and turn_key(before) != turn_key(candidate):
                     _, outgoing = turn_key(before)
                     if outgoing is not None and outgoing == player_id(before) and advances_turn(before, candidate):
@@ -132,7 +133,7 @@ class EncounterEngine:
                         frames.append(frame)
             candidate["revision"] += 1
             schema.validate_state(candidate)
-            if command.get("preview_only", False):
+            if preview:
                 return candidate
             undo = (self._session["undo"] + [current])[-UNDO_LIMIT:]
             event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}

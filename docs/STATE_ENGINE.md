@@ -61,6 +61,10 @@ Mystaria optional token resource records and supplied statistics are documented 
 [combatant resources](../COMBATANT_RESOURCES.md). Dedicated confirmed operations
 validate and log pool changes; old saves need no migration or invented defaults.
 
+The Mystaria [direct physical resolver](../DIRECT_ATTACKS.md) can atomically
+resolve a committed action and update approved Health/Shimmer pools. An ambiguous
+route yields an uncommitted preview and requires explicit adjudication.
+
 The optional Mystaria [action ledger](../ACTION_ECONOMY.md) persists
 round/actor commitments and holds, and validates the shared movement budget.
 A tracked turn cannot be removed or advanced while a decision/action is pending.

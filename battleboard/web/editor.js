@@ -1,4 +1,5 @@
 import {actionBudget,createActionsPanel} from "./actions.js";
+import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
@@ -45,6 +46,7 @@ let movementRenderIdentity = null;
 let movementPathOwner = null;
 const renderCombatant = createCombatantPanel({change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
+const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=>{draft=true;}});
 
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
@@ -647,7 +649,7 @@ function render() {
   const token = currentToken();
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) {renderCombatant(token,state);renderActions(state);}
+  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;

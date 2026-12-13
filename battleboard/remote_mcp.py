@@ -194,7 +194,7 @@ next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
 ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "resolve_attack")
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
-         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger and recent events. Use in the DM chat.", {}, read_only=True),
+         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, direct-attack calculations and recent events. Use in the DM chat.", {}, read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
@@ -207,6 +207,8 @@ TOOLS += [
          "set_mystaria_turn_hold {token_id,hold:null|string,reason}; advance_mystaria_turn {token_id:null|string,player_decision_complete,reason}; "
          "record_mystaria_initiative {token_id,d20,agility,context_modifier,reason}. All require preview_digest and DM approval. "
          "Action commitments do not roll or apply attacks. Record player decisions only after they are supplied by the player. "
+         "Mystaria direct physical attack: resolve_mystaria_direct_attack {token_id,action_id,target_token_id,inputs:{d20,confirmation_d20,attack_bonus,agility,raw_damage,armor,armor_penetration},damage_mode:automatic|manual,reason}. "
+         "DM supplies effective values and legal targeting; preview_digest and DM approval required. If preview reports awaiting_ruling, automatic apply is blocked. "
          "Mystaria resources: set_mystaria_resources {token_id,resources,hp?:{current,max},reason}; "
          "set_mystaria_stats {token_id,statistics}; adjust_mystaria_resource {token_id,resource_id,delta,reason}; "
          "record_shimmer_break {token_id,post_mitigation_damage,reason}. All require preview_digest and DM approval; "

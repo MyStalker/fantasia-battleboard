@@ -31,6 +31,13 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Direct physical attack smoke (disposable Mystaria save)
+
+- Commit a Quick Attack, preview a direct physical attack against a synthetic
+  target, and compare the totals and pool changes before confirming.
+- Natural 20 prompts for confirmation. Check post-armor doubling, exact
+  reserve activation, overflow pause, undo/reload and no PF resolver changes.
+
 ## Action economy smoke (disposable Mystaria save)
 
 - Record initiative d20 + Agility, resolve a tie with manual order, and Start.

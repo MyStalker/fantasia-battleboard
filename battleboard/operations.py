@@ -65,11 +65,14 @@ def clear_trails(state):
         state[field] = {}
 
 
-def apply_operation(state, operation, path, *, _resource_update=False):
+def apply_operation(state, operation, path, *, _resource_update=False, preview=False):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import actions, movement, resources
+    from .rulesets import actions, direct_attack, movement, resources
+    if kind == direct_attack.OP:
+        direct_attack.apply(state, operation, path, preview=preview)
+        return kind
     if isinstance(kind, str) and kind in actions.OP_TYPES:
         actions.apply(state, operation, path)
         return kind

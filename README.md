@@ -48,7 +48,9 @@ movement costs. See [movement system](MOVEMENT_SYSTEM.md). The **Combatant** pan
 Shimmer, personal Mana and independent reserves, supplied attributes/defenses, and DM-adjudicated
 emergency Break. See [combatant resources](COMBATANT_RESOURCES.md). The **Actions** panel and native initiative track a shared two-action budget,
 Quick/Full commitments, preparation, interruption and DM turn holds. See [Action economy](ACTION_ECONOMY.md).
-Automatic attack resolution, damage routing and advanced effects are pending. Explicit CLI example:
+Preview and confirm one committed [direct physical attack](DIRECT_ATTACKS.md) with DM-entered
+effective values, critical confirmation, armor and approved Health/Shimmer routing.
+Special attacks, status resolution and advanced effects are pending. Explicit CLI example:
 
 ```powershell
 py -3.10 -m battleboard.editor --ruleset mystaria --file local-data/mystaria.json --port 18876 --open
