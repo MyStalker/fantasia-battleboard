@@ -51,7 +51,8 @@ Quick/Full commitments, preparation, interruption and DM turn holds. See [Action
 Preview and confirm one committed [direct attack](DIRECT_ATTACKS.md) with physical, energy or
 mixed damage, critical confirmation, relevant defenses and Health/Shimmer routing.
 The same form supports [Pressure and control maneuvers](PRESSURE_AND_MANEUVERS.md)
-with DM-adjudicated effects. Status buildup and advanced battlefield effects are pending. Explicit CLI example:
+with DM-adjudicated effects. The [Statuses panel](STATUS_BUILDUP.md) tracks
+received buildup, independent clocks, severity, and legal reductions. Explicit CLI example:
 
 ```powershell
 py -3.10 -m battleboard.editor --ruleset mystaria --file local-data/mystaria.json --port 18876 --open

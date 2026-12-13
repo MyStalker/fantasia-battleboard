@@ -1,5 +1,5 @@
 import {resourceRows, drawResourceRows, nativeResourceToken} from "./resources.js";
-import {drawMapConditions} from "./conditions.js";
+import {drawMapConditions, tokenConditions} from "./conditions.js";
 import {drawHealthBar} from "./player-labels.js";
 import {terrainColors, isWater} from "./geometry.js";
 
@@ -158,7 +158,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
       hpChange?.lost, hpChange?.gained, hpChange?.end_hp);
     below += 8;
   }
-  drawMapConditions(ctx, token.conditions, elapsed, x, below, viewWidth);
+  drawMapConditions(ctx, tokenConditions(token), elapsed, x, below, viewWidth);
 }
 
 function drawOutOfCombat(ctx, x, y, size) {

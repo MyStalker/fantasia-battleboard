@@ -69,7 +69,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import actions, direct_attack, maneuvers, movement, resources
+    from .rulesets import actions, direct_attack, maneuvers, movement, resources, statuses
+    if isinstance(kind, str) and kind in statuses.OP_TYPES:
+        statuses.apply(state, operation, path)
+        return kind
     if kind == maneuvers.OP:
         maneuvers.apply(state, operation, path, preview=preview)
         return kind
@@ -161,6 +164,8 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             properties = operation["properties"]
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            if "mystaria_statuses" in properties:
+                raise ValidationError("Use the dedicated Mystaria status operations")
             if not _resource_update and {"mystaria_resources", "mystaria_stats"} & properties.keys():
                 raise ValidationError("Use the dedicated Mystaria resource or statistics operation")
             before_resource = deepcopy(token) if rule.ID == "mystaria" and not _resource_update and "hp" in properties else None
@@ -261,6 +266,7 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             if rule.ID == "mystaria":
                 actions.before_combat_change(state, combat)
                 movement.reset_for_new_combat(state, previous, combat)
+                statuses.review_carried_clocks(state, combat)
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)
                 state.pop("dm_turn_hp", None)

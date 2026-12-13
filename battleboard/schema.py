@@ -42,7 +42,7 @@ MOVEMENT_MODES = ("walk", "fly", "swim", "climb", "teleport")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources", "mystaria_statuses"}
 TRAIL_HP_FIELDS = ("trail_hp", "dm_trail_hp")
 HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp",
                     *TRAIL_HP_FIELDS)
@@ -375,8 +375,8 @@ def same_ruleset(first, second):
 
 def validate_ruleset_token(token, path, rule):
     if rule.ID == LEGACY_RULESET:
-        if "mystaria_stats" in token or "mystaria_resources" in token:
-            raise ValidationError(f"{path}: Mystaria resource/profile fields are not Pathfinder fields")
+        if {"mystaria_stats", "mystaria_resources", "mystaria_statuses"} & token.keys():
+            raise ValidationError(f"{path}: Mystaria resource/profile/status fields are not Pathfinder fields")
         if token.get("support") not in LEGACY_SUPPORTS:
             raise ValidationError(f"{path}.support: this support mode is Mystaria-only")
         return
@@ -385,6 +385,11 @@ def validate_ruleset_token(token, path, rule):
     from .rulesets.resources import validate_resources, validate_stats
     if "mystaria_resources" in token:
         validate_resources(token["mystaria_resources"], token.get("hp") or {}, f"{path}.mystaria_resources")
+    if "mystaria_statuses" in token:
+        from .rulesets.statuses import validate_tracks
+        validate_tracks(token["mystaria_statuses"], f"{path}.mystaria_statuses")
+        if token["mystaria_statuses"] and token.get("kind") == "object":
+            raise ValidationError(f"{path}: remove active status tracks before converting to an object")
     if "mystaria_stats" in token:
         validate_stats(token["mystaria_stats"], f"{path}.mystaria_stats")
     if any(isinstance(condition, dict) and "expires_at_round" in condition
@@ -395,7 +400,7 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
     if "mystaria_resource_log" in state:
         require_capability(state, "combatant_resources")
@@ -462,6 +467,10 @@ def validate_state(state):
         token_ids.add(token["id"])
 
     validate_combat(state["combat"], token_ids)
+    if "mystaria_status_log" in state:
+        require_capability(state, "status_buildup")
+        from .rulesets.statuses import validate_log as validate_statuses
+        validate_statuses(state["mystaria_status_log"])
     if "mystaria_maneuver_log" in state:
         require_capability(state, "control_maneuvers")
         from .rulesets.maneuvers import validate_log as validate_maneuvers

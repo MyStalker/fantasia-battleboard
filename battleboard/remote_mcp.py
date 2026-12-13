@@ -194,7 +194,7 @@ next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
 ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "resolve_attack")
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
-         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, attack and maneuver calculations and recent events. Use in the DM chat.", {}, read_only=True),
+         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, attack and maneuver calculations, status tracks and recent events. Use in the DM chat.", {}, read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
@@ -214,6 +214,9 @@ TOOLS += [
          "Direct attack inputs optionally accept net_pressure and pre-Pressure reflex. If supplied, agility must also be pre-Pressure. "
          "Mystaria control: resolve_mystaria_maneuver {token_id,action_id,target_token_id,maneuver:grapple|trip|shove|disarm|pin,inputs:{d20,attack_bonus,agility,poise,net_pressure?,reflex?},eligibility,outcome:null|string,condition:null|string}. "
          "Record actual means, reach and eligibility, then preview_digest and approve the checked outcome. A successful check requires a DM outcome; an optional condition label is added only on success. "
+         "Mystaria status operations: apply_mystaria_status {token_id,status_id,name,source,application:{amount}|{power,delivery:damaging|pure,incapacitating,critical},thresholds:null|{standard,advanced},visibility:dm|player,reason,custom_buildup_due_round?,active_due_round?,effect?}; "
+         "edit_mystaria_status {token_id,status_id,kind:reduce|ally_counter|clear_buildup|end_effect|set_clocks|set_visibility|remove,reason,amount?,visibility?,buildup_due_round?,active_due_round?}. "
+         "Record qualified delivered buildup; supply DM thresholds for named exceptions. Preview and use preview_digest after DM approval. "
          "Mystaria resources: set_mystaria_resources {token_id,resources,hp?:{current,max},reason}; "
          "set_mystaria_stats {token_id,statistics}; adjust_mystaria_resource {token_id,resource_id,delta,reason}; "
          "record_shimmer_break {token_id,post_mitigation_damage,reason}. All require preview_digest and DM approval; "

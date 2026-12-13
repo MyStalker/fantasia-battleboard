@@ -3,6 +3,7 @@
 from base64 import b64encode
 
 from .rulesets.resources import public_resources
+from .rulesets.statuses import player_badges
 from .schema import ValidationError
 from .initiative import initiative_order
 
@@ -100,6 +101,7 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
                     if expires is not None and record.get("show_countdown", True):
                         badge["count"] = expires - elapsed
                     conditions.append(badge)
+                conditions.extend(player_badges(token))
                 if conditions:
                     public_token["conditions"] = conditions
             if "ac" in token and is_public(token, "ac"):

@@ -31,6 +31,13 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Status buildup smoke (disposable Mystaria save)
+
+- Use a qualifying Hero with 200 maximum and 30 current Health. Confirm thresholds
+  50 and 100, apply two qualifying contacts, and verify separate clock refresh.
+- Reduce severity, clear only buildup, and verify the active badge remains until
+  ending its effect. Save, reload and undo on the synthetic board.
+
 ## Pressure and maneuver smoke (disposable Mystaria save)
 
 - Enter net Pressure of four with known Agility and Reflex. Verify the three-point

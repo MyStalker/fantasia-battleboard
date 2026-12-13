@@ -82,7 +82,13 @@ One committed grapple, trip, shove, disarm or pin uses the higher of adjusted
 Agility and Poise. A success waits for a DM effect and can add an explicit condition
 label. A failure resolves the commitment without an effect.
 137 Python and 43 Node tests pass. Windows visual smoke and live MCP deployment remain open.
-**Next:** status buildup, thresholds, timing and named exceptions.
+**Stage 4B status buildup implemented:** see [STATUS_BUILDUP.md](STATUS_BUILDUP.md).
+Default effective Health thresholds, delivered buildup, qualified reduction,
+separate review clocks, and DM-managed exceptions. Health loss never promotes
+severity independently. Active badges follow board visibility and full saves
+retain the tracks. Status resolution remains DM-adjudicated for named effects.
+145 Python and 45 Node tests pass. Windows visual smoke and live bridge deployment remain open.
+**Next:** named effects and initiative-boundary integration.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

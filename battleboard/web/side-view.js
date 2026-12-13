@@ -1,6 +1,6 @@
 import {resourceRows, drawResourceRows, nativeResourceToken} from "./resources.js";
 import {drawPortrait, regionColor} from "./renderer.js";
-import {drawMapConditions} from "./conditions.js";
+import {drawMapConditions, tokenConditions} from "./conditions.js";
 import {drawHealthBar} from "./player-labels.js";
 import {drawTrails} from "./tactical-map.js";
 import {formatDistance, spatialDistance} from "./ruler.js";
@@ -265,7 +265,7 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected = 
           below, barWidth, change?.lost, change?.gained, change?.end_hp);
         below += 8;
       }
-      drawMapConditions(ctx, token.conditions, state.combat?.elapsed_rounds, x, below, width);
+      drawMapConditions(ctx, tokenConditions(token), state.combat?.elapsed_rounds, x, below, width);
     }
     if (tokenLabels && name && (unit >= 14 || token.id === selected)) {
       ctx.font = "12px Segoe UI, sans-serif";

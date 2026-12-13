@@ -69,6 +69,10 @@ pools. Missing energy adjudication or ambiguous routing yields a blocked preview
 committed offense and persist a DM maneuver receipt. An approved condition
 label commits atomically with success.
 
+The [Mystaria status tracks](../STATUS_BUILDUP.md) preserve each combatant’s
+buildup, effective thresholds, independent clocks and approved outcome. Status
+updates use their own DM-approved operations and persist undoable receipts.
+
 The optional Mystaria [action ledger](../ACTION_ECONOMY.md) persists
 round/actor commitments and holds, and validates the shared movement budget.
 A tracked turn cannot be removed or advanced while a decision/action is pending.
