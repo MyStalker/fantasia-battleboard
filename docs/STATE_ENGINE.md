@@ -61,6 +61,10 @@ Mystaria optional token resource records and supplied statistics are documented 
 [combatant resources](../COMBATANT_RESOURCES.md). Dedicated confirmed operations
 validate and log pool changes; old saves need no migration or invented defaults.
 
+The optional Mystaria [action ledger](../ACTION_ECONOMY.md) persists
+round/actor commitments and holds, and validates the shared movement budget.
+A tracked turn cannot be removed or advanced while a decision/action is pending.
+
 Mystaria also supports a separate optional movement ledger (see [movement system](../MOVEMENT_SYSTEM.md)) with local policy, round/token commitments, spent feet and path records. The original move_token remains a correction; paid movement is a distinct revision-validated operation.
 
 ## Version 1 state

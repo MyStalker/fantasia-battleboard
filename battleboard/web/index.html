@@ -62,6 +62,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
+        <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
         <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
@@ -223,6 +224,42 @@
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
         </form>
       </section>
+      <section id="actions" class="panel" hidden>
+        <h2>Mystaria actions</h2>
+        <p id="actions-active"></p>
+        <p id="actions-budget" aria-live="polite"></p>
+        <button id="actions-open-initiative" type="button">Initiative / next turn</button>
+        <form id="actions-begin-form" hidden>
+          <h3>Adopt existing turn</h3>
+          <label>Already spent nonmovement actions<input name="prior_actions" type="number" min="0" max="2" step="1" required></label>
+          <label>Already committed an offensive attack?<select name="prior_offensive_attack" required><option value="">Confirm prior spending</option><option value="no">No</option><option value="yes">Yes</option></select></label>
+          <label>DM reason<input name="reason" required maxlength="500"></label>
+          <button type="submit">Initialize action turn</button>
+        </form>
+        <form id="actions-propose-form" hidden>
+          <h3>Propose action</h3>
+          <label>Action<select name="kind"><option value="quick_attack">Quick Attack (including hostile status)</option><option value="full_attack">Full Attack (including hostile status)</option><option value="prepare_defense">Prepare defense</option><option value="item">Item / equipment</option><option value="other">Other nonoffensive action</option></select></label>
+          <label>Action cost<input name="cost" type="number" min="1" max="2" step="1" required></label>
+          <label>Description / target / ability<input name="description" maxlength="500" required></label>
+          <label id="action-trigger-field" hidden>Predeclared defense trigger<input name="trigger" maxlength="500"></label>
+          <div id="action-channel-fields">
+            <label>Applicable full Channel Limit (DM supplied)<input name="full_channel_limit" type="number" min="0" max="1000000" step="1" placeholder="Unknown or not applicable: blank"></label>
+            <label class="toggle"><input name="minimum_one_mp" type="checkbox"> Eligible minimum one-MP casting exception</label>
+          </div>
+          <p id="action-commitment-preview"></p>
+          <button type="submit" class="primary">Propose (no spend)</button>
+        </form>
+        <label>Transition / outcome note<input id="action-transition-note" maxlength="500" placeholder="e.g. miss, interrupted by reaction"></label>
+        <ol id="action-records"></ol>
+        <p>Resolve records a DM-adjudicated outcome; it does not roll, deduct mana, or apply damage. Cancelling after commitment does not refund actions; use Undo for corrections.</p>
+        <form id="actions-hold-form" hidden>
+          <label>Unresolved decision / reaction<input name="hold" required maxlength="500"></label>
+          <button type="submit">Hold turn</button>
+        </form>
+        <p id="actions-hold-status"></p>
+        <button id="actions-clear-hold" type="button" hidden>DM confirms decision complete · clear hold</button>
+        <p id="action-latest-event"></p>
+      </section>
       <section id="combatant" class="panel" hidden>
         <h2>Mystaria combatant</h2>
         <p id="combatant-selected"></p>
@@ -342,8 +379,18 @@
           <button id="remove-initiative" type="button">Remove from order</button>
         </div>
       </form>
+      <form id="mystaria-initiative-form" hidden>
+        <h3>Record initiative roll</h3>
+        <p>Uses the selected combatant above. Roll with Dice or enter your table roll.</p>
+        <div class="three"><label>d20<input name="d20" type="number" min="1" max="20" step="1" required></label>
+          <label>Agility<input name="agility" type="number" step="1" required></label>
+          <label>Initiative-only modifier<input name="context_modifier" type="number" step="1" value="0" required></label></div>
+        <button type="submit">Save d20 + Agility + modifier</button>
+      </form>
+      <p id="initiative-action-status" hidden></p>
       <div class="row initiative-actions">
         <button id="sort-initiative" type="button">Sort high to low</button>
+        <button id="confirm-mystaria-order" type="button" hidden>Confirm displayed order</button>
         <button id="previous-turn" type="button">Previous turn</button>
         <button id="next-turn" type="button" class="primary">Start combat</button>
         <button id="end-combat" type="button">End combat</button>

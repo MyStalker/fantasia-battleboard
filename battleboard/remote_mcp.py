@@ -194,13 +194,19 @@ next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
 ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "resolve_attack")
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
-         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, and recent resource events. Use in the DM chat.", {}, read_only=True),
+         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger and recent events. Use in the DM chat.", {}, read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
          "footprint:{w,h}, portrait_asset_id, portrait_crop, visibility, kind, notes, and other token fields); "
          "adjust_hp {token_id,delta}; set_arena {changes}; put_terrain {terrain}; remove_terrain {terrain_id}; "
          "put_effect {effect}; remove_effect {effect_id}; set_combat {combat}; clear_movement {}. "
+         "Mystaria actions: begin_mystaria_action_turn {token_id,prior_actions,prior_offensive_attack,reason}; "
+         "propose_mystaria_action {token_id,action:{id,kind:quick_attack|full_attack|prepare_defense|item|other,cost,description,trigger,full_channel_limit,minimum_one_mp}}; "
+         "transition_mystaria_action {token_id,action_id,status:committed|interrupted|resolved|cancelled,reason}; "
+         "set_mystaria_turn_hold {token_id,hold:null|string,reason}; advance_mystaria_turn {token_id:null|string,player_decision_complete,reason}; "
+         "record_mystaria_initiative {token_id,d20,agility,context_modifier,reason}. All require preview_digest and DM approval. "
+         "Action commitments do not roll or apply attacks. Record player decisions only after they are supplied by the player. "
          "Mystaria resources: set_mystaria_resources {token_id,resources,hp?:{current,max},reason}; "
          "set_mystaria_stats {token_id,statistics}; adjust_mystaria_resource {token_id,resource_id,delta,reason}; "
          "record_shimmer_break {token_id,post_mitigation_damage,reason}. All require preview_digest and DM approval; "
@@ -363,6 +369,7 @@ class RemoteBridge:
                 **({"ruleset": state["ruleset"]} if "ruleset" in state else {}),
                 "tokens": [{field: token[field] for field in fields if field in token} for token in state["tokens"]],
                 **({"movement": state["movement"]} if state.get("movement") else {}),
+                **({"mystaria_actions": state["mystaria_actions"]} if "mystaria_actions" in state else {}),
                 **({"mystaria_movement": state["mystaria_movement"]} if "mystaria_movement" in state else {}),
             }
         if name == "apply_move":

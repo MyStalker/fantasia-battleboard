@@ -17,6 +17,11 @@ Stage 3 adds native resource and effective-stat reads, plus explicit
 `record_shimmer_break` in edit_encounter. Preview plus exact digest and DM
 approval required; resource event snapshots are not yet an append-only handoff
 cursor. Exact shapes and limits in [COMBATANT_RESOURCES.md](COMBATANT_RESOURCES.md).
+Stage 4A now supports scoped action proposals/transitions, decision holds, initiative
+recording, and in-order native turn advancement through edit_encounter. Read the
+current action budget and pending state before preview/approval; use the exact
+returned digest and request ID. Do not use the PF run_combat_turn for Mystaria.
+See [ACTION_ECONOMY.md](ACTION_ECONOMY.md) for shapes and safeguards.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

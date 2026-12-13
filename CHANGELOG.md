@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Mystaria action economy
+
+- Shared movement and action budget, one offensive commitment, Quick/Full previews and explicit proposed/committed/interrupted/resolved/cancelled steps.
+- Native initiative roll recording, verified in-order advancement, player-decision and reaction holds, and revision-bound remote review. Ordinary attacks still resolve manually.
+
 ## Unreleased — Mystaria combatant resources
 
 - Native Combatant tab, known/unknown attributes, Health/Shimmer/personal Mana and independent named reserves. Red/gold/blue bars and per-pool visual flags.

@@ -69,7 +69,10 @@ def apply_operation(state, operation, path, *, _resource_update=False):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import movement, resources
+    from .rulesets import actions, movement, resources
+    if isinstance(kind, str) and kind in actions.OP_TYPES:
+        actions.apply(state, operation, path)
+        return kind
     if isinstance(kind, str) and kind in resources.OP_TYPES:
         resources.apply(state, operation, path)
         return kind
@@ -115,6 +118,10 @@ def apply_operation(state, operation, path, *, _resource_update=False):
             tokens.append(token)
         case "remove_token":
             schema.fields(operation, path, {"type", "token_id"})
+            if rule.ID == "mystaria" and state["combat"]["turn_token_id"] == operation["token_id"]:
+                if actions.enabled(state):
+                    raise ValidationError("Advance or end the active tracked turn before removing its combatant")
+                actions.close_current(state)
             tokens.remove(require_record(tokens, operation["token_id"], "token", f"{path}.token_id"))
             order = state["combat"].get("order", [])
             if operation["token_id"] in order:
@@ -185,6 +192,10 @@ def apply_operation(state, operation, path, *, _resource_update=False):
             leaves_tracker = token.get("out_of_combat") or token.get("kind") == "object" or (
                 "initiative" in properties and token.get("initiative") is None)
             if leaves_tracker and state["combat"]["turn_token_id"] == token["id"]:
+                if rule.ID == "mystaria":
+                    if actions.enabled(state):
+                        raise ValidationError("Advance or end the active tracked turn before removing its combatant from initiative")
+                    actions.close_current(state)
                 state["combat"]["turn_token_id"] = None
                 state.pop("turn_hp", None)
                 state.pop("dm_turn_hp", None)
@@ -242,6 +253,7 @@ def apply_operation(state, operation, path, *, _resource_update=False):
             schema.validate_combat(combat, None)
             previous = state["combat"]
             if rule.ID == "mystaria":
+                actions.before_combat_change(state, combat)
                 movement.reset_for_new_combat(state, previous, combat)
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)
@@ -270,6 +282,8 @@ def apply_operation(state, operation, path, *, _resource_update=False):
             else:
                 combat.pop("elapsed_rounds", None)
             state["combat"] = combat
+            if rule.ID == "mystaria":
+                actions.initialize_new_turn(state)
         case _:
             raise ValidationError(f"{path}.type: unknown operation")
     return kind
