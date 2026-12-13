@@ -57,6 +57,10 @@ timed status/effect templates and automatic PF turns reject. The dedicated
 ruleset adapter will expand in later stages. Legacy PF state specification below
 continues to apply without changed calculations.
 
+Mystaria optional token resource records and supplied statistics are documented in
+[combatant resources](../COMBATANT_RESOURCES.md). Dedicated confirmed operations
+validate and log pool changes; old saves need no migration or invented defaults.
+
 Mystaria also supports a separate optional movement ledger (see [movement system](../MOVEMENT_SYSTEM.md)) with local policy, round/token commitments, spent feet and path records. The original move_token remains a correction; paid movement is a distinct revision-validated operation.
 
 ## Version 1 state

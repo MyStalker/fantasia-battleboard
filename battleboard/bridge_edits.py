@@ -22,7 +22,7 @@ def token_view(state, token):
     portrait_id = token.get("portrait_asset_id")
     kind = token.get("kind", "character")
     legacy = schema.ruleset_for(state).ID == LEGACY_RULESET
-    stat_fields = STAT_FIELDS if legacy else (STAT_FIELDS - {"ac"}) | {"height_ft"}
+    stat_fields = STAT_FIELDS if legacy else (STAT_FIELDS - {"ac"}) | {"height_ft", "mystaria_resources", "mystaria_stats"}
     visibility_fields = VISIBILITY_FIELDS if legacy else tuple(field for field in VISIBILITY_FIELDS if field != "ac")
     return {
         **{field: token[field] for field in ("id", "name", "x", "y", "footprint")},

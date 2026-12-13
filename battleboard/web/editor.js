@@ -1,3 +1,4 @@
+import {createCombatantPanel} from "./combatant.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
@@ -41,6 +42,7 @@ let movementPreview = null;
 let movementDraftRevision = 0;
 let movementRenderIdentity = null;
 let movementPathOwner = null;
+const renderCombatant = createCombatantPanel({change,markDraft:()=>{draft=true;}});
 
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
@@ -253,7 +255,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || name === "movement" && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant") && !usesMystaria(state)) return;
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
     board.movementPlan = null;
@@ -279,7 +281,7 @@ function selectToken(id) {
     selectedToken = id;
     render();
   }
-  showPanel("tokens");
+  if (!usesMystaria(state) || element("combatant").hidden) showPanel("tokens");
 }
 
 function selectRegion(id) {
@@ -598,6 +600,8 @@ function render() {
   element("ruleset-label").textContent = rulesetLabel(state);
   element("effects-tab").hidden = !legacy;
   element("movement-tab").hidden = !usesMystaria(state);
+  element("combatant-tab").hidden = !usesMystaria(state);
+  if (legacy && !element("combatant").hidden) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -609,6 +613,7 @@ function render() {
   const token = currentToken();
   renderConditions(token);
   renderMovementPanel();
+  if (!legacy) renderCombatant(token,state);
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;

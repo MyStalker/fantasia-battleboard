@@ -31,6 +31,17 @@ whether the board is already open at the address above.
   attack/turn/range reject on Mystaria while generic dice and manual positioning
   work. Do not attach a new board to a live Portia/Slate adapter until reviewed.
 
+## Combatant resource smoke (disposable Mystaria save)
+
+- Select a character and Combatant tab; leave unknown stats blank. Save a synthetic
+  qualifying Hero (310 maximum Health, 310 reserve, dormant), personal mana and a
+  separately named implement reserve. Verify red/gold/blue bars on the map and side.
+- Adjust each pool; verify undo/redo, reload and player visual flags. Confirm a 316
+  post-mitigation hit rejects and a 317 hit records Break without Health loss.
+- Verify a PF board has no Combatant tab and unchanged HP/AC behavior. No live
+  data migration or adapter refresh is part of this source-stage check. Existing
+  embedded tactical recovery PNG data remains private.
+
 ## Movement ledger smoke (disposable Mystaria save)
 
 Set a DM table ruling (free ordinary movement and manual cost for this fixture),

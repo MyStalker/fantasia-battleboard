@@ -194,13 +194,17 @@ next(item for item in TOOLS if item["name"] == "preview_burst")["_meta"] = {
 ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "resolve_attack")
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
-         "terrain, artwork IDs, and encounter revision. Use in the DM chat.", {}, read_only=True),
+         "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, and recent resource events. Use in the DM chat.", {}, read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
          "footprint:{w,h}, portrait_asset_id, portrait_crop, visibility, kind, notes, and other token fields); "
          "adjust_hp {token_id,delta}; set_arena {changes}; put_terrain {terrain}; remove_terrain {terrain_id}; "
          "put_effect {effect}; remove_effect {effect_id}; set_combat {combat}; clear_movement {}. "
+         "Mystaria resources: set_mystaria_resources {token_id,resources,hp?:{current,max},reason}; "
+         "set_mystaria_stats {token_id,statistics}; adjust_mystaria_resource {token_id,resource_id,delta,reason}; "
+         "record_shimmer_break {token_id,post_mitigation_damage,reason}. All require preview_digest and DM approval; "
+         "read existing resource/stat object shapes; null means unknown. No automatic damage routing. "
          "Mystaria only: set_movement_policy {policy:{distance_method:manual|euclidean,ordinary_action_cost:null|0|1,ruling}}; "
          "begin_movement_turn {token_id,commitment:ordinary|dash|double_dash,base:{effective_proficiency,override_ft,ruling},other_actions}; "
          "set_movement_other_actions {token_id,other_actions}; spend_movement {token_id,path:[{x,y,z_ft}],mode:walk|fly|swim|climb,"
@@ -353,7 +357,7 @@ class RemoteBridge:
             state = self.board()
             fields = ("id", "name", "kind", "hide_name", "out_of_combat", "x", "y", "absolute_z_ft", "footprint")
             if state.get("ruleset", {}).get("id") == "mystaria":
-                fields += ("support", "height_ft")
+                fields += ("support", "height_ft", "hp", "mystaria_resources")
             return {
                 "encounter_id": state["encounter_id"], "revision": state["revision"], "arena": state["arena"],
                 **({"ruleset": state["ruleset"]} if "ruleset" in state else {}),

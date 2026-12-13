@@ -15,7 +15,9 @@ The DM state includes private stats and notes. Use it in your DM chat.
   approved for. If the board has changed, read it again and review the plan.
 - **Edit the encounter.** `edit_encounter` supports the same validated
   operations for tokens, conditions, HP, initiative, arena, terrain, and
-  effects that the editor uses. Use a negative `adjust_hp.delta` for damage
+  effects that the editor uses. In Mystaria, use the dedicated native resource
+  operations documented in [Combatant resources](../COMBATANT_RESOURCES.md);
+  preview and return the digest, with DM approval. PF1e only: use a negative `adjust_hp.delta` for damage
   and a positive value for healing. To clear tokens in a rectangle, supply
   the area edges in grid squares. Selection is by token center, including the
   top and left edges. Preview area clears and bulk deletion, show the exact

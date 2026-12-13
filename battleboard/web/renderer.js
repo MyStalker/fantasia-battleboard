@@ -1,3 +1,4 @@
+import {resourceRows, drawResourceRows, nativeResourceToken} from "./resources.js";
 import {drawMapConditions} from "./conditions.js";
 import {drawHealthBar} from "./player-labels.js";
 import {terrainColors, isWater} from "./geometry.js";
@@ -73,7 +74,7 @@ export function renderBoard(ctx, state, view, {
   ctx.lineWidth = 1;
   ctx.strokeRect(left, top, columns * unit, rows * unit);
   for (const token of tokens) {
-    drawToken(ctx, token, view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
+    drawToken(ctx, nativeResourceToken(token,state), view, {image, selected, dragPosition, labelScale, tokenLabels, elapsed: state.combat?.elapsed_rounds,
       hpChange: (state.dm_trail_hp ?? state.dm_turn_hp ?? state.turn_hp)?.[token.id],
       highlighted: highlightedTokens?.has(token.id), reachable: reachableTokens?.has(token.id)});
   }
@@ -139,7 +140,7 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
   if (name) drawLabel(ctx, name, x, labelY, "center", 166, viewWidth, labelScale);
   if (object) return;
   const stats = [];
-  if (token.hp?.current != null || token.hp?.max != null) {
+  if (!token.mystaria_resources && (token.hp?.current != null || token.hp?.max != null)) {
     stats.push(`HP ${token.hp.current ?? "—"}/${token.hp.max ?? "—"}`);
   }
   if (token.ac != null) stats.push(`AC ${token.ac}`);
@@ -148,7 +149,10 @@ function drawToken(ctx, token, {unit, left, top, width: viewWidth, height: viewH
     drawLabel(ctx, stats.join(" · "), x, labelY + (name ? 18 * labelScale : 0), "center", 166, viewWidth, labelScale);
   }
   let below = labelY + (Boolean(name) + Boolean(stats.length)) * 18 * labelScale;
-  if (token.hp?.current != null && token.hp.max > 0) {
+  if (token.mystaria_resources) {
+    const width = Math.min(viewWidth, 132);
+    below = drawResourceRows(ctx, resourceRows(token), clamp(x - width/2, 0, viewWidth-width), below, width);
+  } else if (token.hp?.current != null && token.hp.max > 0) {
     const width = Math.min(viewWidth, Math.max(28, Math.min(w, 78)));
     drawHealthBar(ctx, token.hp, clamp(x - width / 2, 0, viewWidth - width), below, width,
       hpChange?.lost, hpChange?.gained, hpChange?.end_hp);

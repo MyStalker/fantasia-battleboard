@@ -62,6 +62,7 @@
         <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
         <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
         <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
+        <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
         <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
       </nav>
@@ -221,6 +222,43 @@
           <label class="toggle"><input name="share_region" type="checkbox"> Show region to players</label>
           <div class="row"><button class="primary" type="submit">Save region</button><button id="remove-terrain" class="danger" type="button">Remove region</button></div>
         </form>
+      </section>
+      <section id="combatant" class="panel" hidden>
+        <h2>Mystaria combatant</h2>
+        <p id="combatant-selected"></p>
+        <div id="combatant-details" hidden>
+          <div id="combatant-summary" class="resource-summary"></div>
+          <p id="combatant-last" class="muted"></p>
+          <form id="combatant-adjust-form">
+            <h3>Adjust one reserve</h3>
+            <label>Reserve<select name="resource_id" required></select></label>
+            <label>Signed change<input name="delta" type="number" step="any" required placeholder="e.g. −5 or 5"></label>
+            <label>DM adjudication reason<input name="reason" required maxlength="500"></label>
+            <button type="submit">Apply adjustment</button>
+          </form>
+          <form id="combatant-break-form">
+            <h3>Adjudicated emergency Shimmer Break</h3>
+            <p id="combatant-break-threshold"></p>
+            <label>Post-mitigation ordinary hit damage<input name="damage" type="number" min="0" step="1" required></label>
+            <label>DM ruling / reason<input name="reason" required maxlength="500"></label>
+            <button type="submit">Negate hit and record Shimmer Break</button>
+          </form>
+          <details open><summary>Edit resource capacities and guard state</summary>
+            <form id="combatant-resources-form">
+              <p>Blank means unknown. Use separate pools; no automatic transfer, damage routing, or recovery. Health player visibility uses Tokens → Sharing.</p>
+              <div id="combatant-resource-fields"></div>
+              <label>DM adjudication reason<input name="reason" required maxlength="500"></label>
+              <button type="submit">Save resources</button>
+            </form>
+          </details>
+          <details><summary>Attributes and combat statistics</summary>
+            <form id="combatant-stats-form">
+              <p>Enter approved effective values; unknown fields stay blank. No derived calculations.</p>
+              <div id="combatant-stat-fields"></div>
+              <button type="submit">Save statistics</button>
+            </form>
+          </details>
+        </div>
       </section>
       <section id="movement" class="panel" hidden>
         <h2>Mystaria movement</h2>

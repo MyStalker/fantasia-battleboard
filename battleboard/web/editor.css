@@ -54,7 +54,7 @@ main {
   display: flex; flex-direction: column; min-height: 0;
   background: var(--surface); border-left: 1px solid var(--line);
 }
-nav { display: flex; padding: 10px 13px; border-bottom: 1px solid var(--line); gap: 4px; }
+nav { display: flex; flex-wrap: wrap; padding: 10px 13px; border-bottom: 1px solid var(--line); gap: 4px; }
 nav button { flex: 1; background: transparent; border-color: transparent; color: var(--muted); }
 button[aria-pressed="true"] { background: #263b40; color: var(--accent); border-color: #6aa795; }
 .panel { padding: 18px; overflow-y: auto; display: grid; align-content: start; gap: 14px; }
@@ -154,3 +154,14 @@ textarea { width: 100%; resize: vertical; font: inherit; color: inherit; backgro
   padding: .75rem;
   margin: .75rem 0;
 }
+
+/* Mystaria native combatant inspector; battlefield layout remains shared. */
+#combatant details { margin-top: 12px; border-top: 1px solid #354a53; padding-top: 10px; }
+#combatant summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+#combatant fieldset { min-width: 0; margin: 10px 0; padding: 8px; border: 1px solid #354a53; border-radius: 6px; }
+#combatant fieldset label { margin: 5px 0; }
+#combatant fieldset input[type=checkbox] { width: auto; align-self: start; }
+#combatant .resource-summary { padding: 8px; background: #101b20; border-radius: 5px; font-weight: 600; overflow-wrap: anywhere; }
+#combatant-selected, #combatant-last { overflow-wrap: anywhere; }
+#combatant h3 { font-size: 1rem; margin: 8px 0; }
+#combatant form { margin-bottom: 12px; }

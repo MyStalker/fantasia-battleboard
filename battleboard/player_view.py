@@ -2,6 +2,7 @@
 
 from base64 import b64encode
 
+from .rulesets.resources import public_resources
 from .schema import ValidationError
 from .initiative import initiative_order
 
@@ -109,6 +110,8 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
                     public_token["hp_change"] = {field: hp_changes[token["id"]][field]
                                                  for field in ("lost", "gained", "end_hp")
                                                  if field in hp_changes[token["id"]]}
+            if state.get("ruleset", {}).get("id") == "mystaria":
+                public_token["mystaria_resources"] = public_resources(token) or {"health_bar": True, "reserves": []}
             if is_public(token, "altitude"):
                 public_token["absolute_z_ft"] = token["absolute_z_ft"]
                 public_token["support"] = token.get("support")
