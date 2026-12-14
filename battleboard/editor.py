@@ -44,6 +44,7 @@ STATIC = {
     "/environment.js": ("environment.js", "text/javascript; charset=utf-8"),
     "/medium.js": ("medium.js", "text/javascript; charset=utf-8"),
     "/advanced-status.js": ("advanced-status.js", "text/javascript; charset=utf-8"),
+    "/exception-status.js": ("exception-status.js", "text/javascript; charset=utf-8"),
     "/resources.js": ("resources.js", "text/javascript; charset=utf-8"),
     "/movement.js": ("movement.js", "text/javascript; charset=utf-8"),
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),
@@ -272,6 +273,9 @@ class BridgeHandler(LocalHandler):
                     from .rulesets.advanced_status import summary as advanced_summary
                     effects=[d for t in state["tokens"] if (d:=advanced_summary(t,state)) is not None]
                     if effects:result["advanced_statuses"]=effects
+                    from .rulesets.exception_summary import summary as exception_summary
+                    exceptions=[d for t in state["tokens"] if (d:=exception_summary(t)) is not None]
+                    if exceptions:result["status_exceptions"]=exceptions
             self.send_json(200, result)
             return
         if url.path in ("/bridge/dice", "/bridge/dice/attack"):

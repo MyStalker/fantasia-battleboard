@@ -5,6 +5,7 @@ import {createCombatantPanel} from "./combatant.js";
 import {createEnvironmentPanel} from "./environment.js";
 import {createMediumPanel} from "./medium.js";
 import {createAdvancedStatusPanel, advancedSummary} from "./advanced-status.js";
+import {createExceptionPanel} from "./exception-status.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
@@ -53,6 +54,7 @@ const renderEnvironment = createEnvironmentPanel({request,change,markDraft:()=>{
 const renderCombatant = createCombatantPanel({request,change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
 const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=>{draft=true;}});
+const renderExceptions = createExceptionPanel({request,change,markDraft:()=>{draft=true;}});
 const renderAdvancedStatus = createAdvancedStatusPanel({request,change,markDraft:()=>{draft=true;}});
 const renderStatuses = createStatusesPanel({request,change,markDraft:()=>{draft=true;}});
 
@@ -709,7 +711,7 @@ function render() {
   renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderAdvancedStatus(token,state);renderEnvironment(token,state);renderMedium(state,token);}
+  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderAdvancedStatus(token,state);renderExceptions(token,state);renderEnvironment(token,state);renderMedium(state,token);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -1105,7 +1107,14 @@ function updateMovementPathKind() {
 
 element("actions-review-status").addEventListener("click",()=>{
   if(state?.combat.turn_token_id){
-    selectToken(state.combat.turn_token_id);showPanel("statuses");element("advanced-status-panel").open=true;
+    selectToken(state.combat.turn_token_id);showPanel("statuses");
+    if(advancedSummary(currentToken(),state).awaiting)element("advanced-status-panel").open=true;
+    else{
+      element("exception-status-panel").open=true;
+      const f=element("exception-status-form").elements;
+      f.family.value="toxicity";f.family.dispatchEvent(new Event("change"));
+      f.method.value="tick";f.method.dispatchEvent(new Event("change"));
+    }
   }
 });
 element("movement-select-active").addEventListener("click", () => {

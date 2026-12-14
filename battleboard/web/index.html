@@ -290,6 +290,7 @@
         </form>
         <form id="status-edit-form" hidden>
           <h3>Review or adjust a track</h3>
+          <p>For DM-defined poison and Antidote, enter actual reviewed delivered reduction; the poison catalogue and final potency are not assumed.</p>
           <label>Track<select name="status_id" required></select></label>
           <label>Change<select name="kind"><option value="reduce">Reduce by delivered points</option><option value="ally_counter">Eligible ordinary ally counter</option><option value="clear_buildup">Clear buildup only</option><option value="end_effect">End active effect only</option><option value="set_clocks">Review and update clocks</option><option value="set_visibility">Change badge visibility</option><option value="remove">Remove entire track</option></select></label>
           <fieldset id="status-edit-reduce"><legend>Reduction</legend><label>Points<input name="amount" type="number" min=".000001" step="any" required></label></fieldset>
@@ -361,6 +362,20 @@
             <button type="submit">Preview advanced status</button>
             <p id="advanced-status-result" role="status" style="white-space:pre-wrap"></p>
             <button id="advanced-status-confirm" type="button" class="primary" disabled>Apply reviewed status</button>
+          </form>
+        </details>
+        <details id="exception-status-panel">
+          <summary>Toxicity, Hex and psychic conditions</summary>
+          <p id="exception-status-summary" style="white-space:pre-wrap"></p>
+          <form id="exception-status-form">
+            <label>Family<select name="family"><option value="toxicity">Toxicity / Afterglow</option><option value="hex">Hex exposure / medical crisis</option><option value="psychic">Psychic conditions</option></select></label>
+            <label>Operation<select name="method"></select></label>
+            <fieldset id="exception-status-fields"></fieldset>
+            <label>Actual delivery, action/payment, time, recovery or DM ruling<textarea name="reason" maxlength="500" rows="2" required></textarea></label>
+            <p>All inputs record reviewed actual effects. Damage routing, source eligibility, timing and player decisions remain under DM control. Poison types without approved conversions use the existing manual status controls.</p>
+            <button type="submit">Preview exception status</button>
+            <p id="exception-status-result" role="status" style="white-space:pre-wrap"></p>
+            <button type="button" id="exception-status-confirm" class="primary" disabled>Apply reviewed exception</button>
           </form>
         </details>
         <output id="status-preview-result" aria-live="polite"></output>

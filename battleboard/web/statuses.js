@@ -1,4 +1,5 @@
 import {advancedSummary} from "./advanced-status.js";
+import {exceptionSummary} from "./exception-status.js";
 const el = id => document.getElementById(id);
 const number = field => field.value === "" ? null : field.valueAsNumber;
 const title = severity => ["Buildup only", "Standard", "Advanced"][severity];
@@ -11,7 +12,7 @@ export function namedRestrictions(token) {
   const freeze = activeNamed(token, "freeze"), binding = activeNamed(token, "binding"), buried = activeNamed(token, "buried");
   const leg = binding?.severity === 1 && binding.named_effect.part === "leg";
   const frozen = freeze?.severity === 1, debris = buried?.severity === 1;
-  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2 || buried?.severity === 2 || advancedSummary(token).blocked,
+  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2 || buried?.severity === 2 || advancedSummary(token).blocked || exceptionSummary(token).incapacitated,
     halves: Number(frozen) + Number(leg) + Number(debris), pressure: 2 * Number(frozen) + Number(leg) + 2 * Number(debris) + advancedSummary(token).pressure};
 }
 

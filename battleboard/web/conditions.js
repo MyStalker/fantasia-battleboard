@@ -1,3 +1,4 @@
+import {exceptionBadges} from "./exception-status.js";
 const paths = {
   poison: "M12 2C9 7 4 12 4 16a8 8 0 0016 0c0-4-5-9-8-14z",
   prone: "M3 6h4v13H3z M9 7l5 2v3l6-1c2 0 3 2 2 4l-1 4H9z",
@@ -31,8 +32,7 @@ export function conditionBadges(conditions = [], elapsed = 0) {
 
 export function tokenConditions(token) {
   const conditions = token.conditions ?? [];
-  if (!token.mystaria_statuses?.length) return conditions;
-  return [...conditions, ...token.mystaria_statuses.filter(t => t.severity).map(t => ({
+  return [...conditions, ...exceptionBadges(token), ...(token.mystaria_statuses??[]).filter(t => t.severity).map(t => ({
     name: t.advanced_effect?.deafened ? "Deafened" : `${t.name} ${t.severity === 1 ? "I" : "II"}`, icon: "sparkle",
   }))];
 }

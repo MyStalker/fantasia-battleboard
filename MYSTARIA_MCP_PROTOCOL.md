@@ -153,3 +153,11 @@ attack, resource consumption or player choice; actual legal effects only.
 ### Stage 5i: advanced elemental statuses
 
 Use exact-revision reviewed `update_mystaria_advanced_status {token_id,method,inputs,reason}` through existing edit_encounter. See [ADVANCED_STATUS_EFFECTS.md](ADVANCED_STATUS_EFFECTS.md) for its complete shapes, `changes.advanced_statuses`, status/transfer receipts and exact actor-only NPC affected-turn reviews. No automatic energy mitigation, uncertain action-loss timing or player choices. Read the private derived advanced_statuses references.
+
+### Stage 5j: persistent and mental status exceptions
+
+Exact revision and reviewed `update_mystaria_toxicity`, `update_mystaria_hex`,
+`update_mystaria_psychic` operations through existing edit_encounter. Complete
+input shapes and ruling boundaries: [STATUS_EXCEPTIONS.md](STATUS_EXCEPTIONS.md).
+Read derived private status_exceptions; preview status exception receipts and
+resource changes, resolve actual damage and timing before advancement.
