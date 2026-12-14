@@ -98,7 +98,7 @@ BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
 DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
              "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
-             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence", "read_mystaria_events": "events", "mystaria_handoff": "handoff"}
+             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence", "execute_mystaria_npc_plan": "npc-plan", "read_mystaria_events": "events", "mystaria_handoff": "handoff"}
 DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
 DM_BATCH = {
     **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
@@ -217,6 +217,18 @@ TOOLS += [
          {**EDIT_ARGUMENTS, "steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object"}},
           "preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
          optional=("preview_only","dm_confirmed","preview_digest"), read_only=False),
+    tool("execute_mystaria_npc_plan", "Preview and approve a bounded conditional Mystaria NPC prefix. "
+         "New plan: UUID plan_id, steps of {actor_token_id,round,alternatives:[{when,operations,advance,reaction_review,"
+         "burning_proper_turn?,burning_manual_note?}]}. Up to 8 steps, 3 alternatives per step; first matching branch wins. "
+         "when is an AND list of {kind:health_at_least|token_present|out_of_combat,token_id,value} or "
+         "{kind:attack_hit,token_id,round,action_id,target_token_id,value:boolean}; empty when is an explicit final fallback. "
+         "Unknown evidence, invalid action, wrong initiative, hold or a non-advancing step stops safely. "
+         "Preview actual selected prefix and checkpoint; approve with identical request/revision and preview_digest. "
+         "Atomic save plus cursor; retry identical request only. Resume with stored plan_id and NO steps, fresh request/revision, "
+         "preview and DM approval; replace a paused plan only with explicit replace_plan_id. Supplied dice only; no PC decisions.",
+         {**EDIT_ARGUMENTS,"plan_id":{"type":"string"},"steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object"}},
+          "replace_plan_id":{"type":"string"},"preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
+         optional=("steps","replace_plan_id","preview_only","dm_confirmed","preview_digest"),read_only=False),
     tool("preview_mystaria_targeting", "Private read-only Mystaria path, movement and area geometry, exact revision required. "
          "Supply path {source_token_id,target_token_id,source_z_ft,target_z_ft,smoke?}. "
          "Smoke is optional DM-confirmed {tiles:[[column,row],...],endpoint_tiles:[[column,row],...],"

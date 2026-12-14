@@ -127,7 +127,7 @@ class EncounterEngine:
             raise RevisionConflict(expected_revision, current["revision"])
         return current
 
-    def submit(self, command, *, bridge_digest=None):
+    def submit(self, command, *, bridge_digest=None, npc_plan_checkpoint=False):
         """Apply or preview a single batch. A preview returns the proposed state."""
         validate_envelope(command)
         if bridge_digest is not None:
@@ -143,6 +143,13 @@ class EncounterEngine:
             frames = []
             preview = command.get("preview_only", False)
             for index, operation in enumerate(command["operations"]):
+                if isinstance(operation, dict) and operation.get("type") == "record_mystaria_npc_plan":
+                    if not npc_plan_checkpoint or index != len(command["operations"]) - 1:
+                        raise ValidationError("NPC plan checkpoints require the reviewed plan executor")
+                    from .npc_plan import apply_checkpoint
+                    apply_checkpoint(candidate, operation)
+                    kinds.append(operation["type"])
+                    continue
                 before = deepcopy(candidate) if isinstance(operation, dict) and operation.get("type") in (
                     "set_combat", "advance_mystaria_turn", "set_token_properties", "remove_token") else None
                 boundary_state = []

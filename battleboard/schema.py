@@ -417,8 +417,13 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", "mystaria_fire_exposures", "mystaria_fire_rounds", "mystaria_medium_log", "mystaria_toxicity_log", "mystaria_hex_log", "mystaria_psychic_log", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", "mystaria_fire_exposures", "mystaria_fire_rounds", "mystaria_medium_log", "mystaria_toxicity_log", "mystaria_hex_log", "mystaria_psychic_log", "mystaria_npc_plan", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
+    if "mystaria_npc_plan" in state:
+        require_capability(state, "npc_sequences")
+        revision(state["revision"])
+        from .npc_plan import validate_checkpoint
+        validate_checkpoint(state["mystaria_npc_plan"], state["revision"])
     for field,module in (("mystaria_toxicity_log","toxicity"),("mystaria_hex_log","hex_status"),("mystaria_psychic_log","psychic_status")):
         if field in state:
             require_capability(state,"status_exceptions")

@@ -1,6 +1,6 @@
 # Development Handoff
 
-## Current checkpoint — Battleboard 2.0 (December 13, 2026)
+## Current checkpoint — Battleboard 2.0 (December 14, 2026)
 
 The technical audit has been completed against main `e5e547e` plus pinned
 current Codex, Combat Lab and campaign snapshots. See
@@ -177,8 +177,16 @@ crisis and separate chronic records; mental buildup/release at 1×/4× and
 reviewed actual durations, Sleep/Coma incapacity and lawful counters. No
 new poison specifications, automatic impossible/unknown routing, forced
 player decisions or campaign changes. 241 Python and 62 Node tests pass.
-**Next:** conditional sequence/handoff follow-on and Windows/offline/live
-tunnel smoke and usability polish.
+**Stage 6c reviewed conditional/resumable NPC plans implemented:** see
+[RESUMABLE_NPC_PLANS.md](RESUMABLE_NPC_PLANS.md). Exact explicit predicates,
+first-match branches, isolated commit-semantics validation, a bounded approved
+valid prefix and durable checkpoint in one encounter revision. Unknown
+evidence, blocked actions and meaningful decisions pause, no PC choices or
+implicit fallback. Reopen/resume uses the exact stored plan with a fresh
+review after the pause. Consolidated receipts feed the existing verified local
+handoff. 251 Python and 62 Node tests pass.
+**Next:** Stage 6d mapped campaign handoff and deployed Slate integration,
+then Windows/offline/live tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication
 require the approved target/export contract.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.

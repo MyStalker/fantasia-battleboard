@@ -46,7 +46,8 @@ not replace, the existing milestones.
 | 5k — remaining advanced effects | Deferred pending specific canon / release needs | Ability-specific targeting, control, Air, poison/Hex rates and other unresolved mechanics remain DM adjudicated; prioritize usable AI integration and release verification. |
 | 6a — deterministic NPC sequence | Implemented and locally tested | Authenticated exact-revision preview/digest; ordered explicit NPC steps, one approved atomic prefix, verified player decision and reaction-hold boundaries, idempotency and rollback. |
 | 6b — private event journal and handoff | Implemented and locally tested | Atomic committed-revision journal, explicit retained coverage/gaps, compensating undo/redo, confirmed local handoff with chained cursor and digest. |
-| 6c — AI integration follow-on | Planned | Conditional/resumable sequence execution, mapped campaign handoff publication, hosted synthetic smoke, long-term archive. |
+| 6c — conditional/resumable NPC plans | Implemented and locally tested | Explicit bounded predicates/fallbacks; deterministic valid prefix and checkpoint committed atomically, reaction/PC/revision pauses, exact retry, fresh reviewed resume, consolidated journal and local handoff. |
+| 6d — AI integration release follow-on | Planned | Mapped campaign handoff publication, deployed Slate tool registration, hosted synthetic smoke and long-term archive. |
 | 7a — reviewed character import | Implemented and locally tested | Current-rule snapshot adapter, independent source/token ID, private preview/import, unknowns and independent reserves, no source overwrite or old-mechanics conversion. |
 | 7b — character integration and polish | Planned | Combined synthetic Mystaria loopback complete; PF regression suite retained. Direct current-sheet adapters/reconciliation, collapsible interface and workflow polish, Windows offline runs, performance and release/rollback check remain. |
 

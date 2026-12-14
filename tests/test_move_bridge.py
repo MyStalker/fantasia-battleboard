@@ -244,6 +244,42 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(100,mystaria.snapshot()["tokens"][2]["hp"]["current"])
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_conditional_plan_bridge_auth_retry_and_isolation(self):
+        from test_mystaria_npc_sequence import make, step
+        from test_mystaria_npc_plan import conditional, args_for, attack_hit
+        path = self.path.with_name("synthetic-conditional.json")
+        mystaria = make(path)
+        key = open_bridge_key(path.with_name("conditional.bridge-key"))
+        server = self.serve(BridgeServer(0, MoveBridge(mystaria), key, path))
+        state = mystaria.snapshot()
+        identity = state["encounter_id"]
+        auth = {"Authorization": "Bearer " + key}
+        route = "/bridge/dm/npc-plan"
+        args = args_for(mystaria,[conditional("npc1",([],step("npc1"))),
+            conditional("npc2",([attack_hit(True)],step("npc2")),([],step("npc2",operations=[])))])
+        body = {"encounter_id":identity,"arguments":{**args,"preview_only":True}}
+        self.assertIn(self.call(server,"POST",route,{},body)[0],(401,403))
+        self.assertEqual(409,self.call(server,"POST",route,auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(422,self.call(self.client,"POST",route,self.auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        remote = RemoteBridge(server.server_port,key,identity)
+        preview = remote.call("execute_mystaria_npc_plan",{**args,"preview_only":True})
+        self.assertEqual(state,mystaria.snapshot())
+        approved = {**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]}
+        result = remote.call("execute_mystaria_npc_plan",approved)
+        self.assertEqual(result,remote.call("execute_mystaria_npc_plan",approved))
+        self.assertEqual([0,0],result["checkpoint"]["selected"])
+        self.assertEqual("target",result["checkpoint"]["next_boundary"]["token_id"])
+        private = remote.call("read_dm_state",{})
+        self.assertEqual(result["checkpoint"]["plan_id"],private["state"]["mystaria_npc_plan"]["plan_id"])
+        cursor = {"expected_revision":result["applied_revision"],"after_revision":0}
+        journal = remote.call("read_mystaria_events",cursor)
+        self.assertTrue(journal["complete"])
+        self.assertEqual(result["checkpoint"],journal["events"][-1]["changes"]["npc_plan"]["after"])
+        h = remote.call("mystaria_handoff",cursor)
+        confirmed = remote.call("mystaria_handoff",{**cursor,"preview_only":False,"dm_confirmed":True,"preview_digest":h["preview_digest"]})
+        self.assertEqual("confirmed",confirmed["status"])
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def test_mystaria_private_journal_and_verified_handoff_over_bridge(self):
         from test_mystaria_npc_sequence import make, step, args_for
         path = self.path.with_name("synthetic-handoff.json")
@@ -584,7 +620,7 @@ class MoveBridgeTests(unittest.TestCase):
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
                           "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
                           "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
-                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting", "execute_mystaria_npc_sequence", "read_mystaria_events", "mystaria_handoff"},
+                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting", "execute_mystaria_npc_sequence", "execute_mystaria_npc_plan", "read_mystaria_events", "mystaria_handoff"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
