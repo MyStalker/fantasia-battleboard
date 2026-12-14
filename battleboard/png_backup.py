@@ -11,6 +11,7 @@ from .storage import reject_constant, unique_object
 from .rulesets.movement import tactical_ledger
 from .rulesets.actions import tactical_ledger as tactical_actions
 from .rulesets.resources import tactical_token
+from .rulesets.medium import tactical_terrain
 
 
 BACKUP_KEY = b"Fantasia Battleboard"
@@ -21,8 +22,10 @@ MAX_BACKUP_PNG = 128 * 1024 * 1024
 def tactical_backup(state):
     return {"version": 1, "state": {
         **{field: state[field] for field in
-           ("schema_version", "ruleset", "encounter_id", "revision", "terrain", "combat",
+           ("schema_version", "ruleset", "encounter_id", "revision", "combat",
             "effects", *schema.HP_CHANGE_FIELDS) if field in state},
+        "terrain": tactical_terrain(state),
+        **{field:state[field] for field in ("mystaria_fire_exposures","mystaria_fire_rounds") if field in state},
         **({"mystaria_movement": tactical_ledger(state)} if "mystaria_movement" in state else {}),
         **({"mystaria_actions": tactical_actions(state)} if "mystaria_actions" in state else {}),
         "arena": {field: value for field, value in state["arena"].items()

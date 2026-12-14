@@ -42,6 +42,7 @@ STATIC = {
     "/actions.js": ("actions.js", "text/javascript; charset=utf-8"),
     "/combatant.js": ("combatant.js", "text/javascript; charset=utf-8"),
     "/environment.js": ("environment.js", "text/javascript; charset=utf-8"),
+    "/medium.js": ("medium.js", "text/javascript; charset=utf-8"),
     "/resources.js": ("resources.js", "text/javascript; charset=utf-8"),
     "/movement.js": ("movement.js", "text/javascript; charset=utf-8"),
     "/ruler.js": ("ruler.js", "text/javascript; charset=utf-8"),

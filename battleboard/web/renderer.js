@@ -62,7 +62,7 @@ export function renderBoard(ctx, state, view, {
     ctx.lineWidth = region.id === selectedTerrain ? 2 : 1;
     ctx.stroke();
     if (w >= 44 && h >= 25) {
-      const label = isWater(region) ? `Water · ${region.terrain_properties.water_depth_ft ?? "?"} ft deep` : `${region.elevation_ft} ft`;
+      const label = region.mystaria_medium ? region.mystaria_medium.phase.replaceAll("_"," ") : isWater(region) ? `Water · ${region.terrain_properties.water_depth_ft ?? "?"} ft deep` : `${region.elevation_ft} ft`;
       if (circle) drawLabel(ctx, label, x + w / 2, y + h / 2 - 8 * labelScale, "center", w - 10, width, labelScale);
       else drawLabel(ctx, label, x + 5, y + 6, "left", w - 10, width, labelScale);
     }

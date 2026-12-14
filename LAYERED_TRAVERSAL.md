@@ -92,3 +92,8 @@ Windows visual/offline and hosted MCP deployment smoke remain pending.
 Verification: 210 Python and 55 Node tests pass (including synthetic authenticated
 bridge/editor checks and existing PF regressions); JS module syntax and unique
 HTML IDs checked.
+
+Stage 5h exception: managed Hot and Cold Ash are known actual surfaces costing
+2×. The layered walking cost may calculate Hot Ash traversal while explicitly
+reporting separate Burning exposure review; generic hazards still require DM
+cost. See [FIRE_AND_ASH.md](FIRE_AND_ASH.md).

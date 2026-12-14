@@ -141,3 +141,11 @@ configured planar cost. See [LAYERED_TRAVERSAL.md](LAYERED_TRAVERSAL.md). Actual
 movement legality, swim/air/ability restrictions, cover and reactions remain DM
 reviewed. Optional `layered_euclidean` table ruling integrates configured surface
 cost; explicit DM cost remains available. No new mutation endpoint.
+
+### Stage 5h: fire and ash media
+
+Use exact-revision reviewed `update_mystaria_medium {method,inputs,reason}`
+through existing edit_encounter. See [FIRE_AND_ASH.md](FIRE_AND_ASH.md) for
+record/convert/cool/age/round_fire/expose/douse/remove/visibility shapes.
+Review `changes.medium_events` and status/terrain changes. No automatic
+attack, resource consumption or player choice; actual legal effects only.

@@ -70,7 +70,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment, medium
+    if kind == medium.OP:
+        medium.apply(state,operation,path)
+        return kind
     if kind == environment.OP:
         environment.apply(state,operation,path,preview=preview)
         return kind
@@ -260,6 +263,8 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             region = operation["terrain"]
             schema.validate_terrain(region, f"{path}.terrain", arena, rule)
             existing = find_record(terrain, region["id"])
+            if "mystaria_medium" in region or existing and "mystaria_medium" in existing:
+                raise ValidationError("Use reviewed environmental medium operations for managed tiles")
             if existing is None:
                 terrain.append(region)
             else:
@@ -268,7 +273,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
                 terrain[terrain.index(existing)] = region
         case "remove_terrain":
             schema.fields(operation, path, {"type", "terrain_id"})
-            terrain.remove(require_record(terrain, operation["terrain_id"], "terrain", f"{path}.terrain_id"))
+            region=require_record(terrain, operation["terrain_id"], "terrain", f"{path}.terrain_id")
+            if "mystaria_medium" in region:
+                raise ValidationError("Use reviewed environmental medium operations for managed tiles")
+            terrain.remove(region)
         case "put_effect":
             schema.fields(operation, path, {"type", "effect"})
             effect = operation["effect"]
@@ -292,6 +300,7 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             if rule.ID == "mystaria":
                 actions.before_combat_change(state, combat)
                 movement.reset_for_new_combat(state, previous, combat)
+                medium.reset_for_new_combat(state, previous, combat)
                 statuses.review_carried_clocks(state, combat)
             if (previous["round"], previous["turn_token_id"]) != (combat["round"], combat["turn_token_id"]):
                 state.pop("turn_hp", None)

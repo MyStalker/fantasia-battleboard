@@ -64,6 +64,8 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
         if is_public(region, "terrain"):
             public_region = {field: region[field] for field in
                              ("x", "y", "width", "height", "elevation_ft", "shape", "color", "tactical") if field in region}
+            if "mystaria_medium" in region:
+                public_region["mystaria_medium"]={"phase":region["mystaria_medium"]["phase"]}
             view["terrain"].append(public_region)
             if side and "height_ft" in region:
                 public_region["height_ft"] = region["height_ft"]
