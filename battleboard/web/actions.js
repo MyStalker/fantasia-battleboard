@@ -29,7 +29,7 @@ export function preparedReactions(state) {
     .filter(a=>a.kind==="prepare_defense"&&a.status==="resolved"&&a.spent)
     .map(a=>({turn:t,action:a,token:state.tokens.find(token=>token.id===t.token_id)})));
   return {attack,pending:all.find(r=>r.action.reaction?.status==="pending"),
-    candidates:attack&&!active.hold?all.filter(r=>r.token&&r.token.kind!=="object"&&!r.token.out_of_combat&&
+    candidates:attack&&!active.hold?all.filter(r=>r.token&&r.token.kind!=="object"&&!r.token.out_of_combat&&r.token.mystaria_resources?.unconscious!==true&&
       r.turn.closed&&r.turn.token_id!==active.token_id&&r.turn.round<=active.round&&!r.action.reaction):[]};
 }
 

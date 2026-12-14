@@ -52,9 +52,16 @@ def validate_pool(pool, path, *, whole=False, extra=()):
 
 
 def validate_resources(value, hp, path):
-    schema.fields(value, path, set(blank_resources()))
+    schema.fields(value, path, set(blank_resources()), {"hp_knockout"})
     nullable_bool(value["qualifying_hero"], f"{path}.qualifying_hero")
     nullable_bool(value["unconscious"], f"{path}.unconscious")
+    if "hp_knockout" in value and type(value["hp_knockout"]) is not bool:
+        raise schema.ValidationError("HP knockout marker must be boolean")
+    if value.get("hp_knockout"):
+        count, remaining = value["knockout_count"], value["unconscious_hours_remaining"]
+        if (value["qualifying_hero"] is not True or value["unconscious"] is not True or type(count) is not int
+                or count < 1 or type(remaining) not in (int,float) or not 0 < remaining <= (1 if count == 1 else 8)):
+            raise schema.ValidationError("Tracked HP knockout requires an unconscious Hero with known count and lawful remaining hours")
     if type(value["health_bar"]) is not bool:
         raise schema.ValidationError(f"{path}.health_bar: expected boolean")
     guard = value["shimmer"]
@@ -211,8 +218,13 @@ def apply(state, operation, path):
         if "hp" in operation:
             schema.fields(hp, "Health", {"current", "max"})
             validate_pair(hp, "Health", whole=True)
-        validate_resources(operation["resources"], hp, "Mystaria resources")
-        props = {"mystaria_resources": deepcopy(operation["resources"])}
+        updated_resources = deepcopy(operation["resources"])
+        if not isinstance(updated_resources, dict):
+            raise schema.ValidationError("Resources must be an object")
+        if "hp_knockout" not in updated_resources and "hp_knockout" in (token.get("mystaria_resources") or {}):
+            updated_resources["hp_knockout"] = token["mystaria_resources"]["hp_knockout"]
+        validate_resources(updated_resources, hp, "Mystaria resources")
+        props = {"mystaria_resources": updated_resources}
         if "hp" in operation:
             props["hp"] = deepcopy(hp)
     elif kind == "adjust_mystaria_resource":
@@ -227,6 +239,8 @@ def apply(state, operation, path):
         new_value = pool["current"] + operation["delta"]
         check(new_value, "resulting reserve", 0, pool["max"])
         if resource_id == "health":
+            if operation["delta"] > 0 and (token.get("mystaria_resources") or {}).get("hp_knockout"):
+                raise schema.ValidationError("Use HP-knockout recovery to apply healing and evaluate early awakening")
             props = {"hp": {"current": new_value, "max": pool["max"]}}
         else:
             r = deepcopy(token.get("mystaria_resources") or blank_resources())

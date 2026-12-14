@@ -357,7 +357,7 @@ def prepared_reaction(state, op, path):
     if preparation is None or preparation["kind"] != "prepare_defense" or preparation["status"] != "resolved" or not preparation["spent"]:
         raise schema.ValidationError("Select an actual spent, resolved preparation with a declared trigger")
     if opening:
-        if defender.get("kind") == "object" or defender.get("out_of_combat"):
+        if defender.get("kind") == "object" or defender.get("out_of_combat") or (defender.get("mystaria_resources") or {}).get("unconscious") is True:
             raise schema.ValidationError("Choose an eligible prepared defender")
         if pending_reactions(state):
             raise schema.ValidationError("Resolve the pending prepared defense first")
@@ -382,6 +382,8 @@ def prepared_reaction(state, op, path):
         raise schema.ValidationError("Confirm the player's actual reaction decision before resolving")
     if op["outcome"] not in ("used", "not_used"):
         raise schema.ValidationError("Record whether this defense was used or not used")
+    if op["outcome"] == "used" and (defender.get("mystaria_resources") or {}).get("unconscious") is True:
+        raise schema.ValidationError("A recorded unconscious combatant cannot use a prepared defense")
     reaction.update(status="resolved", outcome=op["outcome"], resolution_reason=op["reason"])
     active["hold"] = None
     record(state, "reaction_close", op["reason"], token_id=defender["id"], action_id=preparation["id"])

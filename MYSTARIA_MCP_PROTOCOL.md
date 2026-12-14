@@ -68,6 +68,11 @@ is processed at the normal turn boundary. No inferred spell mechanics.
 Stage 5d adds reviewed `paint_mystaria_tiles` through edit_encounter.
 See [TERRAIN_PAINT.md](TERRAIN_PAINT.md). Paint/erase an exact named tile layer
 with DM-provided properties, never unrelated terrain.
+Stage 5e adds `resolve_mystaria_fall`, `record_mystaria_hp_knockout`,
+`recover_mystaria_hp_knockout` and `reset_mystaria_knockout_count` through
+edit_encounter. See [FALL_AND_RECOVERY.md](FALL_AND_RECOVERY.md).
+Preview the resulting recovery receipt, exact digest and DM-confirm; unknown
+survival, overflow and hazard cases remain manual.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

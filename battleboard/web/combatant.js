@@ -34,10 +34,51 @@ function readPool(parent) {
 }
 function group(title) { const g=node("fieldset"); g.append(node("legend",title)); return g; }
 
-export function createCombatantPanel({change,markDraft}) {
+export function describeRecovery(receipt) {
+  const c=receipt.calculation,b=receipt.before,a=receipt.after;
+  const lines=[];
+  if(receipt.type==="resolve_mystaria_fall")lines.push(`Uncontrolled fall ${c.effective_uncontrolled_ft} ft · raw ${c.raw_damage} · capped ${c.capped_damage} · water −${c.water_reduction} · HP damage ${c.damage}`);
+  if(receipt.type==="recover_mystaria_hp_knockout")lines.push(`Healing retained ${c.healing_applied} · first early-wake threshold ${c.first_wake_threshold} HP · natural wake floor ${c.natural_wake_floor} HP`);
+  lines.push(receipt.note,`Health ${b.health??"?"} → ${a.health??"?"} · Shimmer ${b.shimmer??"?"} → ${a.shimmer??"?"} · Guard ${b.guard_state??"?"} → ${a.guard_state??"?"}`,
+    `HP knockouts ${b.knockout_count??"?"} → ${a.knockout_count??"?"} · Unconscious hours ${b.unconscious_hours_remaining??"?"} → ${a.unconscious_hours_remaining??"?"}`);
+  return lines.join("\n");
+}
+
+export function createCombatantPanel({request,change,markDraft}) {
   const resourceForm=byId("combatant-resources-form"), statForm=byId("combatant-stats-form"),
     adjustForm=byId("combatant-adjust-form"), breakForm=byId("combatant-break-form"), details=byId("combatant-details");
-  let selected,revision,extra,health,shimmer,mana,guard;
+  const recoveryForm=byId("combatant-recovery-form"),recoveryApply=byId("combatant-recovery-apply"),recoveryOutput=byId("combatant-recovery-result");
+  let selected,revision,extra,health,shimmer,mana,guard,encounter,reviewed=null,generation=0;
+  function invalidateRecovery(){
+    generation++;reviewed=null;recoveryApply.disabled=true;recoveryOutput.textContent="";
+  }
+  function recoveryFields(){
+    const kind=recoveryForm.elements.kind.value,fall=kind==="resolve_mystaria_fall",recover=kind==="recover_mystaria_hp_knockout",record=kind==="record_mystaria_hp_knockout";
+    for(const [id,on] of [["fall-inputs",fall],["knockout-inputs",recover],["alive-inputs",recover||record],["rest-inputs",kind==="reset_mystaria_knockout_count"]]){
+      const field=byId(id);field.hidden=!on;field.disabled=!on;
+    }
+  }
+  recoveryForm.addEventListener("input",()=>{invalidateRecovery();recoveryFields();markDraft();});
+  recoveryForm.onsubmit=async e=>{
+    e.preventDefault();if(!selected||selected.kind==="object")return;
+    invalidateRecovery();
+    const f=recoveryForm.elements,type=f.kind.value,token_id=selected.id,expected_revision=revision,captured=encounter,
+      inputs=type==="resolve_mystaria_fall"?{uncontrolled_ft:number(f.uncontrolled_ft),deep_water:f.deep_water.value==="true",damage_mode:f.damage_mode.value}:
+        type==="recover_mystaria_hp_knockout"?{elapsed_hours:number(f.elapsed_hours),healing_hp:number(f.healing_hp),alive_confirmed:f.alive_confirmed.checked}:
+        type==="record_mystaria_hp_knockout"?{alive_confirmed:f.alive_confirmed.checked}:{qualifying_long_rest:f.qualifying_long_rest.checked},
+      operation={type,token_id,inputs,dm_confirmed:true,reason:f.reason.value.trim()},id=generation;
+    try{
+      const result=await request("/api/commands",{encounter_id:captured,expected_revision,request_id:crypto.randomUUID(),operations:[operation],preview_only:true});
+      if(id!==generation||selected?.id!==token_id||revision!==expected_revision||encounter!==captured)return;
+      const receipt=result.state.mystaria_recovery_log.at(-1);
+      recoveryOutput.textContent=describeRecovery(receipt);
+      if(!receipt.awaiting_ruling){reviewed={operation,expected_revision};recoveryApply.disabled=false;}
+    }catch(error){if(id===generation)recoveryOutput.textContent=error.message;}
+  };
+  recoveryApply.onclick=()=>{
+    if(!reviewed||reviewed.expected_revision!==revision||reviewed.operation.token_id!==selected?.id)return;
+    const plan=reviewed;invalidateRecovery();change([plan.operation],"Fall / HP recovery recorded",plan.expected_revision);
+  };
   const draft=()=>markDraft();
   for (const f of [resourceForm,statForm,adjustForm,breakForm]) f.addEventListener("input",draft);
   function addReserve(p) {
@@ -59,7 +100,8 @@ export function createCombatantPanel({change,markDraft}) {
       shimmer:{...readPool(shimmer),state:find(shimmer,"state").value||null},personal_mana:readPool(mana),
       reserves:[...extra.children].map(row=>({...readPool(row),id:row.dataset.id,label:find(row,"label").value.trim(),kind:find(row,"kind").value})),
       break_hours_remaining:number(find(guard,"break_hours_remaining")),knockout_count:number(find(guard,"knockout_count")),
-      unconscious:tri(find(guard,"unconscious")),unconscious_hours_remaining:number(find(guard,"unconscious_hours_remaining"))};
+      unconscious:tri(find(guard,"unconscious")),unconscious_hours_remaining:number(find(guard,"unconscious_hours_remaining")),
+      ...(find(guard,"hp_knockout").checked||selected.mystaria_resources?.hp_knockout!==undefined?{hp_knockout:find(guard,"hp_knockout").checked}:{})};
     operation("set_mystaria_resources",{resources,hp:{current:number(find(health,"current")),max:number(find(health,"max"))},reason:reason(resourceForm)});
   };
   statForm.onsubmit=e=>{
@@ -73,7 +115,8 @@ export function createCombatantPanel({change,markDraft}) {
   breakForm.onsubmit=e=>{e.preventDefault();operation("record_shimmer_break",{post_mitigation_damage:number(breakForm.elements.damage),
     reason:reason(breakForm)});};
   return function render(token,state) {
-    selected=token; revision=state.revision;
+    if(selected?.id!==token?.id||revision!==state.revision||encounter!==state.encounter_id)invalidateRecovery();
+    selected=token; revision=state.revision;encounter=state.encounter_id;
     details.hidden=!token||token.kind==="object";
     byId("combatant-selected").textContent=details.hidden?"Select a character token.":`${token.name} · ${token.id}`;
     if(details.hidden)return;
@@ -82,6 +125,10 @@ export function createCombatantPanel({change,markDraft}) {
     for(const p of allPools({...token,mystaria_resources:r})) {
       const line=node("div",`${p.label}: ${p.current??"?"} / ${p.max??"?"}`);line.style.color=p.color;summary.append(line);
     }
+    if(r.hp_knockout)summary.append(node("div",`HP knockout #${r.knockout_count} · ${r.unconscious_hours_remaining} h remaining (use HP knockout recovery for healing)`));
+    const recovery=[...(state.mystaria_recovery_log??[])].reverse().find(e=>e.token_id===token.id);
+    byId("combatant-recovery-latest").textContent=recovery?`Latest fall/recovery · ${describeRecovery(recovery)}`:"No recorded fall or HP knockout.";
+    recoveryFields();
     const last=[...(state.mystaria_resource_log??[])].reverse().find(e=>e.token_id===token.id);
     byId("combatant-last").textContent=last?`Latest resource event: ${last.reason} · ${last.changes.map(c=>`${c.resource_id}: ${c.before?.current??"?"} → ${c.after?.current??"?"}`).join("; ")}${last.emergency_break? ` · Negated ${last.emergency_break.negated_damage} damage (threshold ${last.emergency_break.threshold})`:""}`:"No recorded resource changes.";
     health=group("Ordinary Health"); health.append(label("Current",numeric("current",token.hp?.current,true)),
@@ -94,7 +141,8 @@ export function createCombatantPanel({change,markDraft}) {
       label("Break hours remaining",numeric("break_hours_remaining",r.break_hours_remaining)),
       label("Knockouts recorded",numeric("knockout_count",r.knockout_count,true)),
       label("Unconscious",select("unconscious",yesNo,String(r.unconscious??""))),
-      label("Unconscious hours remaining",numeric("unconscious_hours_remaining",r.unconscious_hours_remaining)));
+      label("Unconscious hours remaining",numeric("unconscious_hours_remaining",r.unconscious_hours_remaining)),
+      label("HP knockout tracked (manual correction/adoption only)",input("hp_knockout","checkbox",r.hp_knockout)));
     extra=node("div");
     for (const p of r.reserves)addReserve(p);
     const add=node("button","Add independent reserve");add.type="button";add.onclick=()=>{

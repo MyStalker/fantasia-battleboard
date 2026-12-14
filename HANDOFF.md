@@ -132,6 +132,14 @@ Combined synthetic loopback scenario exercises reviewed character import, manual
 terrain/zone editing, smoke targeting, approved NPC sequences, PC preparation,
 reaction hold, expiry, encounter termination, confirmed handoffs and save/reload.
 180 Python and 49 JavaScript tests pass. No Windows or deployed-tunnel smoke is implied.
+**Stage 5e falling damage and HP knockout implemented:** see
+[FALL_AND_RECOVERY.md](FALL_AND_RECOVERY.md). Current Codex fall cap, qualified
+water reduction, special dormant Guard rescue, confirmed surviving HP knockout,
+first/repeat awakening and qualifying long-rest count reset. Actual rescue,
+death, drowning and uncertain overflow remain adjudicated. The private
+receipt and optional distinct HP-knockout marker persist; no automatic sleep
+benefits or independent clock changes. Unconscious actors cannot spend actions,
+paid movement or use prepared defense. 189 Python and 51 Node tests pass.
 **Next:** remaining advanced sourced tactical effects and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication
