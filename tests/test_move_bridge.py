@@ -266,6 +266,34 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(mystaria.snapshot(),EncounterEngine.open(path).snapshot())
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_environmental_impact_and_burial_editor_bridge(self):
+        from test_mystaria_environment import EnvironmentTests, impact, apply_buried, counter
+        path=self.path.with_name("synthetic-environment.json")
+        fixture=EnvironmentTests();mystaria=fixture.make(path=path)
+        key=open_bridge_key(path.with_name("environment.bridge-key"))
+        server=self.serve(BridgeServer(0,MoveBridge(mystaria),key,path))
+        editor=self.serve(EditorServer(0,mystaria,path))
+        identity=mystaria.snapshot()["encounter_id"]
+        remote=RemoteBridge(server.server_port,key,identity)
+        local={"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        fixture.commit_drop(mystaria)
+        args={"expected_revision":mystaria.snapshot()["revision"],"request_id":str(uuid4()),"operations":[impact()]}
+        p=remote.call("edit_encounter",{**args,"preview_only":True})
+        self.assertEqual(100,p["changes"]["environmental_impacts"][0]["calculation"]["target_results"][0]["damage"])
+        self.assertEqual(750,p["changes"]["environmental_impacts"][0]["calculation"]["target_results"][0]["burial_buildup"])
+        result=remote.call("edit_encounter",{**args,"dm_confirmed":True,"preview_digest":p["preview_digest"]})
+        self.assertEqual(200,fixture.tok(mystaria)["hp"]["current"])
+        self.assertNotIn("mystaria_statuses",fixture.tok(mystaria))
+        command={"encounter_id":identity,"request_id":str(uuid4()),"expected_revision":result["applied_revision"],
+                 "operations":[apply_buried(scale="room",h=200)]}
+        code,preview=self.call(editor,"POST","/api/commands",local,{**command,"preview_only":True})
+        self.assertEqual(200,code)
+        self.assertEqual(750,preview["state"]["tokens"][1]["mystaria_statuses"][0]["buildup"])
+        self.assertEqual(200,self.call(editor,"POST","/api/commands",local,command)[0])
+        self.assertEqual(2,fixture.tok(mystaria)["mystaria_statuses"][0]["severity"])
+        self.assertEqual(mystaria.snapshot(),EncounterEngine.open(path).snapshot())
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()

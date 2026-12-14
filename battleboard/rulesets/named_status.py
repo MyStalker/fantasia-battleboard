@@ -5,7 +5,7 @@ from .. import schema
 from . import direct_attack, resources
 
 OP = "set_mystaria_named_effect"
-PROFILES = ("burning", "freeze", "binding")
+PROFILES = ("burning", "freeze", "binding", "buried")
 PARTS = ("arm", "leg", "mouth", "eyes")
 MAX_LOG = 128
 
@@ -14,7 +14,7 @@ def validate(profile):
     schema.fields(profile, "named status", {"profile", "part", "location", "burning_next"})
     name = profile["profile"]
     if name not in PROFILES:
-        raise schema.ValidationError("Choose Burning, Freeze or Binding")
+        raise schema.ValidationError("Choose Burning, Freeze, Binding or Buried")
     if name == "binding":
         if profile["part"] not in PARTS:
             raise schema.ValidationError("Choose an actual arm, leg, mouth or eyes")
@@ -34,11 +34,11 @@ def active(token, name):
 
 
 def restrictions(token):
-    freeze, binding = active(token, "freeze"), active(token, "binding")
+    freeze, binding, buried = active(token, "freeze"), active(token, "binding"), active(token, "buried")
     part = binding["named_effect"]["part"] if binding else None
-    incapable = bool((freeze and freeze["severity"] == 2) or (binding and binding["severity"] == 2))
-    half = int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg"))
-    pressure = 2 * int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg"))
+    incapable = bool((freeze and freeze["severity"] == 2) or (binding and binding["severity"] == 2) or (buried and buried["severity"] == 2))
+    half = int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg")) + int(bool(buried and buried["severity"] == 1))
+    pressure = 2 * int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg")) + 2 * int(bool(buried and buried["severity"] == 1))
     return {"incapacitated": incapable, "half_movement_sources": half, "pressure_contributions": pressure,
             "binding_location": binding["named_effect"]["location"] if binding and binding["severity"] == 1 else None,
             "binding_part": part if binding and binding["severity"] == 1 else None}
@@ -85,6 +85,8 @@ def apply(state, op, path):
     profile = {k: op[k] for k in ("profile", "part", "location", "burning_next")}
     validate(profile)
     name = profile["profile"]
+    if name == "buried" or track.get("environmental_burial"):
+        raise schema.ValidationError("Use dedicated environmental Burial operations")
     matching = {track["id"].lower(), track["name"].strip().casefold()}
     if name not in matching and (name != "binding" or "jestercraft binding" not in matching):
         raise schema.ValidationError("Named automation must match the actual status")
