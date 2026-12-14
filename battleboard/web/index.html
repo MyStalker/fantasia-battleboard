@@ -65,6 +65,7 @@
         <button id="statuses-tab" type="button" data-panel="statuses" aria-pressed="false" hidden>Statuses</button>
         <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
+        <button id="targeting-tab" type="button" data-panel="targeting" aria-pressed="false" hidden>Targeting</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
         <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
       </nav>
@@ -409,6 +410,32 @@
             </form>
           </details>
         </div>
+      </section>
+      <section id="targeting" class="panel" hidden>
+        <h2>Mystaria targeting</h2>
+        <p>DM-only geometry preview. Confirm reach, line of sight/effect, cover and affected creatures at the table.</p>
+        <form id="targeting-path-form">
+          <h3>Attack path</h3>
+          <label>Selected source<output id="targeting-source"></output></label>
+          <label>Target<select name="target"></select></label>
+          <label>Source height above token base (ft)<input name="source_offset" type="number" min="0" step="any" value="0" required></label>
+          <label>Target height above token base (ft)<input name="target_offset" type="number" min="0" step="any" value="0" required></label>
+          <details><summary>Confirm smoke-filled tiles</summary>
+            <p>Enter all actual smoke-filled tiles along this sightline, including occupied endpoint tiles. Use zero-based [column,row] pairs. Blank means unreviewed.</p>
+            <label>Smoke tiles (JSON)<textarea name="tiles" placeholder="[[1,2],[2,2]]"></textarea></label>
+            <label>Occupied endpoint smoke tiles (JSON)<textarea name="endpoints" placeholder="[[1,2]]"></textarea></label>
+            <label><input name="smoke_sense" type="checkbox"> Actual Smoke Sense applies</label>
+          </details>
+          <button type="submit">Preview attack path</button>
+        </form>
+        <form id="targeting-area-form">
+          <h3>Volume / area</h3>
+          <p>Coordinates in grid units; elevations in feet. Edit the template. Circle uses center and radius_ft; rectangle uses from/to; line, cone and custom polygon use vertices in boundary order.</p>
+          <label>Area definition (JSON)<textarea name="area" rows="6" required>{"shape":"circle","center":[3.5,3.5],"radius_ft":10,"bottom_ft":0,"top_ft":10}</textarea></label>
+          <button type="submit">Preview affected footprints</button>
+        </form>
+        <button id="targeting-clear" type="button">Clear preview</button>
+        <pre id="targeting-result" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
       </section>
       <section id="movement" class="panel" hidden>
         <h2>Mystaria movement</h2>

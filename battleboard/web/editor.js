@@ -261,7 +261,8 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses") && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting") && !usesMystaria(state)) return;
+  if (name !== "targeting") clearTargeting();
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
     board.movementPlan = null;
@@ -287,7 +288,7 @@ function selectToken(id) {
     selectedToken = id;
     render();
   }
-  if (!usesMystaria(state) || element("combatant").hidden && element("statuses").hidden) showPanel("tokens");
+  if (!usesMystaria(state) || element("combatant").hidden && element("statuses").hidden && element("targeting").hidden) showPanel("tokens");
 }
 
 function selectRegion(id) {
@@ -671,7 +672,8 @@ function render() {
   element("combatant-tab").hidden = !usesMystaria(state);
   element("actions-tab").hidden = !usesMystaria(state);
   element("statuses-tab").hidden = !usesMystaria(state);
-  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden)) showPanel("tokens");
+  element("targeting-tab").hidden = !usesMystaria(state);
+  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -681,6 +683,7 @@ function render() {
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
+  renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
   if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);}
@@ -780,6 +783,67 @@ function render() {
   if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
 }
+
+const targetingPathForm = element("targeting-path-form");
+const targetingAreaForm = element("targeting-area-form");
+let targetingIdentity = null, targetingGeneration = 0;
+function clearTargeting() {
+  targetingGeneration++;
+  board.targeting = null;
+  element("targeting-result").textContent = "";
+  board.draw();
+}
+function renderTargeting(token) {
+  const identity = [state.encounter_id, state.revision, token?.id].join(":");
+  if (identity !== targetingIdentity) clearTargeting();
+  targetingIdentity = identity;
+  element("targeting-source").textContent = token?.name || "Select a source";
+  const targets = state.tokens.filter(({id}) => id !== token?.id);
+  const chosen = targets.find(t=>t.id===targetingPathForm.elements.target.value)?.id ?? targets[0]?.id;
+  options(targetingPathForm.elements.target, targets, chosen, item => item.name);
+  targetingPathForm.querySelector("button[type=submit]").disabled = !token || !targets.length;
+}
+async function showTargeting(args) {
+  const identity = targetingIdentity, generation = ++targetingGeneration;
+  try {
+    const result = await request("/api/targeting", {encounter_id:state.encounter_id,expected_revision:state.revision,...args});
+    if (generation !== targetingGeneration || identity !== targetingIdentity || element("targeting").hidden) return;
+    board.targeting = result;
+    const lines = [`Revision ${result.revision} · geometry only`];
+    if (result.path) {
+      const p = result.path;
+      lines.push(`Sightline ${formatDistance(p.sightline_ft)} · body gap ${p.geometry.body_gap_ft == null ? "unknown" : formatDistance(p.geometry.body_gap_ft)}`);
+      for (const item of p.terrain_contacts) lines.push(`${item.terrain_id} · ${item.category} · ${item.contact} · sight: ${item.blocks_sight ?? "unknown"} · effect: ${item.blocks_effect ?? "unknown"} · cover: ${item.cover ?? "unknown"}`);
+      lines.push(p.smoke ? `Confirmed smoke: ${p.smoke.attack_modifier} Attack${p.smoke.smoke_prevents_sight_and_direct_attack ? " · blocks sight and direct attacks" : ""}` : "Smoke not adjudicated.");
+    }
+    if (result.area) for (const candidate of result.area.candidates) {
+      lines.push(`${state.tokens.find(t=>t.id===candidate.token_id)?.name ?? candidate.token_id} · ${candidate.contact}${candidate.out_of_combat ? " · out of combat" : ""}`);
+    }
+    if (result.area && !result.area.candidates.length) lines.push("No footprint candidates.");
+    lines.push("DM determines legal targeting.");
+    element("targeting-result").textContent = lines.join("\n");
+    board.draw();
+  } catch (error) {if (generation === targetingGeneration) {clearTargeting();element("targeting-result").textContent = error.message;}}
+}
+targetingPathForm.addEventListener("submit", event => {
+  event.preventDefault();
+  const f = targetingPathForm.elements, source = currentToken(), target = state.tokens.find(t=>t.id===f.target.value);
+  if (!source || !target) return;
+  try {
+    const path = {source_token_id:source.id,target_token_id:target.id,source_z_ft:source.absolute_z_ft+f.source_offset.valueAsNumber,
+      target_z_ft:target.absolute_z_ft+f.target_offset.valueAsNumber};
+    if (f.tiles.value.trim()) path.smoke = {tiles:JSON.parse(f.tiles.value),endpoint_tiles:JSON.parse(f.endpoints.value || "[]"),
+      smoke_sense:f.smoke_sense.checked,dm_confirmed:true};
+    showTargeting({path});
+  } catch (error) {clearTargeting();element("targeting-result").textContent = error.message;}
+});
+targetingAreaForm.addEventListener("submit", event => {
+  event.preventDefault();
+  try {showTargeting({area:JSON.parse(targetingAreaForm.elements.area.value)});}
+  catch (error) {clearTargeting();element("targeting-result").textContent=error.message;}
+});
+for (const form of [targetingPathForm,targetingAreaForm]) form.addEventListener("input",clearTargeting);
+element("targeting-clear").addEventListener("click",clearTargeting);
 
 function movementTurnLabel(turn, actor) {
   const restrictions=namedRestrictions(actor);

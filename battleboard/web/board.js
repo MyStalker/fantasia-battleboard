@@ -41,6 +41,7 @@ export class Board {
     this.grid = true;
     this.showTrails = true;
     this.movementPlan = null;
+    this.targeting = null;
     this.side = false;
     this.snap = {token: false, region: false};
     this.pan = {x: 0, y: 0};
@@ -190,6 +191,37 @@ export class Board {
     this.draw();
   }
 
+  drawTargeting(ctx, preview, view) {
+    const {left, top, unit} = view;
+    const point = ([x,y]) => [left+x*unit, top+y*unit];
+    ctx.save();
+    ctx.strokeStyle = "#f5d36a";
+    ctx.fillStyle = "#f5d36a30";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5,4]);
+    const area = preview.area?.area;
+    if (area) {
+      ctx.beginPath();
+      if (area.shape === "circle") {
+        ctx.arc(...point(area.center), area.radius_ft/this.state.arena.feet_per_square*unit, 0, 2*Math.PI);
+      } else if (area.shape === "rectangle") {
+        const [x,y] = point(area.from), [r,b] = point(area.to);
+        ctx.rect(x,y,r-x,b-y);
+      } else {
+        ctx.moveTo(...point(area.vertices[0]));
+        for (const vertex of area.vertices.slice(1)) ctx.lineTo(...point(vertex));
+        ctx.closePath();
+      }
+      ctx.fill("evenodd"); ctx.stroke();
+    }
+    if (preview.path) {
+      ctx.beginPath();
+      ctx.moveTo(...point(preview.path.start)); ctx.lineTo(...point(preview.path.end));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   draw() {
     if (!this.state) return;
     const view = this.view();
@@ -203,13 +235,16 @@ export class Board {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     const arena = this.state.arena;
     const legacy = usesPathfinder(this.state);
+    const targeting = !legacy && this.targeting?.revision === this.state.revision &&
+      this.targeting.encounter_id === this.state.encounter_id ? this.targeting : null;
+    const candidates = targeting?.area?.candidates ?? [];
     if (this.side) {
       const tokens = this.orderedTokens().map((token) => ({...token, ...this.dragPosition("token", token.id)}));
       const hovering = this.hoverPoint && !this.pointer && !this.measureMode ? this.sideTarget(this.hoverPoint, view).target : null;
       const source = tokens.find(({id}) => id === (this.pointer?.kind === "token" ? this.pointer.target.id : hovering?.id));
       const reach = legacy && source && source.kind !== "object" && !source.out_of_combat ? source : null;
       const effects = this.effectsForView(view);
-      const reachable = new Set(), highlighted = new Set();
+      const reachable = new Set(), highlighted = new Set(candidates.map(item=>item.token_id));
       for (const token of tokens) {
         if (reach && reach.id !== token.id && rangeIsWithinReach(reach, measureRange(reach, token, arena), arena)) reachable.add(token.id);
         if (effects.some((effect) => effect.highlight_tokens !== false && touchesBurst(token, effect, arena.feet_per_square))) highlighted.add(token.id);
@@ -241,7 +276,7 @@ export class Board {
     }
     const effects = this.effectsForView(view);
     const activeEffects = effects.filter((effect) => effect.highlight_tokens !== false);
-    const highlightedTokens = new Set();
+    const highlightedTokens = new Set(candidates.map(item=>item.token_id));
     if (activeEffects.length) {
       for (const token of this.state.tokens) {
         const position = this.dragPosition("token", token.id);
@@ -257,6 +292,7 @@ export class Board {
       dragPosition: (kind, id) => this.dragPosition(kind, id),
       highlightedTokens, reachableTokens,
       drawOverlay: () => {
+        if (targeting) this.drawTargeting(ctx, targeting, view);
         if (this.showTrails) drawTrails(ctx, this.state.movement ?? [], view);
         if (showReach) drawReach(ctx, reachToken, arena, view, reachElevation);
         for (const effect of effects) {
