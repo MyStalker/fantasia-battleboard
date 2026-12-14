@@ -70,7 +70,16 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment, medium, advanced_status
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment, medium, advanced_status, toxicity, hex_status, psychic_status
+    if kind == toxicity.OP:
+        toxicity.apply(state,operation,path,preview=preview)
+        return kind
+    if kind == hex_status.OP:
+        hex_status.apply(state,operation,path)
+        return kind
+    if kind == psychic_status.OP:
+        psychic_status.apply(state,operation,path)
+        return kind
     if kind == advanced_status.OP:
         advanced_status.apply(state,operation,path)
         return kind
@@ -194,7 +203,7 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
             if "mystaria_character_ref" in properties:
                 raise ValidationError("Character source identity is immutable; import a reviewed new token or use undo")
-            if "mystaria_statuses" in properties:
+            if {"mystaria_statuses","mystaria_toxicity","mystaria_hex","mystaria_psychic"} & properties.keys():
                 raise ValidationError("Use the dedicated Mystaria status operations")
             if not _resource_update and {"mystaria_resources", "mystaria_stats"} & properties.keys():
                 raise ValidationError("Use the dedicated Mystaria resource or statistics operation")
@@ -303,6 +312,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             if rule.ID == "mystaria":
                 actions.before_combat_change(state, combat)
                 advanced_status.finish_turn(state,combat)
+                toxicity.finish_turn(state,combat)
+                toxicity.new_combat(state,combat)
+                hex_status.new_combat(state,combat)
+                psychic_status.review_carried_clocks(state,combat)
                 advanced_status.new_combat(state,combat)
                 movement.reset_for_new_combat(state, previous, combat)
                 medium.reset_for_new_combat(state, previous, combat)

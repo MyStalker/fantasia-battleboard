@@ -42,7 +42,7 @@ MOVEMENT_MODES = ("walk", "fly", "swim", "climb", "teleport")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref", "mystaria_toxicity", "mystaria_hex", "mystaria_psychic"}
 TRAIL_HP_FIELDS = ("trail_hp", "dm_trail_hp")
 HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp",
                     *TRAIL_HP_FIELDS)
@@ -383,7 +383,7 @@ def same_ruleset(first, second):
 
 def validate_ruleset_token(token, path, rule):
     if rule.ID == LEGACY_RULESET:
-        if {"mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref"} & token.keys():
+        if {"mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref", "mystaria_toxicity", "mystaria_hex", "mystaria_psychic"} & token.keys():
             raise ValidationError(f"{path}: Mystaria resource/profile/status fields are not Pathfinder fields")
         if token.get("support") not in LEGACY_SUPPORTS:
             raise ValidationError(f"{path}.support: this support mode is Mystaria-only")
@@ -398,6 +398,12 @@ def validate_ruleset_token(token, path, rule):
         validate_tracks(token["mystaria_statuses"], f"{path}.mystaria_statuses")
         if token["mystaria_statuses"] and token.get("kind") == "object":
             raise ValidationError(f"{path}: remove active status tracks before converting to an object")
+    for field,module in (("mystaria_toxicity","toxicity"),("mystaria_hex","hex_status"),("mystaria_psychic","psychic_status")):
+        if field in token:
+            if token.get("kind")=="object":raise ValidationError(f"{path}: managed status exceptions require a creature")
+            from .rulesets import toxicity, hex_status, psychic_status
+            validators={"toxicity":toxicity.validate,"hex_status":hex_status.validate,"psychic_status":psychic_status.validate_tracks}
+            validators[module](token[field],f"{path}.{field}")
     if "mystaria_character_ref" in token:
         from .character_import import validate_reference
         validate_reference(token["mystaria_character_ref"], f"{path}.mystaria_character_ref")
@@ -411,8 +417,13 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", "mystaria_fire_exposures", "mystaria_fire_rounds", "mystaria_medium_log", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", "mystaria_fire_exposures", "mystaria_fire_rounds", "mystaria_medium_log", "mystaria_toxicity_log", "mystaria_hex_log", "mystaria_psychic_log", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
+    for field,module in (("mystaria_toxicity_log","toxicity"),("mystaria_hex_log","hex_status"),("mystaria_psychic_log","psychic_status")):
+        if field in state:
+            require_capability(state,"status_exceptions")
+            from .rulesets import toxicity, hex_status, psychic_status
+            {"toxicity":toxicity,"hex_status":hex_status,"psychic_status":psychic_status}[module].validate_log(state[field])
     if "mystaria_resource_log" in state:
         require_capability(state, "combatant_resources")
         from .rulesets.resources import validate_log

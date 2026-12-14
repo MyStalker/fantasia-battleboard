@@ -25,13 +25,17 @@ from .rulesets.burial import OP_TYPES as BURIAL_OPS
 from .rulesets.environment import OP as IMPACT_OP
 from .rulesets.medium import OP as MEDIUM_OP
 from .rulesets.advanced_status import OP as ADVANCED_STATUS_OP, summary as advanced_summary
+from .rulesets.toxicity import OP as TOXICITY_OP
+from .rulesets.hex_status import OP as HEX_OP
+from .rulesets.psychic_status import OP as PSYCHIC_OP
+from .rulesets.exception_summary import summary as exception_summary
 
 
 OPERATIONS = frozenset({
     "add_token", "remove_token", "move_token", "set_token_properties", "adjust_hp",
     "set_arena", "put_terrain", "remove_terrain", "put_effect", "remove_effect", "set_combat",
     "clear_movement",
-}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}
+}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, TOXICITY_OP, HEX_OP, PSYCHIC_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}
 
 
 def advance_combat(state):
@@ -98,7 +102,7 @@ def review(state, proposed):
             for key in dict.fromkeys([*old_reactions, *new_reactions]) if old_reactions.get(key) != new_reactions.get(key)]
     for log, group in (("mystaria_attack_log", "direct_attacks"), ("mystaria_maneuver_log", "maneuvers"),
                        ("mystaria_status_log", "status_events"), ("mystaria_turn_effect_log", "turn_effects"),
-                       ("mystaria_recovery_log", "recovery_events"), ("mystaria_impact_log", "environmental_impacts"), ("mystaria_medium_log", "medium_events")):
+                       ("mystaria_recovery_log", "recovery_events"), ("mystaria_impact_log", "environmental_impacts"), ("mystaria_medium_log", "medium_events"), ("mystaria_toxicity_log","toxicity_events"), ("mystaria_hex_log","hex_events"), ("mystaria_psychic_log","psychic_events")):
         old_log, new_log = state.get(log, []), proposed.get(log, [])
         if old_log != new_log:
             previous = old_log[-1]["sequence"] if old_log else 0
@@ -106,6 +110,9 @@ def review(state, proposed):
     old_advanced={t["id"]:d for t in state["tokens"] if (d:=advanced_summary(t,state)) is not None}
     new_advanced={t["id"]:d for t in proposed["tokens"] if (d:=advanced_summary(t,proposed)) is not None}
     if old_advanced!=new_advanced:changes["advanced_statuses"]=[{"token_id":k,"before":old_advanced.get(k),"after":new_advanced.get(k)} for k in dict.fromkeys([*old_advanced,*new_advanced]) if old_advanced.get(k)!=new_advanced.get(k)]
+    old_ex={t["id"]:d for t in state["tokens"] if (d:=exception_summary(t)) is not None}
+    new_ex={t["id"]:d for t in proposed["tokens"] if (d:=exception_summary(t)) is not None}
+    if old_ex!=new_ex:changes["status_exceptions"]=[{"token_id":k,"before":old_ex.get(k),"after":new_ex.get(k)} for k in dict.fromkeys([*old_ex,*new_ex]) if old_ex.get(k)!=new_ex.get(k)]
     return changes
 
 
@@ -126,7 +133,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
     for _, operation in schema.items(args["operations"], "operations", 40):
         if not isinstance(operation, dict) or not isinstance(operation.get("type"), str) or operation["type"] not in OPERATIONS:
             raise schema.ValidationError("Unsupported remote operation")
-        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}):
+        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, TOXICITY_OP, HEX_OP, PSYCHIC_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}):
             operation = {**operation, "dm_confirmed": True}
         operations.append(operation)
     digest = hashlib.sha256(json.dumps([turn, args], sort_keys=True).encode()).hexdigest()
@@ -200,7 +207,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
         if "attack" in args:
             # Validate all attack fields with a fixed miss before any random draws or edits.
             schema.ruleset_for(state).attack(attack["roll"], lambda _: 0)
-        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
+        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | ZONE_OPS | RECOVERY_OPS | BURIAL_OPS | {IMPACT_OP, MEDIUM_OP, ADVANCED_STATUS_OP, TOXICITY_OP, HEX_OP, PSYCHIC_OP, DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT, PAINT_OP}) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
         if schema.ruleset_for(state).ID == "mystaria" and any(op["type"] == "set_combat" for op in operations):
             review_required = True
         if review_required:

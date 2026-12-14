@@ -283,6 +283,12 @@ def apply(state, operation, path):
     track = next((t for t in tracks if t["id"] == key), None)
     from .advanced_status import guard_generic
     guard_generic(token,operation,track)
+    if operation["type"]=="apply_mystaria_status":
+        keys={key,str(operation.get("name","")).strip().casefold()}
+        if ("toxicity" in keys and "mystaria_toxicity" in token
+                or keys & {"hex","hexed"} and "mystaria_hex" in token
+                or any(t["profile"] in keys for t in token.get("mystaria_psychic",[]))):
+            raise schema.ValidationError("Use the managed status exception, not a duplicate manual status")
     if track and track.get("environmental_burial") and not (operation["type"] == "edit_mystaria_status" and operation.get("kind") == "set_visibility"):
         raise schema.ValidationError("Use dedicated Burial reduction/Break operations; ordinary clocks/spell buildup do not clear debris")
     if operation["type"] == "apply_mystaria_status" and (key == "buried" or str(operation.get("name","")).strip().casefold() == "buried"):
@@ -311,7 +317,8 @@ def record(state, token, key, kind, reason, before, after, **detail):
 
 
 def player_badges(token):
-    return [{"name": "Deafened" if (t.get("advanced_effect") or {}).get("deafened") else f"{t['name']} {'I' if t['severity'] == 1 else 'II'}", "icon": "sparkle"}
+    from .exception_summary import badges
+    return badges(token,public=True)+[{"name": "Deafened" if (t.get("advanced_effect") or {}).get("deafened") else f"{t['name']} {'I' if t['severity'] == 1 else 'II'}", "icon": "sparkle"}
             for t in token.get("mystaria_statuses", []) if t["severity"] and t["visibility"] == "player"]
 
 

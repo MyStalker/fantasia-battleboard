@@ -193,6 +193,32 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(403,self.call(editor,"POST","/api/commands",{},body)[0])
         self.assertEqual(after,e.snapshot())
 
+    def test_mystaria_status_exceptions_authenticated_bridge(self):
+        from test_mystaria_status_exceptions import ExceptionTests, gain, expose, contact, dur
+        path=self.path.with_name("synthetic-exceptions.json")
+        e=ExceptionTests().make(path)
+        key=open_bridge_key(path.with_name("exceptions.bridge-key"))
+        server=self.serve(BridgeServer(0,MoveBridge(e),key,path))
+        editor=self.serve(EditorServer(0,e,path))
+        s=e.snapshot();identity=s["encounter_id"]
+        args={"request_id":str(uuid4()),"expected_revision":s["revision"],"operations":[gain(40),expose(100),contact("fear",100,True,dur(1))]}
+        remote=RemoteBridge(server.server_port,key,identity)
+        preview=remote.call("edit_encounter",{**args,"preview_only":True})
+        self.assertEqual(1,len(preview["changes"]["status_exceptions"]))
+        self.assertEqual(s,e.snapshot())
+        approved={**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]}
+        r=remote.call("edit_encounter",approved)
+        self.assertEqual(r["applied_revision"],remote.call("edit_encounter",approved)["applied_revision"])
+        read=remote.call("read_dm_state",{})
+        self.assertEqual(40,read["status_exceptions"][0]["toxicity"]["toxicity"])
+        self.assertEqual(1,read["status_exceptions"][0]["hex"]["stage"])
+        after=e.snapshot();dm={"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        body={"encounter_id":identity,"expected_revision":after["revision"],"request_id":str(uuid4()),
+              "operations":[gain(100,damage=None)],"preview_only":True}
+        self.assertEqual(200,self.call(editor,"POST","/api/commands",dm,body)[0])
+        self.assertEqual(403,self.call(editor,"POST","/api/commands",{},body)[0])
+        self.assertEqual(after,e.snapshot())
+
     def test_mystaria_npc_sequence_authenticated_review_and_encounter_isolation(self):
         from test_mystaria_npc_sequence import make, step, args_for
         path = self.path.with_name("synthetic-sequence.json")

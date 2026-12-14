@@ -170,7 +170,14 @@ persistent Deafened until actual magical healing. Explicit timing review blocks
 unreviewed action/movement/turn transitions; known effect and unresolved
 calculation/phase boundaries remain distinct. Manual reconciliation retains
 actual pool and status tier. 231 Python and 59 Node tests pass.
-**Next:** remaining advanced sourced tactical effects and Windows/offline/live
+**Stage 5j persistent and mental exceptions implemented:** see [STATUS_EXCEPTIONS.md](STATUS_EXCEPTIONS.md).
+Dynamic Toxicity with active/residual/Afterglow, reviewed ordinary Health
+bypass and tick; acute Hex stages, actual mana drain, single reviewed medical
+crisis and separate chronic records; mental buildup/release at 1×/4× and
+reviewed actual durations, Sleep/Coma incapacity and lawful counters. No
+new poison specifications, automatic impossible/unknown routing, forced
+player decisions or campaign changes. 241 Python and 62 Node tests pass.
+**Next:** conditional sequence/handoff follow-on and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication
 require the approved target/export contract.

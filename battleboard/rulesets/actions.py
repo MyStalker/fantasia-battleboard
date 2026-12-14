@@ -74,11 +74,13 @@ def assert_workable(state, token_id, *, buried_struggle=False):
         raise schema.ValidationError("A recorded unconscious combatant cannot commit actions")
     from .named_status import restrictions, active
     from .advanced_status import require_turn_review, reviewed_block
+    from .hex_status import coma
+    from .psychic_status import asleep
     require_turn_review(state,token)
     if restrictions(token)["incapacitated"]:
         other = any(active(token, name) and active(token, name)["severity"] == 2 for name in ("freeze","binding"))
         buried = active(token, "buried")
-        if not (buried_struggle and buried and buried["severity"] == 2 and not other and not reviewed_block(token)):
+        if not (buried_struggle and buried and buried["severity"] == 2 and not other and not reviewed_block(token) and not coma(token) and not asleep(token)):
             raise schema.ValidationError("Recorded status incapacitation prevents ordinary actions")
     return token
 
@@ -522,6 +524,8 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
                "turn_token_id": order[index % len(order)]}
         from .advanced_status import finish_turn
         finish_turn(state,new)
+        from .toxicity import finish_turn as check_toxicity
+        check_toxicity(state,new)
         if before_boundary is not None:
             before_boundary(deepcopy(state))
         ledger["enabled"] = True

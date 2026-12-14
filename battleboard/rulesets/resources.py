@@ -293,7 +293,8 @@ def tactical_token(token):
     # Existing tactical recovery omits free-text private notes; preserve resource
     # values, identity, and guard state without adding the new descriptive notes.
     copy = deepcopy(token)
-    copy.pop("mystaria_statuses", None)
+    for field in ("mystaria_statuses","mystaria_toxicity","mystaria_hex","mystaria_psychic"):
+        copy.pop(field,None)
     copy.pop("mystaria_character_ref", None)
     if "mystaria_stats" in copy:
         copy["mystaria_stats"] = {k: v for k, v in copy["mystaria_stats"].items() if k not in NOTE_FIELDS}
