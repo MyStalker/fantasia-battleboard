@@ -73,6 +73,22 @@
         <div class="section-head"><h2>Tokens</h2><div class="row">
           <button id="add-token">+ Add token</button><button id="add-object">+ Add object</button>
         </div></div>
+        <details id="character-import-panel" hidden><summary>Import reviewed Mystaria character</summary>
+          <p>Use a current-rules snapshot, not an old wound/SPD sheet. A new private token is created from the reviewed data. Missing values stay unknown.</p>
+          <form id="character-import-form">
+            <label>Reviewed snapshot JSON<textarea name="snapshot" rows="8" required></textarea></label>
+            <div class="two">
+              <label>X<input name="x" type="number" min="0" step="any" required></label>
+              <label>Y<input name="y" type="number" min="0" step="any" required></label>
+              <label>Base elevation (ft)<input name="z" type="number" step="any" value="0" required></label>
+            </div>
+            <label>Player control<select name="player_character" required><option value="">Choose explicitly</option><option value="yes">Player character</option><option value="no">NPC</option></select></label>
+            <button type="submit">Preview reviewed token</button>
+          </form>
+          <pre id="character-import-result" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+          <button id="character-import-commit" type="button" disabled>Confirm new token</button>
+        </details>
+        <p id="character-source" hidden></p>
         <label class="sr-only" for="token-list">Selected token</label>
         <select id="token-list"></select>
         <button id="use-range-token" type="button" hidden disabled>Use selected token for range</button>

@@ -17,13 +17,14 @@ from .rulesets.maneuvers import OP as MANEUVER
 from .rulesets.statuses import OP_TYPES as STATUS_OPS
 from .rulesets.named_status import OP as NAMED_EFFECT
 from .png_backup import MAX_BACKUP_PNG
+from .character_import import OP as CHARACTER_IMPORT
 
 
 OPERATIONS = frozenset({
     "add_token", "remove_token", "move_token", "set_token_properties", "adjust_hp",
     "set_arena", "put_terrain", "remove_terrain", "put_effect", "remove_effect", "set_combat",
     "clear_movement",
-}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT}
+}) | MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT}
 
 
 def advance_combat(state):
@@ -114,7 +115,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
     for _, operation in schema.items(args["operations"], "operations", 40):
         if not isinstance(operation, dict) or not isinstance(operation.get("type"), str) or operation["type"] not in OPERATIONS:
             raise schema.ValidationError("Unsupported remote operation")
-        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT}):
+        if operation["type"] in ("set_token_properties", "set_combat", "adjust_hp") or operation["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT}):
             operation = {**operation, "dm_confirmed": True}
         operations.append(operation)
     digest = hashlib.sha256(json.dumps([turn, args], sort_keys=True).encode()).hexdigest()
@@ -185,7 +186,7 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
         if "attack" in args:
             # Validate all attack fields with a fixed miss before any random draws or edits.
             schema.ruleset_for(state).attack(attack["roll"], lambda _: 0)
-        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT}) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
+        review_required = "area" in args or art or any(op["type"] in (MOVEMENT_OPS | RESOURCE_OPS | ACTION_OPS | STATUS_OPS | {DIRECT_ATTACK, MANEUVER, NAMED_EFFECT, CHARACTER_IMPORT}) for op in operations) or sum(op["type"] == "remove_token" for op in operations) > 1
         if schema.ruleset_for(state).ID == "mystaria" and any(op["type"] == "set_combat" for op in operations):
             review_required = True
         if review_required:

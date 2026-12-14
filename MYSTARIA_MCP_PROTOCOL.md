@@ -51,6 +51,10 @@ slice deliberately uses a single atomic batch rather than the proposed future
 resumable conditional execution below. Exact revision, request ID, digest,
 in-order explicitly non-player actors and planned pause boundaries are checked.
 No automated dice, arbitrary fallback or player resource decisions.
+Stage 7a adds `import_mystaria_character` via `edit_encounter`.
+See [CHARACTER_IMPORT.md](CHARACTER_IMPORT.md). Requires reviewed exact-version
+snapshot, source identity, explicit placement and player classification.
+Creates an independent local token, never modifies a source character sheet.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

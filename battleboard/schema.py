@@ -42,7 +42,7 @@ MOVEMENT_MODES = ("walk", "fly", "swim", "climb", "teleport")
 CONDITION_ICONS = ("poison", "prone", "entangled", "grappled", "frightened", "blinded",
                    "stealth", "sparkle", "wave", "anchor")
 TOKEN_OPTIONAL = {"kind", "hide_name", "out_of_combat", "portrait_asset_id", "portrait_crop", "hp", "ac",
-                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources", "mystaria_statuses"}
+                  "height_ft", "reach_ft", "conditions", "initiative", "support", "visibility", "notes", "player_character", "mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref"}
 TRAIL_HP_FIELDS = ("trail_hp", "dm_trail_hp")
 HP_CHANGE_FIELDS = ("turn_hp", "dm_turn_hp", "cycle_hp", "dm_cycle_hp", "completed_cycle_hp", "dm_completed_cycle_hp",
                     *TRAIL_HP_FIELDS)
@@ -375,7 +375,7 @@ def same_ruleset(first, second):
 
 def validate_ruleset_token(token, path, rule):
     if rule.ID == LEGACY_RULESET:
-        if {"mystaria_stats", "mystaria_resources", "mystaria_statuses"} & token.keys():
+        if {"mystaria_stats", "mystaria_resources", "mystaria_statuses", "mystaria_character_ref"} & token.keys():
             raise ValidationError(f"{path}: Mystaria resource/profile/status fields are not Pathfinder fields")
         if token.get("support") not in LEGACY_SUPPORTS:
             raise ValidationError(f"{path}.support: this support mode is Mystaria-only")
@@ -390,6 +390,9 @@ def validate_ruleset_token(token, path, rule):
         validate_tracks(token["mystaria_statuses"], f"{path}.mystaria_statuses")
         if token["mystaria_statuses"] and token.get("kind") == "object":
             raise ValidationError(f"{path}: remove active status tracks before converting to an object")
+    if "mystaria_character_ref" in token:
+        from .character_import import validate_reference
+        validate_reference(token["mystaria_character_ref"], f"{path}.mystaria_character_ref")
     if "mystaria_stats" in token:
         validate_stats(token["mystaria_stats"], f"{path}.mystaria_stats")
     if any(isinstance(condition, dict) and "expires_at_round" in condition
