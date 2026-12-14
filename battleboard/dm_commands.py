@@ -78,6 +78,16 @@ def review(state, proposed):
         old = state.get("mystaria_actions", {}).get("next_event", 1)
         changes["mystaria_actions"] = {"before": action_summary(state), "after": action_summary(proposed),
                                       "events": [e for e in proposed.get("mystaria_actions", {}).get("events", []) if e["sequence"] >= old]}
+    def reaction_records(snapshot):
+        return {(turn["round"], turn["token_id"], action["id"]): action["reaction"]
+                for turn in snapshot.get("mystaria_actions", {}).get("turns", [])
+                for action in turn["actions"] if "reaction" in action}
+    old_reactions, new_reactions = reaction_records(state), reaction_records(proposed)
+    if old_reactions != new_reactions:
+        changes["prepared_reactions"] = [
+            {"preparation_round": key[0], "defender_token_id": key[1], "preparation_action_id": key[2],
+             "before": old_reactions.get(key), "after": new_reactions.get(key)}
+            for key in dict.fromkeys([*old_reactions, *new_reactions]) if old_reactions.get(key) != new_reactions.get(key)]
     for log, group in (("mystaria_attack_log", "direct_attacks"), ("mystaria_maneuver_log", "maneuvers"),
                        ("mystaria_status_log", "status_events"), ("mystaria_turn_effect_log", "turn_effects")):
         old_log, new_log = state.get(log, []), proposed.get(log, [])

@@ -1,4 +1,4 @@
-"""Mystaria Stage 4A: turn commitments, not an attack or reaction resolver.
+"""Mystaria turn commitments and DM-adjudicated prepared reaction linkage.
 
 Canon: Codex bd5f666, Combat Nov 27 unified Accuracy/Agility and universal
 attack commitment; Magical Media Nov 27 commitment and channel rounding.
@@ -11,7 +11,8 @@ from ..initiative import initiative_order
 
 OP_TYPES = frozenset({"begin_mystaria_action_turn", "propose_mystaria_action",
                       "transition_mystaria_action", "set_mystaria_turn_hold",
-                      "advance_mystaria_turn", "record_mystaria_initiative"})
+                      "advance_mystaria_turn", "record_mystaria_initiative",
+                      "trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense"})
 ATTACKS = {"quick_attack": 1, "full_attack": 2}
 KINDS = (*ATTACKS, "prepare_defense", "item", "other")
 STATES = ("proposed", "committed", "interrupted", "resolved", "cancelled")
@@ -31,6 +32,11 @@ def new_ledger():
 def turn_at(state, round_number, token_id):
     return next((t for t in state.get("mystaria_actions", {}).get("turns", [])
                  if t["round"] == round_number and t["token_id"] == token_id), None)
+
+
+def pending_reactions(state):
+    return [(t, a) for t in state.get("mystaria_actions", {}).get("turns", [])
+            for a in t["actions"] if a.get("reaction", {}).get("status") == "pending"]
 
 
 def current_turn(state):
@@ -138,7 +144,7 @@ def metadata(action):
 
 def validate_action(a, path):
     schema.fields(a, path, {"id", "kind", "cost", "description", "trigger", "status", "spent",
-                            "full_channel_limit", "minimum_one_mp"})
+                            "full_channel_limit", "minimum_one_mp"}, {"reaction"})
     schema.identifier(a["id"], f"{path}.id")
     if a["kind"] not in KINDS or a["status"] not in STATES or type(a["spent"]) is not bool:
         raise schema.ValidationError(f"{path}: unknown action kind/state")
@@ -160,6 +166,25 @@ def validate_action(a, path):
         raise schema.ValidationError("Minimum one MP is only applicable to eligible Quick Attacks")
     if a["status"] == "proposed" and a["spent"] or a["status"] in ("committed", "interrupted", "resolved") and not a["spent"]:
         raise schema.ValidationError("Action state and expenditure disagree")
+    if "reaction" in a:
+        if a["kind"] != "prepare_defense" or a["status"] != "resolved" or not a["spent"]:
+            raise schema.ValidationError("Reaction must reference a resolved, spent preparation")
+        reaction = a["reaction"]
+        schema.fields(reaction, "reaction", {"status", "attacker_token_id", "attack_round", "attack_action_id",
+                                            "trigger_reason", "outcome", "resolution_reason"})
+        schema.identifier(reaction["attacker_token_id"], "reaction attacker")
+        schema.identifier(reaction["attack_action_id"], "reaction attack")
+        schema.integer(reaction["attack_round"], "reaction round", 1, schema.MAX_REVISION)
+        schema.text(reaction["trigger_reason"], "confirmed trigger and eligibility", 500)
+        if reaction["status"] == "pending":
+            if reaction["outcome"] is not None or reaction["resolution_reason"] is not None:
+                raise schema.ValidationError("Pending reaction has no outcome")
+        elif reaction["status"] == "resolved":
+            if reaction["outcome"] not in ("used", "not_used"):
+                raise schema.ValidationError("Unknown reaction outcome")
+            schema.text(reaction["resolution_reason"], "reaction outcome reason", 500)
+        else:
+            raise schema.ValidationError("Unknown reaction lifecycle")
 
 
 def validate_ledger(state):
@@ -205,6 +230,20 @@ def validate_ledger(state):
             raise schema.ValidationError("Movement other-actions mirror disagrees with action ledger")
         if int(t["prior_offensive_attack"]) + sum(a["spent"] and a["kind"] in ATTACKS for a in t["actions"]) > 1:
             raise schema.ValidationError("At most one offensive action per turn")
+    reactions = pending_reactions(state)
+    if len(reactions) > 1:
+        raise schema.ValidationError("Resolve the pending prepared defense before opening another")
+    for preparation_turn, preparation in reactions:
+        reaction = preparation["reaction"]
+        current = current_turn(state)
+        if (current is None or current["hold"] is None or current["closed"]
+                or current["token_id"] != reaction["attacker_token_id"]
+                or current["round"] != reaction["attack_round"]
+                or preparation_turn["token_id"] == current["token_id"]
+                or not any(token["id"] == preparation_turn["token_id"] for token in state["tokens"])
+                or not any(a["id"] == reaction["attack_action_id"] and a["kind"] in ATTACKS and a["status"] == "committed"
+                           for a in current["actions"])):
+            raise schema.ValidationError("Pending defense must hold its exact unresolved attack")
     schema.integer(ledger["next_event"], "action event sequence", 1, schema.MAX_REVISION)
     previous = 0
     for i, e in schema.items(ledger["events"], "action events", MAX_EVENTS):
@@ -218,7 +257,7 @@ def validate_ledger(state):
             schema.identifier(e["token_id"], path)
         if e["action_id"] is not None:
             schema.identifier(e["action_id"], path)
-        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance"):
+        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance", "reaction_open", "reaction_close"):
             raise schema.ValidationError("Unknown action event")
         schema.text(e["reason"], path, 500)
         if "initiative" in e:
@@ -297,6 +336,56 @@ def ensure_capacity(state, turn, a):
         raise schema.ValidationError("Only one offensive attack action may be committed per turn")
 
 
+def prepared_reaction(state, op, path):
+    """Bind a predeclared defense to a committed attack before its outcome.
+
+    Explicit DM trigger eligibility and actual player choices are required;
+    no duration, damage mitigation, mana expenditure or coverage is inferred.
+    """
+    from ..operations import require_record
+    common = {"type", "dm_confirmed", "token_id", "preparation_round", "preparation_action_id", "reason"}
+    opening = op["type"] == "trigger_mystaria_prepared_defense"
+    schema.fields(op, path, common | ({"attacker_token_id", "attack_action_id"} if opening
+                                      else {"outcome", "player_decision_complete"}))
+    schema.text(op["reason"], "prepared defense reason", 500)
+    schema.integer(op["preparation_round"], "preparation round", 1, schema.MAX_REVISION)
+    schema.identifier(op["preparation_action_id"], "preparation action ID")
+    defender = require_record(state["tokens"], op["token_id"], "defender", path)
+    prior = turn_at(state, op["preparation_round"], defender["id"])
+    preparation = next((a for a in prior["actions"] if a["id"] == op["preparation_action_id"]), None) if prior else None
+    if preparation is None or preparation["kind"] != "prepare_defense" or preparation["status"] != "resolved" or not preparation["spent"]:
+        raise schema.ValidationError("Select an actual spent, resolved preparation with a declared trigger")
+    if opening:
+        if defender.get("kind") == "object" or defender.get("out_of_combat"):
+            raise schema.ValidationError("Choose an eligible prepared defender")
+        if pending_reactions(state):
+            raise schema.ValidationError("Resolve the pending prepared defense first")
+        if "reaction" in preparation:
+            raise schema.ValidationError("This preparation already has an adjudicated trigger")
+        attacker, attack = committed_offense(state, op["attacker_token_id"], op["attack_action_id"])
+        if attacker["token_id"] == defender["id"] or prior["round"] > attacker["round"] or not prior["closed"]:
+            raise schema.ValidationError("Preparation must come from the defender's completed earlier turn")
+        preparation["reaction"] = {"status": "pending", "attacker_token_id": attacker["token_id"],
+                                    "attack_round": attacker["round"], "attack_action_id": attack["id"],
+                                    "trigger_reason": op["reason"], "outcome": None, "resolution_reason": None}
+        attacker["hold"] = "Prepared defense reaction pending"
+        record(state, "reaction_open", op["reason"], token_id=defender["id"], action_id=preparation["id"])
+        return
+    active = current_turn(state)
+    reaction = preparation.get("reaction", {})
+    if reaction.get("status") != "pending" or not active or not active["hold"]:
+        raise schema.ValidationError("No matching pending prepared defense")
+    if (active["token_id"], active["round"]) != (reaction["attacker_token_id"], reaction["attack_round"]):
+        raise schema.ValidationError("Prepared defense no longer matches the current attack")
+    if type(op["player_decision_complete"]) is not bool or defender.get("player_character") and not op["player_decision_complete"]:
+        raise schema.ValidationError("Confirm the player's actual reaction decision before resolving")
+    if op["outcome"] not in ("used", "not_used"):
+        raise schema.ValidationError("Record whether this defense was used or not used")
+    reaction.update(status="resolved", outcome=op["outcome"], resolution_reason=op["reason"])
+    active["hold"] = None
+    record(state, "reaction_close", op["reason"], token_id=defender["id"], action_id=preparation["id"])
+
+
 def apply(state, operation, path, *, preview=False, before_boundary=None):
     from ..operations import apply_operation, require_record
     schema.require_capability(state, "action_ledger")
@@ -305,6 +394,9 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
     kind = operation["type"]
     ledger = state.setdefault("mystaria_actions", new_ledger())
     common = {"type", "dm_confirmed"}
+    if kind in ("trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense"):
+        schema.require_capability(state, "prepared_defenses")
+        return prepared_reaction(state, operation, path)
     if kind == "record_mystaria_initiative":
         schema.fields(operation, path, common | {"token_id", "d20", "agility", "context_modifier", "reason"})
         token = require_record(state["tokens"], operation["token_id"], "token", path)
@@ -378,6 +470,8 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
     if not t or t["closed"] or operation.get("token_id") != t["token_id"]:
         raise schema.ValidationError("Operation requires the open active action turn")
     if kind == "set_mystaria_turn_hold":
+        if pending_reactions(state):
+            raise schema.ValidationError("Resolve the linked prepared defense before changing this hold")
         schema.fields(operation, path, common | {"token_id", "hold", "reason"})
         schema.text(operation["reason"], "hold reason", 500)
         if operation["hold"] is not None:
@@ -405,6 +499,8 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
         return
     if kind != "transition_mystaria_action":
         raise schema.ValidationError("Unknown action operation")
+    if pending_reactions(state):
+        raise schema.ValidationError("Resolve the prepared defense before changing this attack")
     schema.fields(operation, path, common | {"token_id", "action_id", "status", "reason"})
     schema.identifier(operation["action_id"], "action_id")
     a = next((a for a in t["actions"] if a["id"] == operation["action_id"]), None)
@@ -451,4 +547,8 @@ def tactical_ledger(state):
             a["description"] = "Recovered action"
             if a["trigger"] is not None:
                 a["trigger"] = "Recovered preparation; review original DM trigger"
+            if "reaction" in a:
+                a["reaction"]["trigger_reason"] = "Recovered trigger; review original DM record"
+                if a["reaction"]["resolution_reason"] is not None:
+                    a["reaction"]["resolution_reason"] = "Recovered reaction outcome"
     return saved

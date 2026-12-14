@@ -97,7 +97,13 @@ actual limb, equipment and ability eligibility. 150 Python and 45 Node tests pas
 Private revision-bound path and area candidates, geometry and configured terrain
 contacts, DM-confirmed smoke tiles and Smoke Sense. No invented targeting or cover
 rules. Browser overlay is preview-only. 155 Python and 45 Node tests pass. Live tunnel/Windows visuals still pending.
-**Next:** prepared defense triggers and interrupt recording.
+**Stage 5b prepared defense linkage implemented:** see [PREPARED_DEFENSES.md](PREPARED_DEFENSES.md).
+Previously declared and spent preparation can hold the exact committed attack
+before its result. Record actual trigger eligibility, explicit player reaction
+decision and adjudicated outcome; no automatic shield, magic or costs.
+158 Python and 46 JavaScript tests pass.
+**Next:** guarded DM-reviewed NPC sequences; advanced zone, terrain and special
+trigger automation remains manual pending approved policies.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
