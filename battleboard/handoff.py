@@ -5,7 +5,7 @@ import json
 from . import schema
 from .event_journal import encoded_size
 from .rulesets.actions import summary, current_turn
-from .storage import JsonStore, read_session, replace_file, unique_object, reject_constant, SaveConflict
+from .storage import JsonStore, read_session, replace_file, unique_object, reject_constant, SaveConflict, validate_bridge_digest
 
 MAX_HANDOFF_BYTES = 2 * 1024 * 1024
 
@@ -37,6 +37,57 @@ def read_saved(path, encounter):
         return saved
     except (ValueError, RecursionError, OSError) as error:
         raise schema.ValidationError("Existing handoff cannot be verified; review it manually before replacing") from error
+
+
+def latest_path(save_path):
+    return save_path.with_name(save_path.name + ".handoff.json")
+
+
+def archive_path(save_path, handoff_id):
+    validate_bridge_digest(handoff_id, "handoff ID")
+    directory = save_path.with_name(save_path.name + ".handoff-history")
+    if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+        raise schema.ValidationError("Handoff archive must be a local directory")
+    return directory / (handoff_id + ".json")
+
+
+def encode_record(record):
+    return (json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n").encode()
+
+
+def archive_previous(save_path, encounter, saved):
+    """Under the save lock, preserve the prior confirmed pointer before replacing it.
+
+    If archiving fails, the existing latest handoff is neither overwritten nor advanced.
+    Retrying after an interruption compares the immutable record rather than duplicating it.
+    """
+    if saved is None:
+        return
+    path = archive_path(save_path, saved["document"]["handoff_id"])
+    path.parent.mkdir(exist_ok=True)
+    old = read_saved(path, encounter)
+    if old is not None and old != saved:
+        raise SaveConflict("Existing archived handoff differs from the confirmed handoff")
+    if old is None:
+        replace_file(path, encode_record(saved))
+    if read_saved(path, encounter) != saved:
+        raise SaveConflict("Could not verify archived handoff")
+
+
+def read_confirmed(save_path, encounter, handoff_id=None):
+    """Return only confirmed records, never uncommitted previews."""
+    current = read_saved(latest_path(save_path), encounter)
+    if handoff_id is None:
+        if current is None:
+            raise schema.ValidationError("No confirmed local handoff exists for this encounter")
+        return current
+    path = archive_path(save_path, handoff_id)
+    if current is not None and current["document"]["handoff_id"] == handoff_id:
+        return current
+    archived = read_saved(path, encounter)
+    if archived is None or archived["document"]["handoff_id"] != handoff_id:
+        raise schema.ValidationError("No matching confirmed handoff in this encounter's archive")
+    return archived
 
 
 def build(engine, state, after, previous):
@@ -80,17 +131,21 @@ def submit(engine, save_path, encounter, args):
         raise schema.ValidationError("Expected boolean preview/approval")
     if not preview and args.get("dm_confirmed") is not True:
         raise schema.ValidationError("Explicit DM confirmation is required")
-    path = save_path.with_name(save_path.name+".handoff.json")
+    path = latest_path(save_path)
     with engine._lock:
         state = engine.snapshot()
         schema.require_capability(state, "mechanical_journal")
         if state["encounter_id"] != encounter:
             raise schema.ValidationError("Handoff targets a different encounter")
         saved = read_saved(path, encounter)
-        if not preview and saved and saved["document"]["through_revision"] == args["expected_revision"] and saved["document"]["after_revision"] == args["after_revision"]:
-            if saved["preview_digest"] != args.get("preview_digest"):
-                raise schema.ValidationError("This handoff is already confirmed with a different digest")
-            return {"status":"confirmed","handoff_id":saved["document"]["handoff_id"],"through_revision":args["expected_revision"]}
+        if not preview and saved:
+            requested_id = digest([encounter, args["after_revision"], args["expected_revision"]])
+            known = saved if saved["document"]["handoff_id"] == requested_id else read_saved(
+                archive_path(save_path, requested_id), encounter)
+            if known is not None:
+                if known["document"]["handoff_id"] != requested_id or known["preview_digest"] != args.get("preview_digest"):
+                    raise schema.ValidationError("This handoff is already confirmed with a different digest or identity")
+                return {"status":"confirmed","handoff_id":requested_id,"through_revision":args["expected_revision"]}
         engine._current_at(args["expected_revision"])
         if args["after_revision"] > state["revision"]:
             raise schema.ValidationError("Handoff cursor is ahead of the board")
@@ -110,7 +165,8 @@ def submit(engine, save_path, encounter, args):
             if disk["state"] != state or read_saved(path, encounter) != saved:
                 raise SaveConflict("Encounter or confirmed handoff changed before save")
             record = {"version":1,"document":result["document"],"preview_digest":result["preview_digest"]}
-            replace_file(path, (json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":"))+"\n").encode())
+            archive_previous(save_path, encounter, saved)
+            replace_file(path, encode_record(record))
             if read_saved(path, encounter) != record:
                 raise SaveConflict("Could not verify saved handoff")
         return {"status":"confirmed","handoff_id":result["document"]["handoff_id"],"through_revision":state["revision"]}

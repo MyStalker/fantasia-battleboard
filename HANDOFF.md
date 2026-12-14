@@ -185,10 +185,21 @@ evidence, blocked actions and meaningful decisions pause, no PC choices or
 implicit fallback. Reopen/resume uses the exact stored plan with a fresh
 review after the pause. Consolidated receipts feed the existing verified local
 handoff. 251 Python and 62 Node tests pass.
-**Next:** Stage 6d mapped campaign handoff and deployed Slate integration,
-then Windows/offline/live tunnel smoke and usability polish.
-Direct current-sheet importer and automated Slate campaign publication
-require the approved target/export contract.
+**Stage 6d-a campaign-bound archive and publication package implemented:** see
+[CAMPAIGN_HANDOFF_PUBLICATION.md](CAMPAIGN_HANDOFF_PUBLICATION.md).
+Preserve every subsequently confirmed local handoff; exact encounter-bound
+create-only Markdown package and local connector-reported read-back,
+offline large-file export, and disposable smoke fixture. Slate/Lillia
+is distinct from Slate-DM/Rackette and Portia. GitHub metadata identified
+both existing campaign repositories as public; raw logs require an explicitly
+approved dedicated private `MyStalker/mystaria-slate-*` destination and live
+visibility verification. No such repository is assumed or created, and
+no real publication, portal deployment or live encounter mutation occurred.
+259 Python and 62 Node tests pass.
+**Next:** Stage 6d-b, start updated Windows portal on a dedicated synthetic
+board and refresh Slate tools; verify hosted smoke. Real publication needs
+an approved private destination. Then Windows offline/UI polish and direct
+current-sheet importer/reconciliation.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
