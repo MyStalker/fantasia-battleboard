@@ -107,9 +107,14 @@ One revisioned preview and approval for a bounded prefix of explicit NPC
 operations, stopping before player decisions and unresolved reactions. One
 atomic commit, deterministic supplied outcomes; no undisclosed rerolls,
 fallbacks, automated PC choices or arbitrary map edits. 163 Python and 46 Node tests pass.
-**Next:** reviewed character-record import and further sequence/event handoff
-work. Advanced zone, terrain and special trigger automation remains manual
-pending approved policies.
+**Stage 7a reviewed character snapshot import implemented:** see [CHARACTER_IMPORT.md](CHARACTER_IMPORT.md).
+Current-rule snapshots become distinct private tokens with immutable source
+reference, optional effective statistics and independent resources. Older
+SPD/injury sheets and Lab experimental inputs are not automatically converted.
+No source records are written. 166 Python and 46 JavaScript tests pass.
+**Next:** unified event/handoff workflow and advanced tactical effects,
+then Windows/offline/live tunnel smoke and usability polish. Direct current
+character-sheet adapter awaits an approved export format.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

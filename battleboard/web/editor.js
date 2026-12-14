@@ -683,6 +683,7 @@ function render() {
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
+  renderCharacterImport(token);
   renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
@@ -783,6 +784,58 @@ function render() {
   if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
 }
+
+const characterImportForm=element("character-import-form");
+let characterImportPreview=null, characterImportEncounter=null, characterImportGeneration=0;
+function resetCharacterImport() {
+  characterImportGeneration++;
+  characterImportPreview=null;
+  element("character-import-result").textContent="";
+  element("character-import-commit").disabled=true;
+}
+function renderCharacterImport(token) {
+  const native=usesMystaria(state);
+  element("character-import-panel").hidden=!native;
+  const ref=token?.mystaria_character_ref;
+  element("character-source").hidden=!native||!ref;
+  element("character-source").textContent=ref?`Source: ${ref.character_id} · ${ref.source} · revision ${ref.revision}`:"";
+  if (characterImportPreview?.revision!==state.revision) resetCharacterImport();
+  if (native && characterImportEncounter!==state.encounter_id) {
+    characterImportEncounter=state.encounter_id;
+    const f=characterImportForm.elements;
+    f.snapshot.value=JSON.stringify({format:"mystaria-battleboard-character-v1",ruleset:state.ruleset,
+      character_ref:{character_id:"reviewed-character-id",source:"reviewed-sheet-reference",revision:"reviewed-source-revision"},
+      name:"Reviewed name",stats:{},health:{current:null,max:null}},null,2);
+    f.x.value=state.arena.width_squares/2;f.y.value=state.arena.height_squares/2;f.z.value=0;f.player_character.value="";
+    resetCharacterImport();
+  }
+}
+characterImportForm.addEventListener("input",()=>{draft=true;resetCharacterImport();});
+characterImportForm.addEventListener("submit",async event=>{
+  event.preventDefault();
+  resetCharacterImport();
+  const generation=characterImportGeneration;
+  try {
+    const f=characterImportForm.elements, revision=state.revision, id=crypto.randomUUID();
+    const operation={type:"import_mystaria_character",token_id:id,dm_confirmed:true,snapshot:JSON.parse(f.snapshot.value),
+      placement:{x:f.x.valueAsNumber,y:f.y.valueAsNumber,z_ft:f.z.valueAsNumber,player_character:f.player_character.value==="yes"}};
+    const result=await request("/api/commands",{request_id:crypto.randomUUID(),encounter_id:state.encounter_id,
+      expected_revision:revision,operations:[operation],preview_only:true});
+    if (generation!==characterImportGeneration||revision!==state.revision) return;
+    const token=result.state.tokens.find(t=>t.id===id);
+    characterImportPreview={revision,operation};
+    element("character-import-result").textContent=JSON.stringify(token,null,2);
+    element("character-import-commit").disabled=false;
+  } catch(error) {
+    if(generation===characterImportGeneration) element("character-import-result").textContent=error.message;
+  }
+});
+element("character-import-commit").addEventListener("click",()=>{
+  const approved=characterImportPreview;
+  if(!approved||approved.revision!==state.revision)return;
+  resetCharacterImport();
+  change([approved.operation],"Reviewed character imported as private token",approved.revision,()=>{selectedToken=approved.operation.token_id;});
+});
 
 const targetingPathForm = element("targeting-path-form");
 const targetingAreaForm = element("targeting-area-form");

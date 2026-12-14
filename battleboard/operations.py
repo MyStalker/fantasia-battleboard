@@ -69,7 +69,11 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
+    from . import character_import
     from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses
+    if kind == character_import.OP:
+        character_import.apply(state, operation, path)
+        return kind
     if kind == named_status.OP:
         named_status.apply(state, operation, path)
         return kind
@@ -167,6 +171,8 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             properties = operation["properties"]
             nonempty_changes(properties, f"{path}.properties", {"name", "footprint"} | schema.TOKEN_OPTIONAL)
             confirmation(operation, path, required=bool(GAME_FIELDS & properties.keys()))
+            if "mystaria_character_ref" in properties:
+                raise ValidationError("Character source identity is immutable; import a reviewed new token or use undo")
             if "mystaria_statuses" in properties:
                 raise ValidationError("Use the dedicated Mystaria status operations")
             if not _resource_update and {"mystaria_resources", "mystaria_stats"} & properties.keys():
