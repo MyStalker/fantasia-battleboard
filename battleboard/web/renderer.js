@@ -67,6 +67,15 @@ export function renderBoard(ctx, state, view, {
       else drawLabel(ctx, label, x + 5, y + 6, "left", w - 10, width, labelScale);
     }
   }
+  for (const zone of state.mystaria_zones ?? []) {
+    const x=left+zone.x*unit,y=top+zone.y*unit,w=zone.width*unit,h=zone.height*unit;
+    ctx.save();ctx.beginPath();
+    if(zone.shape==="circle")ctx.ellipse(x+w/2,y+h/2,w/2,h/2,0,0,2*Math.PI);
+    else ctx.rect(x,y,w,h);
+    ctx.strokeStyle=zone.color??"#ac83ec";ctx.fillStyle=(zone.color??"#ac83ec")+"38";
+    ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fill();ctx.stroke();ctx.restore();
+    if(w>=44&&h>=25)drawLabel(ctx,zone.name??"Effect",x+w/2,y+5,"center",w-8,width,labelScale);
+  }
   drawOverlay?.();
   if (grid && unit >= 7) drawGrid(ctx, {width, height, unit, left, top, columns, rows});
   ctx.restore();

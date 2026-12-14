@@ -68,6 +68,11 @@ def player_view(state, load_art, *, side=False, hp_mode=None):
             if side and "height_ft" in region:
                 public_region["height_ft"] = region["height_ft"]
 
+    if "mystaria_zones" in state:
+        view["mystaria_zones"] = [{field:z[field] for field in
+                                  ("x","y","width","height","elevation_ft","height_ft","shape","color") if field in z}
+                                 for z in state["mystaria_zones"] if is_public(z,"terrain")]
+
     public_tokens = {}
     for token in state["tokens"]:
         if not is_public(token, "token"):

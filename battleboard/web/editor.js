@@ -261,7 +261,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting") && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting" || name === "zones") && !usesMystaria(state)) return;
   if (name !== "targeting") clearTargeting();
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
@@ -673,7 +673,8 @@ function render() {
   element("actions-tab").hidden = !usesMystaria(state);
   element("statuses-tab").hidden = !usesMystaria(state);
   element("targeting-tab").hidden = !usesMystaria(state);
-  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden)) showPanel("tokens");
+  element("zones-tab").hidden = !usesMystaria(state);
+  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden || !element("zones").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -683,6 +684,7 @@ function render() {
   selectedToken = tokens.find(({id}) => id === selectedToken)?.id ?? tokens[0]?.id;
   selectedTerrain = terrain.find(({id}) => id === selectedTerrain)?.id ?? terrain[0]?.id;
   const token = currentToken();
+  renderZones();
   renderCharacterImport(token);
   renderTargeting(token);
   renderConditions(token);
@@ -785,6 +787,59 @@ function render() {
   renderPortrait();
 }
 
+const zoneForm=element("zone-form");
+let selectedZone=null;
+function renderZones(){
+  const zones=state.mystaria_zones??[];
+  selectedZone=zones.find(z=>z.id===selectedZone)?.id??zones[0]?.id;
+  options(element("zone-list"),zones,selectedZone,z=>z.name);
+  const zone=zones.find(z=>z.id===selectedZone);
+  zoneForm.hidden=!zone;
+  element("zone-clock").textContent=`Elapsed rounds: ${state.combat.elapsed_rounds??0}. Optional expiry is an explicit elapsed-round deadline, not a spell-duration rule.`;
+  if(!zone)return;
+  const properties=zone.terrain_properties??{};
+  const cat=properties.category??"ordinary";
+  if(![...zoneForm.elements.category.options].some(option=>option.value===cat))zoneForm.elements.category.add(new Option(cat,cat));
+  assign(zoneForm,{...Object.fromEntries(["name","x","y","width","height","elevation_ft"].map(field=>[field,zone[field]])),shape:zone.shape??"rectangle",color:zone.color??"#ac83ec",
+    category:properties.category??"ordinary",blocks_sight:properties.blocks_sight==null?"":String(properties.blocks_sight),
+    blocks_effect:properties.blocks_effect==null?"":String(properties.blocks_effect),cover:properties.cover,hazard:properties.hazard,
+    expiry:zone.expires_at_elapsed_round,height_ft:zone.height_ft});
+  zoneForm.elements.shared.checked=zone.visibility?.terrain==="player";
+}
+element("zone-list").onchange=event=>{selectedZone=event.target.value;renderZones();};
+element("zone-add").onclick=()=>{
+  if(!usesMystaria(state))return;
+  const id=crypto.randomUUID(),width=Math.min(2,state.arena.width_squares),height=Math.min(2,state.arena.height_squares);
+  const zone={id,name:"New effect",x:0,y:0,width,height,elevation_ft:0,shape:"rectangle",color:"#ac83ec",
+    visibility:{terrain:"dm"},terrain_properties:{category:"ordinary"}};
+  change([{type:"put_mystaria_zone",zone,dm_confirmed:true}],"Temporary zone created",state.revision,()=>{selectedZone=id;});
+};
+zoneForm.addEventListener("input",()=>{draft=true;});
+zoneForm.onsubmit=event=>{
+  event.preventDefault();
+  const old=state.mystaria_zones?.find(z=>z.id===selectedZone);
+  if(!old)return;
+  const f=zoneForm.elements,v=values(zoneForm,["name","shape","x","y","width","height","elevation_ft","height_ft","color","category","cover","hazard","expiry"]);
+  const {name,shape,x,y,width,height,elevation_ft,height_ft,color,category,cover,hazard,expiry}=v;
+  const zone={...old,name,shape,x,y,width,height:shape==="circle"?width:height,elevation_ft,color,
+    visibility:{terrain:f.shared.checked?"player":"dm"},terrain_properties:{...old.terrain_properties,category,
+      blocks_sight:f.blocks_sight.value===""?null:f.blocks_sight.value==="true",
+      blocks_effect:f.blocks_effect.value===""?null:f.blocks_effect.value==="true",cover:cover||null,hazard:hazard||null}};
+  if(height_ft==null)delete zone.height_ft;else zone.height_ft=height_ft;
+  if(expiry==null)delete zone.expires_at_elapsed_round;else zone.expires_at_elapsed_round=expiry;
+  if(!["shallow_water","deep_water"].includes(category))delete zone.terrain_properties.water_depth_ft;
+  change([{type:"put_mystaria_zone",zone,dm_confirmed:true}],"Temporary zone saved");
+};
+element("zone-delete").onclick=()=>{if(selectedZone)change([{type:"remove_mystaria_zone",zone_id:selectedZone,dm_confirmed:true}],"Temporary zone removed");};
+element("zone-preview").onclick=()=>{
+  const z=state.mystaria_zones?.find(item=>item.id===selectedZone);if(!z)return;
+  if(z.height_ft==null)return status("Set the actual vertical extent first (unknown height cannot define an exact area).",true);
+  const a={shape:z.shape??"rectangle",bottom_ft:z.elevation_ft,top_ft:z.elevation_ft+z.height_ft};
+  if(a.shape==="circle")Object.assign(a,{center:[z.x+z.width/2,z.y+z.height/2],radius_ft:z.width*state.arena.feet_per_square/2});
+  else Object.assign(a,{from:[z.x,z.y],to:[z.x+z.width,z.y+z.height]});
+  showPanel("targeting");targetingAreaForm.elements.area.value=JSON.stringify(a);showTargeting({area:a});
+};
+
 const characterImportForm=element("character-import-form");
 let characterImportPreview=null, characterImportEncounter=null, characterImportGeneration=0;
 function resetCharacterImport() {
@@ -866,7 +921,7 @@ async function showTargeting(args) {
     if (result.path) {
       const p = result.path;
       lines.push(`Sightline ${formatDistance(p.sightline_ft)} · body gap ${p.geometry.body_gap_ft == null ? "unknown" : formatDistance(p.geometry.body_gap_ft)}`);
-      for (const item of p.terrain_contacts) lines.push(`${item.terrain_id} · ${item.category} · ${item.contact} · sight: ${item.blocks_sight ?? "unknown"} · effect: ${item.blocks_effect ?? "unknown"} · cover: ${item.cover ?? "unknown"}`);
+      for (const item of p.terrain_contacts) lines.push(`${item.terrain_id ?? item.zone_id} · ${item.category} · ${item.contact} · sight: ${item.blocks_sight ?? "unknown"} · effect: ${item.blocks_effect ?? "unknown"} · cover: ${item.cover ?? "unknown"}`);
       lines.push(p.smoke ? `Confirmed smoke: ${p.smoke.attack_modifier} Attack${p.smoke.smoke_prevents_sight_and_direct_attack ? " · blocks sight and direct attacks" : ""}` : "Smoke not adjudicated.");
     }
     if (result.area) for (const candidate of result.area.candidates) {

@@ -23,6 +23,10 @@ export function sideBounds(state) {
     const extent = region.terrain_properties ? height_ft ?? 0 : blocking ? height_ft ?? 5 : 0;
     top = Math.max(top, elevation_ft + extent + scale);
   }
+  for (const zone of state.mystaria_zones ?? []) {
+    bottom=Math.min(bottom,zone.elevation_ft-scale);
+    top=Math.max(top,zone.elevation_ft+(zone.height_ft??0)+scale);
+  }
   for (const token of state.tokens) {
     const {absolute_z_ft} = token;
     const reach = usesMystaria(state) || token.kind === "object" || token.out_of_combat ? 0 : token.reach_ft ?? DEFAULT_REACH_FT;
@@ -166,6 +170,11 @@ export function drawSideView(ctx, state, view, {image, grid, tokens, selected = 
       const h = extent ? Math.max(3, extent / scale * unit) : 3;
       ctx.fillRect(left + region.x * unit, altitudeY(region.elevation_ft) - (extent ? h : 0), region.width * unit, h);
     }
+  }
+  for(const zone of state.mystaria_zones??[]){
+    const h=Math.max(3,(zone.height_ft??0)/scale*unit),x=left+zone.x*unit,y=altitudeY(zone.elevation_ft)-h;
+    ctx.save();ctx.fillStyle=(zone.color??"#ac83ec")+"38";ctx.strokeStyle=zone.color??"#ac83ec";
+    ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.fillRect(x,y,zone.width*unit,h);ctx.strokeRect(x,y,zone.width*unit,h);ctx.restore();
   }
   drawTrails(ctx, moves, view, scale);
   if (reach) {

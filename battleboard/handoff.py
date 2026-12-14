@@ -61,6 +61,7 @@ def build(engine, state, after, previous):
            "handoff_id":digest([state["encounter_id"],after,state["revision"]]),
            "previous_handoff_id":previous["document"]["handoff_id"] if previous else None,
            "combat":state["combat"],"actions":summary(state),"events":events,
+           "mystaria_zones":state.get("mystaria_zones",[]),
            "tokens":[{field:t[field] for field in ("id","name","x","y","absolute_z_ft","support","footprint","height_ft",
                                   "initiative","player_character","out_of_combat","hp","conditions","mystaria_resources",
                                   "mystaria_statuses") if field in t} for t in state["tokens"]]}
