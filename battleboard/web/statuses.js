@@ -1,3 +1,4 @@
+import {advancedSummary} from "./advanced-status.js";
 const el = id => document.getElementById(id);
 const number = field => field.value === "" ? null : field.valueAsNumber;
 const title = severity => ["Buildup only", "Standard", "Advanced"][severity];
@@ -10,8 +11,8 @@ export function namedRestrictions(token) {
   const freeze = activeNamed(token, "freeze"), binding = activeNamed(token, "binding"), buried = activeNamed(token, "buried");
   const leg = binding?.severity === 1 && binding.named_effect.part === "leg";
   const frozen = freeze?.severity === 1, debris = buried?.severity === 1;
-  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2 || buried?.severity === 2,
-    halves: Number(frozen) + Number(leg) + Number(debris), pressure: 2 * Number(frozen) + Number(leg) + 2 * Number(debris)};
+  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2 || buried?.severity === 2 || advancedSummary(token).blocked,
+    halves: Number(frozen) + Number(leg) + Number(debris), pressure: 2 * Number(frozen) + Number(leg) + 2 * Number(debris) + advancedSummary(token).pressure};
 }
 
 export function statusText(track, round) {
@@ -19,6 +20,7 @@ export function statusText(track, round) {
   return [
     `${track.name} · ${title(track.severity)} · ${track.buildup} buildup · ${track.visibility === "dm" ? "DM-only" : "player label"}`,
     `Thresholds ${track.thresholds.standard} / ${track.thresholds.advanced} · buildup review ${due(track.buildup_due_round)} · active review ${due(track.active_due_round)}`,
+    ...(track.advanced_effect ? ["Managed advanced elemental effect — use Advanced elemental statuses."] : []),
     ...(track.environmental_burial ? ["Persistent actual debris — use Impacts for Buried application and relief."] : []),
     ...(track.clock_review ? ["Review carried clocks before adding buildup."] : []),
     `Source · ${track.source}`,
@@ -203,11 +205,11 @@ export function createStatusesPanel({request, change, markDraft}) {
         f.source.focus();
       });
       row.append(details);
-      if(!track.environmental_burial)row.append(reuse);
+      if(!track.environmental_burial&&!track.advanced_effect)row.append(reuse);
       list.append(row);
     }
     apply.hidden = !token;
-    edit.hidden = tracks.length === 0;
+    edit.hidden = !tracks.some(t=>!t.advanced_effect);
     const active = tracks.filter(t => t.severity > 0 && !t.environmental_burial && (t.named_effect ||
       ["burning","freeze","binding","jestercraft binding"].includes(t.name.toLowerCase())));
     named.hidden = active.length === 0;
@@ -216,7 +218,7 @@ export function createStatusesPanel({request, change, markDraft}) {
     selectNamedTrack();
     apply.reset();
     edit.reset();
-    edit.elements.status_id.replaceChildren(...tracks.map(t => new Option(t.name, t.id)));
+    edit.elements.status_id.replaceChildren(...tracks.filter(t=>!t.advanced_effect).map(t => new Option(t.name, t.id)));
     applyFields();
     editFields();
   };

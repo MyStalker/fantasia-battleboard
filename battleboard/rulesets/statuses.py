@@ -77,7 +77,7 @@ def amount_for(application, *, mode):
 
 def validate_track(track, path):
     schema.fields(track, path, {"id", "name", "mode", "visibility", "buildup", "severity",
-                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"}, {"named_effect", "environmental_burial"})
+                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"}, {"named_effect", "environmental_burial", "advanced_effect"})
     if "named_effect" in track:
         from .named_status import validate
         validate(track["named_effect"])
@@ -114,6 +114,10 @@ def validate_track(track, path):
     elif (track.get("named_effect") or {}).get("profile") == "buried":
         raise schema.ValidationError("Buried profile requires dedicated environmental track")
 
+    if "advanced_effect" in track:
+        from .advanced_status import validate
+        validate(track)
+
 
 def validate_tracks(tracks, path):
     ids = set()
@@ -124,19 +128,45 @@ def validate_tracks(tracks, path):
         ids.add(track["id"])
 
 
+    from .advanced_status import matches_profile
+    for t in tracks:
+        if "advanced_effect" in t and sum(matches_profile(other,t["advanced_effect"]["profile"]) for other in tracks)!=1:
+            raise schema.ValidationError("Managed advanced status cannot overlap a duplicate manual track")
+
+
 def validate_log(log):
     previous = 0
     for i, e in schema.items(log, "Mystaria status log", MAX_LOG):
         path = f"status event[{i}]"
-        schema.fields(e, path, {"sequence", "round", "token_id", "status_id", "kind", "reason", "before", "after"})
+        schema.fields(e, path, {"sequence", "round", "token_id", "status_id", "kind", "reason", "before", "after"}, {"transfer"})
         schema.integer(e["sequence"], path, previous + 1, schema.MAX_REVISION)
         previous = e["sequence"]
         optional_round(e["round"], path)
         schema.identifier(e["token_id"], path)
         identifier(e["status_id"])
-        if e["kind"] not in ("apply", "named_effect", *EDIT_KINDS, "burial_apply", "burial_reduce", "burial_break"):
+        if e["kind"] not in ("apply", "named_effect", *EDIT_KINDS, "burial_apply", "burial_reduce", "burial_break", "elemental_apply", "elemental_review", "elemental_turn_end", "elemental_counter", "elemental_heal", "elemental_transfer"):
             raise schema.ValidationError("Unknown status event type")
         schema.text(e["reason"], path, 500)
+        if "transfer" in e:
+            if e["kind"]!="elemental_transfer" or e["status_id"]!="erosion":
+                raise schema.ValidationError("Transfer receipt requires consumed Erosion")
+            d=e["transfer"]
+            schema.fields(d,"Erosion transfer receipt",{"destination","transferred","delivered_before_transfer","combined","er_multiplier","base_er","er_unrounded_reference"})
+            if d["destination"] not in ("lightning","freeze") or d["er_multiplier"] not in (1,.75,.5):
+                raise schema.ValidationError("Invalid Erosion transfer receipt")
+            for k in ("transferred","delivered_before_transfer","combined"):
+                schema.number(d[k],k,.000001,MAX_POINTS)
+            if abs(d["combined"]-d["transferred"]-d["delivered_before_transfer"])>1e-6:
+                raise schema.ValidationError("Transferred buildup receipt disagrees")
+            if d["base_er"] is None:
+                if d["er_unrounded_reference"] is not None:raise schema.ValidationError("Unknown ER reference cannot be inferred")
+            else:
+                schema.number(d["base_er"],"base ER",0,MAX_POINTS)
+                schema.number(d["er_unrounded_reference"],"unrounded ER",0,MAX_POINTS)
+                if abs(d["er_unrounded_reference"]-d["base_er"]*d["er_multiplier"])>1e-6:
+                    raise schema.ValidationError("ER reference disagrees with Erosion")
+        elif e["kind"]=="elemental_transfer":
+            raise schema.ValidationError("Transfer receipt is required")
         for when in ("before", "after"):
             track = e[when]
             if track is not None:
@@ -145,7 +175,7 @@ def validate_log(log):
                     raise schema.ValidationError("Status event ID does not match its snapshot")
 
 
-def add_contact(state, token, track, op):
+def add_contact(state, token, track, op, *, managed_lightning=False):
     schema.fields(op, "status application operation", {"type", "token_id", "status_id", "name", "source",
                   "application", "thresholds", "visibility", "reason", "dm_confirmed"},
                   {"custom_buildup_due_round", "active_due_round", "effect"})
@@ -154,7 +184,7 @@ def add_contact(state, token, track, op):
         raise schema.ValidationError("Keep the existing track's name and threshold mode, or remove it before starting a new track")
     schema.text(op["name"], "status name", 80)
     schema.text(op["source"], "qualifying status source", 300)
-    if mode == "default" and (op["status_id"] in CUSTOM_ONLY or op["name"].strip().casefold() in CUSTOM_ONLY):
+    if mode == "default" and (op["status_id"] in CUSTOM_ONLY or op["name"].strip().casefold() in CUSTOM_ONLY) and not (managed_lightning and op["status_id"]=="lightning" and op["name"]=="Lightning"):
         raise schema.ValidationError("This named effect needs DM-defined thresholds and clocks")
     round_number = state["combat"]["round"]
     if track and track["clock_review"]:
@@ -251,6 +281,8 @@ def apply(state, operation, path):
     schema.text(operation.get("reason"), "status ruling", 500)
     tracks = token.get("mystaria_statuses", [])
     track = next((t for t in tracks if t["id"] == key), None)
+    from .advanced_status import guard_generic
+    guard_generic(token,operation,track)
     if track and track.get("environmental_burial") and not (operation["type"] == "edit_mystaria_status" and operation.get("kind") == "set_visibility"):
         raise schema.ValidationError("Use dedicated Burial reduction/Break operations; ordinary clocks/spell buildup do not clear debris")
     if operation["type"] == "apply_mystaria_status" and (key == "buried" or str(operation.get("name","")).strip().casefold() == "buried"):
@@ -270,16 +302,16 @@ def apply(state, operation, path):
     record(state, token, key, kind, operation["reason"], track, after)
 
 
-def record(state, token, key, kind, reason, before, after):
+def record(state, token, key, kind, reason, before, after, **detail):
     events = state.get("mystaria_status_log", [])
     sequence = events[-1]["sequence"] + 1 if events else 1
     event = {"sequence": sequence, "round": state["combat"]["round"], "token_id": token["id"], "status_id": key,
-             "kind": kind, "reason": reason, "before": deepcopy(before), "after": deepcopy(after)}
+             "kind": kind, "reason": reason, "before": deepcopy(before), "after": deepcopy(after), **deepcopy(detail)}
     state["mystaria_status_log"] = (events + [event])[-MAX_LOG:]
 
 
 def player_badges(token):
-    return [{"name": f"{t['name']} {'I' if t['severity'] == 1 else 'II'}", "icon": "sparkle"}
+    return [{"name": "Deafened" if (t.get("advanced_effect") or {}).get("deafened") else f"{t['name']} {'I' if t['severity'] == 1 else 'II'}", "icon": "sparkle"}
             for t in token.get("mystaria_statuses", []) if t["severity"] and t["visibility"] == "player"]
 
 

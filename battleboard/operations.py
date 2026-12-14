@@ -70,7 +70,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment, medium
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment, medium, advanced_status
+    if kind == advanced_status.OP:
+        advanced_status.apply(state,operation,path)
+        return kind
     if kind == medium.OP:
         medium.apply(state,operation,path)
         return kind
@@ -299,6 +302,8 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             previous = state["combat"]
             if rule.ID == "mystaria":
                 actions.before_combat_change(state, combat)
+                advanced_status.finish_turn(state,combat)
+                advanced_status.new_combat(state,combat)
                 movement.reset_for_new_combat(state, previous, combat)
                 medium.reset_for_new_combat(state, previous, combat)
                 statuses.review_carried_clocks(state, combat)

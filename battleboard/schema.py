@@ -493,6 +493,9 @@ def validate_state(state):
         token_ids.add(token["id"])
 
     validate_combat(state["combat"], token_ids)
+    if rule.ID=="mystaria":
+        from .rulesets.advanced_status import validate_state as validate_advanced_status
+        validate_advanced_status(state)
     if "mystaria_impact_log" in state:
         require_capability(state,"environmental_impacts")
         from .rulesets.environment import validate_log as validate_impacts

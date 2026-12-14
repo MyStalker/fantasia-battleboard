@@ -195,12 +195,14 @@ def apply(state, operation, path):
         return
     token = token_for(state, operation.get("token_id"), on_turn=kind != "displace_token")
     turn = current_turn(state)
-    from . import actions as action_module, named_status
+    from . import actions as action_module, named_status, advanced_status
     action_turn = None
+    if kind != "displace_token":
+        advanced_status.require_turn_review(state,token)
     if kind != "displace_token" and (token.get("mystaria_resources") or {}).get("unconscious") is True:
         raise schema.ValidationError("A recorded unconscious combatant cannot spend ordinary movement")
     if kind != "displace_token" and named_status.restrictions(token)["incapacitated"]:
-        raise schema.ValidationError("Advanced Freeze, Binding or Buried prevents paid movement")
+        raise schema.ValidationError("Advanced Freeze, Binding, Buried or reviewed status incapacitation prevents paid movement")
     if action_module.enabled(state) and kind != "displace_token":
         if kind == "set_movement_other_actions":
             raise schema.ValidationError("Use the unified action ledger, not a separate other-actions counter")

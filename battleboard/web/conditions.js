@@ -33,7 +33,7 @@ export function tokenConditions(token) {
   const conditions = token.conditions ?? [];
   if (!token.mystaria_statuses?.length) return conditions;
   return [...conditions, ...token.mystaria_statuses.filter(t => t.severity).map(t => ({
-    name: `${t.name} ${t.severity === 1 ? "I" : "II"}`, icon: "sparkle",
+    name: t.advanced_effect?.deafened ? "Deafened" : `${t.name} ${t.severity === 1 ? "I" : "II"}`, icon: "sparkle",
   }))];
 }
 

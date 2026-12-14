@@ -1,3 +1,4 @@
+import {advancedSummary} from "./advanced-status.js";
 import {activeActionTurn} from "./actions.js";
 
 const element = id => document.getElementById(id);
@@ -98,6 +99,10 @@ export function createDirectAttackPanel({request, change, markDraft}) {
     form.elements.energy_defense_note.value = "";
     form.elements.energy_resistance.placeholder = target?.mystaria_stats?.energy_resistance == null
       ? "Optional effective value" : `Recorded ER ${target.mystaria_stats.energy_resistance}; confirm applicability`;
+    const erosion=advancedSummary(target);
+    if(erosion.fraction!==1)form.elements.energy_resistance.placeholder=erosion.er==null?
+      `Erosion ×${erosion.fraction}; base ER unknown; review effective ER`:
+      `Erosion ER reference ${erosion.er} (unrounded); confirm applicable effective ER`;
     updateEnergyNote();
   }
 

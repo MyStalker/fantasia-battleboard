@@ -167,6 +167,32 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(403,self.call(editor,"POST","/api/commands",{},body)[0])
         self.assertEqual(after,e.snapshot())
 
+    def test_mystaria_advanced_status_authenticated_editor_and_bridge(self):
+        from test_mystaria_advanced_status import AdvancedStatusTests, effect, command
+        path=self.path.with_name("synthetic-advanced-status.json")
+        e=AdvancedStatusTests().make(path)
+        key=open_bridge_key(path.with_name("advanced-status.bridge-key"))
+        server=self.serve(BridgeServer(0,MoveBridge(e),key,path))
+        editor=self.serve(EditorServer(0,e,path))
+        s=e.snapshot();identity=s["encounter_id"]
+        args={"request_id":str(uuid4()),"expected_revision":s["revision"],"operations":[effect("erosion",100)]}
+        remote=RemoteBridge(server.server_port,key,identity)
+        preview=remote.call("edit_encounter",{**args,"preview_only":True})
+        self.assertEqual(.75,preview["changes"]["advanced_statuses"][0]["after"]["erosion_er_multiplier"])
+        self.assertEqual(s,e.snapshot())
+        approval={**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]}
+        applied=remote.call("edit_encounter",approval)
+        self.assertEqual(applied["applied_revision"],remote.call("edit_encounter",approval)["applied_revision"])
+        after=e.snapshot()
+        read=remote.call("read_dm_state",{})
+        self.assertEqual(75.75,read["advanced_statuses"][0]["er_unrounded_reference"])
+        dm={"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        body={"encounter_id":identity,"expected_revision":after["revision"],"request_id":str(uuid4()),
+              "operations":[command("transfer",destination="freeze",delivered_buildup=30,source="Reviewed",visibility="dm",base_er=101)],"preview_only":True}
+        self.assertEqual(200,self.call(editor,"POST","/api/commands",dm,body)[0])
+        self.assertEqual(403,self.call(editor,"POST","/api/commands",{},body)[0])
+        self.assertEqual(after,e.snapshot())
+
     def test_mystaria_npc_sequence_authenticated_review_and_encounter_isolation(self):
         from test_mystaria_npc_sequence import make, step, args_for
         path = self.path.with_name("synthetic-sequence.json")
