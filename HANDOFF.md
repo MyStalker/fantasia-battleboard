@@ -149,6 +149,13 @@ DM-reviewed threshold/application, persistent with actual material, half
 movement/Pressure or advanced incapacity. Dedicated tracked struggle/rescue
 actions, actual clearance, and single still-dormant status Break. No inferred
 geometry, material destruction, suffocation or simultaneous HP timing. 200 Python and 54 Node tests pass.
+**Stage 5g layered traversal implemented:** see [LAYERED_TRAVERSAL.md](LAYERED_TRAVERSAL.md).
+Private swept body/terrain contacts including circles, known water depth and
+body immersion, distinct occupied elevations, teleport destination check,
+configured obstacle/hazard review, fluid distance on attack path and explicit
+layered Euclidean configured walking-cost policy. No universal aquatic mechanics,
+ZOC, automatic cover/target legality or speculative terrain damage. Manual cost
+and positional corrections remain available. 210 Python and 55 Node tests pass.
 **Next:** remaining advanced sourced tactical effects and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication

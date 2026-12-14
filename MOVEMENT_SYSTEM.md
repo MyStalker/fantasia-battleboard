@@ -126,3 +126,5 @@ preview/stale/undo/redo, same-turn revisits, reset after ending combat,
 JSON/bundle/limited PNG backup, bridge digest and idempotence, PF rejection.
 Browser syntax and literal DOM IDs checked; real browser/Windows smoke not
 verified due missing Chrome binary in the development environment.
+
+Stage 5g adds the opt-in `layered_euclidean` cost policy and read-only swept path inspection; see [LAYERED_TRAVERSAL.md](LAYERED_TRAVERSAL.md) for exact scope. Manual cost remains the default and override.

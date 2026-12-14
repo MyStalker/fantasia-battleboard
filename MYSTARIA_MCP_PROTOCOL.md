@@ -130,3 +130,14 @@ stale tests, preview no state/roll mutation, sequence pauses at PC reaction and
 invalidated fallback, cross-campaign/encounter rejection, crash after roll/commit
 retry, stable ordered handoff event coverage, no private metadata in player PNG.
 Windows connected smoke on disposable scenarios required before deployment.
+
+### Stage 5g: layered traversal
+
+The private exact-revision `preview_mystaria_targeting` also accepts
+`movement:{token_id,path:[{x,y,z_ft}],mode,support?}` (path excludes start).
+Use it before approved movement; returns actual/unknown swept volume contacts,
+water start/end relationships, configured restrictions, body contacts and nullable
+configured planar cost. See [LAYERED_TRAVERSAL.md](LAYERED_TRAVERSAL.md). Actual
+movement legality, swim/air/ability restrictions, cover and reactions remain DM
+reviewed. Optional `layered_euclidean` table ruling integrates configured surface
+cost; explicit DM cost remains available. No new mutation endpoint.

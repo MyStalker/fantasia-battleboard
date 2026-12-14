@@ -11,7 +11,7 @@ import {buildRecapZip} from "./recap.js";
 import {drawPortrait, regionColor, tokenOutline} from "./renderer.js";
 import {formatDistance} from "./ruler.js";
 import {terrainColors} from "./geometry.js";
-import {activeMovement, parseWaypoints, geometricLength} from "./movement.js";
+import {activeMovement, parseWaypoints, geometricLength, describeTraversal} from "./movement.js";
 import {DEFAULT_REACH_FT} from "./reach.js";
 import {sideSupport, sideTokenText} from "./side-view.js";
 import {movementText} from "./tactical-map.js";
@@ -972,8 +972,14 @@ async function showTargeting(args) {
     const lines = [`Revision ${result.revision} · geometry only`];
     if (result.path) {
       const p = result.path;
+      for (const [name, obstruction] of Object.entries(p.configured_obstructions ?? {})) {
+        if(obstruction.intersecting.length) lines.push(`${name}: configured volume intersects ${obstruction.intersecting.join(", ")}`);
+        if(obstruction.uncertain_extent.length) lines.push(`${name}: extent unresolved ${obstruction.uncertain_extent.join(", ")}`);
+      }
       lines.push(`Sightline ${formatDistance(p.sightline_ft)} · body gap ${p.geometry.body_gap_ft == null ? "unknown" : formatDistance(p.geometry.body_gap_ft)}`);
-      for (const item of p.terrain_contacts) lines.push(`${item.terrain_id ?? item.zone_id} · ${item.category} · ${item.contact} · sight: ${item.blocks_sight ?? "unknown"} · effect: ${item.blocks_effect ?? "unknown"} · cover: ${item.cover ?? "unknown"}`);
+      for (const item of p.terrain_contacts) { lines.push(`${item.terrain_id ?? item.zone_id} · ${item.category} · ${item.contact} · sight: ${item.blocks_sight ?? "unknown"} · effect: ${item.blocks_effect ?? "unknown"} · cover: ${item.cover ?? "unknown"}`);
+        if(item.water) lines.push(`  Water surface ${item.water.surface_ft} ft · bed ${item.water.bed_ft ?? "unknown"} · path in water ${item.water.path_distance_ft == null ? "unknown" : formatDistance(item.water.path_distance_ft)}`);
+      }
       lines.push(p.smoke ? `Confirmed smoke: ${p.smoke.attack_modifier} Attack${p.smoke.smoke_prevents_sight_and_direct_attack ? " · blocks sight and direct attacks" : ""}` : "Smoke not adjudicated.");
     }
     if (result.area) for (const candidate of result.area.candidates) {
@@ -1020,6 +1026,7 @@ function invalidateMovementPreview() {
   movementDraftRevision++;
   element("movement-commit").disabled = true;
   element("movement-preview-result").textContent = "Preview the current route before committing.";
+  element("movement-geometry-result").textContent = "";
   const token = currentToken();
   board.movementPlan = null;
   if (usesMystaria(state) && token && !element("movement").hidden) {
@@ -1047,6 +1054,7 @@ function renderMovementPanel() {
     board.movementPlan = null;
     element("movement-commit").disabled = true;
     element("movement-preview-result").textContent = "";
+    element("movement-geometry-result").textContent = "";
   }
   const policy = state.mystaria_movement?.policy ?? {distance_method:"manual", ordinary_action_cost:null,
     ruling:"Unresolved; use explicit DM adjudication"};
@@ -1078,6 +1086,7 @@ function updateMovementPathKind() {
   movementPathForm.elements.mode.disabled = !paid;
   movementPathForm.elements.cost_ft.disabled = !paid;
   movementPathForm.elements.retreat.disabled = !paid;
+  element("movement-inspect").disabled = !currentToken() || currentToken()?.kind === "object";
   element("movement-preview").disabled = !currentToken() || (paid &&
     (!activeMovement(state) || state.combat.turn_token_id !== selectedToken || (state.mystaria_actions?.enabled && (!actionBudget(state) || actionBudget(state).blocked || actionBudget(state).closed))));
 }
@@ -1116,6 +1125,29 @@ movementPathForm.addEventListener("input", () => {
   }
 });
 movementPathForm.elements.kind.addEventListener("change", updateMovementPathKind);
+async function inspectMovement(operation, revision, generation) {
+  const movement = {token_id:operation.token_id,path:operation.path,mode:operation.mode};
+  if ("support" in operation) movement.support = operation.support;
+  const response = await request("/api/targeting", {encounter_id:state.encounter_id, expected_revision:revision, movement});
+  if (generation !== movementDraftRevision || state.revision !== revision || selectedToken !== operation.token_id)
+    throw new Error("Board or path changed; inspect again.");
+  element("movement-geometry-result").textContent = describeTraversal(response.movement, formatDistance);
+}
+element("movement-inspect").addEventListener("click", async () => {
+  if (busy || !state || !currentToken()) return;
+  invalidateMovementPreview();
+  const generation = movementDraftRevision;
+  try {
+    const f = movementPathForm.elements;
+    const op = {token_id:selectedToken,path:parseWaypoints(f.waypoints.value),
+      mode:f.kind.value === "paid" ? f.mode.value : f.kind.value};
+    if (f.support.value) op.support = f.support.value === "unknown" ? null : f.support.value;
+    busy = true;
+    await inspectMovement(op,state.revision,generation);
+  } catch(error) {
+    if(generation === movementDraftRevision) element("movement-geometry-result").textContent=error.message;
+  } finally {busy=false;}
+});
 movementPathForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (busy || !state) return;
@@ -1137,6 +1169,7 @@ movementPathForm.addEventListener("submit", async event => {
       request_id:crypto.randomUUID(), operations:[operation]};
     const draftRevision = movementDraftRevision;
     busy = true;
+    await inspectMovement(operation,command.expected_revision,draftRevision);
     const response = await request("/api/commands", {...command, preview_only:true});
     if (draftRevision !== movementDraftRevision || state.revision !== command.expected_revision || selectedToken !== operation.token_id) throw new Error("Board or selected token changed; preview again.");
     const latest = response.state.mystaria_movement.events.at(-1);

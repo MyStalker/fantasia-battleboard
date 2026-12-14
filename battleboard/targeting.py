@@ -66,21 +66,34 @@ def region_contacts(state, start, end):
         if horizontal is None:
             continue
         low, high = region["elevation_ft"], None
+        water = None
         if category in schema.WATER_CATEGORIES:
+            high = low
             depth = props.get("water_depth_ft")
-            if depth is not None:
-                low, high = low-depth, low
-        elif region.get("height_ft") is not None:
-            high = low+region["height_ft"]
-        if high is None:
-            contact = "unknown_vertical_extent"
-        elif intersect(horizontal, interval(start[2], end[2], low, high)) is not None:
-            contact = "intersects_volume"
+            low = high-depth if depth is not None else None
+            span = intersect(horizontal,interval(start[2],end[2],low if low is not None else -float("inf"),high))
+            if span is None:
+                continue
+            contact = "intersects_volume" if low is not None else "unknown_vertical_extent"
+            scale = state["arena"]["feet_per_square"]
+            length = hypot((end[0]-start[0])*scale,(end[1]-start[1])*scale,end[2]-start[2])
+            water = {"surface_ft":high,"bed_ft":low,
+                     "path_distance_ft":length*(span[1]-span[0]) if low is not None else None}
         else:
-            continue
-        contacts.append({id_field: region["id"], "category": category, "contact": contact,
-                         "blocks_sight": props.get("blocks_sight"), "blocks_effect": props.get("blocks_effect"),
-                         "cover": props.get("cover")})
+            if region.get("height_ft") is not None:
+                high = low+region["height_ft"]
+            if high is None:
+                contact = "unknown_vertical_extent"
+            elif intersect(horizontal, interval(start[2], end[2], low, high)) is not None:
+                contact = "intersects_volume"
+            else:
+                continue
+        record = {id_field: region["id"], "category": category, "contact": contact,
+                  "blocks_sight": props.get("blocks_sight"), "blocks_effect": props.get("blocks_effect"),
+                  "cover": props.get("cover")}
+        if water is not None:
+            record["water"] = water
+        contacts.append(record)
     return contacts
 
 
@@ -198,12 +211,12 @@ def area_preview(state, area):
 
 def preview(state, args):
     schema.require_capability(state, "tactical_targeting")
-    schema.fields(args, "targeting preview", {"expected_revision"}, {"path", "area"})
+    schema.fields(args, "targeting preview", {"expected_revision"}, {"path", "area", "movement"})
     schema.revision(args["expected_revision"], "expected_revision")
     if args["expected_revision"] != state["revision"]:
         raise RevisionConflict(args["expected_revision"], state["revision"])
-    if not ("area" in args or "path" in args):
-        raise schema.ValidationError("Supply a path or area")
+    if not any(key in args for key in ("area","path","movement")):
+        raise schema.ValidationError("Supply a path, area or movement")
     result = {"encounter_id": state["encounter_id"], "revision": state["revision"],
               "measurement": "DM-only geometric candidates", "legal_targeting": None}
     if "path" in args:
@@ -224,8 +237,16 @@ def preview(state, args):
                           "start": start, "end": end, "geometry": measure_body_geometry(source,target,state["arena"]),
                           "sightline_ft": hypot((end[0]-start[0])*scale,(end[1]-start[1])*scale,end[2]-start[2]),
                           "terrain_contacts": region_contacts(state,start,end), "smoke": None}
+        contacts = result["path"]["terrain_contacts"]
+        result["path"]["configured_obstructions"] = {
+            name: {"intersecting": [c.get("terrain_id",c.get("zone_id")) for c in contacts if c[name] is True and c["contact"] == "intersects_volume"],
+                   "uncertain_extent": [c.get("terrain_id",c.get("zone_id")) for c in contacts if c[name] is True and c["contact"] == "unknown_vertical_extent"]}
+            for name in ("blocks_sight","blocks_effect")}
         if "smoke" in path:
             result["path"]["smoke"] = smoke_preview(state,start,end,source,target,path["smoke"])
     if "area" in args:
         result["area"] = area_preview(state, args["area"])
+    if "movement" in args:
+        from . import traversal
+        result["movement"] = traversal.preview(state,args["movement"])
     return result

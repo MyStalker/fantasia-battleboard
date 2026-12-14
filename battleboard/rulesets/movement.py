@@ -40,7 +40,7 @@ def action_cost(commitment, policy):
 
 def validate_policy(policy, path):
     schema.fields(policy, path, {"distance_method", "ordinary_action_cost", "ruling"})
-    if policy["distance_method"] not in ("manual", "euclidean"):
+    if policy["distance_method"] not in ("manual", "euclidean", "layered_euclidean"):
         raise schema.ValidationError(f"{path}: unknown movement measurement ruling")
     if policy["ordinary_action_cost"] is not None:
         schema.integer(policy["ordinary_action_cost"], f"{path}.ordinary_action_cost", 0, 1)
@@ -120,7 +120,7 @@ def validate_ledger(ledger):
             raise schema.ValidationError(f"{path}: unknown mode")
         schema.number(event["geometric_ft"], f"{path}.geometric_ft", 0, MAX_FEET)
         schema.number(event["cost_ft"], f"{path}.cost_ft", 0, MAX_FEET)
-        if event["cost_source"] not in ("dm", "euclidean", "not_ordinary_movement"):
+        if event["cost_source"] not in ("dm", "euclidean", "configured_terrain", "not_ordinary_movement"):
             raise schema.ValidationError(f"{path}: unknown cost source")
         if event["kind"] != "paid" and (event["cost_ft"] != 0 or event["cost_source"] != "not_ordinary_movement"):
             raise schema.ValidationError("Displacement cannot spend ordinary movement")
@@ -276,10 +276,32 @@ def apply(state, operation, path):
         if supplied is None:
             # Optional, explicitly table-approved, simple unobstructed geometry.
             # An eligible DM must still review path, support, opponents and statuses.
-            if (turn["policy"]["distance_method"] != "euclidean" or regions or retreat or token.get("conditions")
-                    or operation["mode"] != "walk" or any(p["z_ft"] != points[0]["z_ft"] for p in points)):
-                raise schema.ValidationError("This path requires a DM-entered movement cost (manual policy, potential terrain, status, retreat or special movement)")
-            cost, cost_source = geometric, "euclidean"
+            policy = turn["policy"]["distance_method"]
+            if retreat or token.get("conditions") or token.get("mystaria_statuses"):
+                raise schema.ValidationError("This path requires a DM-entered movement cost (status or retreat)")
+            if policy == "layered_euclidean":
+                from .. import traversal
+                assessment = traversal.report(state, token, points, operation["mode"], candidate.get("support"))
+                cost = traversal.configured_walk_cost(state, token, points, operation["mode"], candidate.get("support"), assessment)
+                if cost is None:
+                    raise schema.ValidationError("This layered path requires a DM-entered movement cost (unknown, restricted, overlapping or special geometry)")
+                cost_source = "configured_terrain"
+            else:
+                if (policy != "euclidean" or regions or operation["mode"] != "walk"
+                        or any(p["z_ft"] != points[0]["z_ft"] for p in points)):
+                    raise schema.ValidationError("This path requires a DM-entered movement cost (manual policy, potential terrain, status, retreat or special movement)")
+                # Simple-clear policy must also exclude new temporary volumes,
+                # possible body occupancy and special supports. Existing saved
+                # budgets are unchanged; a supplied DM cost still overrides.
+                from .. import traversal
+                assessment = traversal.report(state, token, points, operation["mode"], candidate.get("support"))
+                if (assessment["configured_restrictions"] or assessment["review_required"]
+                        or any(c.get("zone_id") and any(s["contact"] != "boundary_only" for s in c["segments"])
+                               for c in assessment["terrain_contacts"])
+                        or token.get("support") not in ("ground","terrain")
+                        or candidate.get("support") not in ("ground","terrain")):
+                    raise schema.ValidationError("This path requires a DM-entered movement cost (body, zone or support review)")
+                cost, cost_source = geometric, "euclidean"
         else:
             cost, cost_source = supplied, "dm"
         allowance = named_status.movement_limit(token, turn["allowance_ft"])

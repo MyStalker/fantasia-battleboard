@@ -83,3 +83,5 @@ submerged obstacle and footprint overlap; movement across mixed terrain,
 disjoint higher layers, stair/door toggles, no secret overlays; line/cone/circle/
 rectangle/custom volume and moving zones; smoke distinct tiles and endpoints.
 No automatic new terrain consequences without ruling.
+
+Stage 5g implements exact swept rectangular footprints against rectangles and disks, layered water and body contact preview, configured obstruction evidence and optional table-approved surface costs. See [LAYERED_TRAVERSAL.md](LAYERED_TRAVERSAL.md). Aquatic rules, legal targeting, support and control remain DM adjudicated.
