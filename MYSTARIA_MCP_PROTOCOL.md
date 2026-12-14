@@ -35,6 +35,9 @@ command. See [PRESSURE_AND_MANEUVERS.md](PRESSURE_AND_MANEUVERS.md).
 The status tracker accepts `apply_mystaria_status` and `edit_mystaria_status`.
 Preview qualified contact, reduction, clocks and the resulting tier before approval.
 The complete command shapes are in [STATUS_BUILDUP.md](STATUS_BUILDUP.md).
+Named Burning, Freeze and Binding profiles use `set_mystaria_named_effect`.
+Advancement preview includes due Burning and any unresolved phase/routing.
+See [NAMED_STATUS_EFFECTS.md](NAMED_STATUS_EFFECTS.md).
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

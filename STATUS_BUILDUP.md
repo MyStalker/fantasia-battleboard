@@ -45,8 +45,8 @@ The active condition has an independent optional review round. A new
 qualifying application can activate or escalate severity. A later Health
 change alone leaves the tier unchanged. The DM can clear buildup while
 retaining an active effect, end the effect while retaining buildup, or remove
-the entire track. There is no turn-driven damage, forced action loss,
-Shimmer Break, incapacitation or expiry automation in this stage.
+the entire track. The [named effects](NAMED_STATUS_EFFECTS.md) authorize limited Burning,
+Freeze and Binding turn behavior. The DM confirms clock expiry.
 
 A lawful reduction checks the current applicable thresholds and can immediately
 downgrade the active effect. Where the ordinary ally counter is actually

@@ -100,7 +100,7 @@ def calculate(inputs, commitment):
             "damage": post_defense * multiplier if post_defense is not None else None}
 
 
-def routing(token, damage):
+def routing(token, damage, *, emergency_break=True):
     """Only route branches supported by the current direct-hit rules."""
     r = token.get("mystaria_resources") or resources.blank_resources()
     hp, guard = token.get("hp", {}), r["shimmer"]
@@ -112,7 +112,7 @@ def routing(token, damage):
         return "dm_ruling", "Enter the energy damage after applicable defenses before applying the hit"
     if damage == 0:
         return "no_damage", "The attack deals zero HP damage"
-    if intact and current is not None and current >= 0 and damage >= threshold:
+    if emergency_break and intact and current is not None and current >= 0 and damage >= threshold:
         return "emergency_break", "Intact dormant Guard negates the entire ordinary hit"
     if current is None or maximum is None or current < 0:
         return "dm_ruling", "Record current and maximum ordinary Health or adjudicate this hit manually"

@@ -88,7 +88,12 @@ separate review clocks, and DM-managed exceptions. Health loss never promotes
 severity independently. Active badges follow board visibility and full saves
 retain the tracks. Status resolution remains DM-adjudicated for named effects.
 145 Python and 45 Node tests pass. Windows visual smoke and live bridge deployment remain open.
-**Next:** named effects and initiative-boundary integration.
+**Named effect slice implemented:** see [NAMED_STATUS_EFFECTS.md](NAMED_STATUS_EFFECTS.md).
+Burning ticks atomically on proper turn end with a reviewed cadence and
+Health/Shimmer routing. Freeze and Binding profiles enforce their approved
+movement and incapacitation limits; the DM supplies contextual counters and
+actual limb, equipment and ability eligibility. 150 Python and 45 Node tests pass.
+**Next:** tactical targeting and prepared defense.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

@@ -1,4 +1,4 @@
-import {createStatusesPanel} from "./statuses.js";
+import {activeNamed, createStatusesPanel, namedRestrictions} from "./statuses.js";
 import {actionBudget,createActionsPanel} from "./actions.js";
 import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
@@ -389,6 +389,12 @@ function renderInitiative() {
     nativeForm.elements.context_modifier.value=0;
   }
   const budget=native?actionBudget(state):null;
+  const burningUI=element("initiative-burning");
+  const burning=native&&activeNamed(byId.get(turn_token_id),"burning");
+  burningUI.hidden=burningUI.disabled=!burning;
+  element("initiative-burning-proper").value="";
+  element("initiative-burning-manual").value="";
+
   const actionStatus=element("initiative-action-status");
   actionStatus.hidden=!native;
   actionStatus.textContent=budget?`${budget.remaining} actions remaining${budget.blocked?" · unresolved action or hold":""}`:
@@ -498,13 +504,38 @@ element("confirm-mystaria-order").addEventListener("click", () => updateCombat({
 element("sort-initiative").addEventListener("click", () => updateCombat({order: []}, "Turn order sorted"));
 element("end-combat").addEventListener("click", () => updateCombat({round: null, turn_token_id: null}, "Combat ended"));
 for (const [id, step] of [["previous-turn", -1], ["next-turn", 1]]) {
-  element(id).addEventListener("click", () => {
+  element(id).addEventListener("click", async () => {
     const {round, turn_token_id} = state.combat;
     if (usesMystaria(state) && step===1) {
       const actor=state.tokens.find(t=>t.id===turn_token_id);
       const complete=actor?.player_character===true;
       if(complete&&!window.confirm("Confirm the player has finished their decision and all required reactions."))return;
-      change([{type:"advance_mystaria_turn",token_id:turn_token_id,player_decision_complete:complete,reason:"DM confirmed initiative advance",dm_confirmed:true}],"Turn advanced");
+      const operation={type:"advance_mystaria_turn",token_id:turn_token_id,player_decision_complete:complete,
+        reason:"DM confirmed initiative advance",dm_confirmed:true};
+      const revision=state.revision, encounter=state.encounter_id;
+      if(activeNamed(actor,"burning")) {
+        if(busy)return;
+        const proper=element("initiative-burning-proper").value;
+        const manual=element("initiative-burning-manual").value.trim();
+        if(proper)operation.burning_proper_turn=proper==="true";
+        if(manual)operation.burning_manual_note=manual;
+        busy=true;
+        try {
+          const candidate=await request("/api/commands",{encounter_id:encounter,expected_revision:revision,
+            request_id:crypto.randomUUID(),operations:[operation],preview_only:true});
+          if(state.revision!==revision||state.encounter_id!==encounter)return;
+          const effect=candidate.state.mystaria_turn_effect_log.at(-1);
+          if(effect.kind==="needs_ruling"){element("initiative-status").textContent=effect.note;return;}
+          if(effect.kind==="tick"||effect.kind==="manual") {
+            const hp=effect.after?.health??"?", shimmer=effect.after?.shimmer??"?";
+            if(!window.confirm(`Burning · ${effect.damage??"DM"} HP damage. ${effect.note}. Resulting Health ${hp}, Shimmer ${shimmer}. Advance?`))return;
+          }
+        } catch(error) {
+          element("initiative-status").textContent=error.message;
+          return;
+        } finally {busy=false;}
+      }
+      change([operation],"Turn advanced",revision);
       return;
     }
     const index = initiativeOrder.indexOf(turn_token_id);
@@ -750,9 +781,14 @@ function render() {
   renderPortrait();
 }
 
-function movementTurnLabel(turn) {
-  if (!turn) return "No movement commitment for the active turn.";
-  return `${turn.commitment.replaceAll("_", " ")} · ${formatDistance(turn.spent_ft)} spent / ${formatDistance(turn.allowance_ft)} · ${formatDistance(Math.max(0, turn.allowance_ft - turn.spent_ft))} remaining · ${2-turn.movement_actions-turn.other_actions} actions remaining`;
+function movementTurnLabel(turn, actor) {
+  const restrictions=namedRestrictions(actor);
+  const effect=restrictions.incapacitated?" · Incapacitated":restrictions.halves>1?" · DM ruling needed for overlapping movement limits":
+    restrictions.halves?" · Half movement":"";
+  const pressure=restrictions.pressure?` · ${restrictions.pressure} status PP before counters`:"";
+  if (!turn) return "No movement commitment for the active turn"+effect+pressure+".";
+  const cap=restrictions.incapacitated?0:restrictions.halves===1?turn.allowance_ft/2:turn.allowance_ft;
+  return `${turn.commitment.replaceAll("_", " ")} · ${formatDistance(turn.spent_ft)} spent / ${formatDistance(cap)} · ${formatDistance(Math.max(0, cap - turn.spent_ft))} remaining · ${2-turn.movement_actions-turn.other_actions} actions remaining${effect}${pressure}`;
 }
 
 function invalidateMovementPreview() {
@@ -793,7 +829,7 @@ function renderMovementPanel() {
   assign(movementPolicyForm, policy);
   const actor = state.tokens.find(token => token.id === state.combat.turn_token_id);
   const turn = activeMovement(state);
-  element("movement-budget").textContent = `Active: ${actor?.name ?? "No combatant"}. ${movementTurnLabel(turn)}`;
+  element("movement-budget").textContent = `Active: ${actor?.name ?? "No combatant"}. ${movementTurnLabel(turn,actor)}`;
   movementTurnForm.hidden = !!turn;
   element("movement-begin").disabled = !actor || actor.out_of_combat || actor.kind === "object";
   const tracked=state.mystaria_actions?.enabled===true,budget=actionBudget(state);
@@ -801,7 +837,7 @@ function renderMovementPanel() {
   movementTurnForm.elements.other_actions.readOnly=tracked;
   if(tracked) {
     movementTurnForm.elements.other_actions.value=budget?.nonmovement??0;
-    if(!budget || budget.blocked || budget.closed)element("movement-begin").disabled=true;
+    if(!budget || budget.blocked || budget.closed || namedRestrictions(actor).incapacitated)element("movement-begin").disabled=true;
   }
   if (turn) {
     assign(movementActionsForm, {other_actions: turn.other_actions});
@@ -885,7 +921,7 @@ movementPathForm.addEventListener("submit", async event => {
       const region = state.terrain.find(item => item.id === id);
       return `${region?.terrain_properties?.category ?? "region"} (${id})`;
     });
-    result.textContent = `${formatDistance(latest.geometric_ft)} geometry · ${formatDistance(latest.cost_ft)} spent (${latest.cost_source}). ${turn ? movementTurnLabel(turn) : ""}`
+    result.textContent = `${formatDistance(latest.geometric_ft)} geometry · ${formatDistance(latest.cost_ft)} spent (${latest.cost_source}). ${turn ? movementTurnLabel(turn,state.tokens.find(t=>t.id===state.combat.turn_token_id)) : ""}`
       + (candidates.length ? ` Potential terrain contacts: ${candidates.join(", ")}. Not a collision or traversal ruling.` : "")
       + (latest.first_retreat_tile_exempt ? " Double Dash: first retreat tile ZOC exemption only; later constraints remain." : "")
       + " Commit only after confirming actual path legality.";

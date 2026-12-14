@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — Burning, Freeze and Binding
+
+- Preview and apply approved Burning ticks at the native proper turn boundary. Pause uncertain routing or cadence.
+- Track the actual Binding location, active Freeze/Binding movement constraints and incapacitation, with contextual Pressure for DM review.
+
 ## Unreleased — Mystaria status tracks
 
 - Track delivered buildup, threshold severity, eligibility, sources and independent buildup/active clocks. Record ordinary ally counters or DM-defined removals.

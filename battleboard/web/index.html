@@ -270,6 +270,18 @@
           <label>Adjudication reason<input name="reason" required maxlength="500"></label>
           <button type="submit">Preview adjustment</button>
         </form>
+        <form id="status-named-form" hidden>
+          <h3>Approved named effect</h3>
+          <label>Active track<select name="status_id" required></select></label>
+          <label>Effect<select name="profile"><option value="burning">Burning</option><option value="freeze">Freeze</option><option value="binding">Jestercraft Binding</option></select></label>
+          <label id="status-burning-field">Proper turn ends until next tick<select name="burning_next"><option value="">Needs ruling</option><option value="1">One</option><option value="2">Two</option></select></label>
+          <fieldset id="status-binding-fields" hidden disabled><legend>Actual restrained location</legend>
+            <label>Part<select name="part"><option value="arm">Arm</option><option value="leg">Leg</option><option value="mouth">Mouth</option><option value="eyes">Eyes</option></select></label>
+            <label>Location<input name="location" maxlength="120" required placeholder="e.g. left arm"></label>
+          </fieldset>
+          <label>DM ruling<input name="reason" maxlength="500" required></label>
+          <button type="submit">Preview named effect</button>
+        </form>
         <output id="status-preview-result" aria-live="polite"></output>
         <button id="status-confirm" type="button" class="primary" disabled>Confirm status change</button>
       </section>
@@ -488,6 +500,11 @@
           <label>Initiative-only modifier<input name="context_modifier" type="number" step="1" value="0" required></label></div>
         <button type="submit">Save d20 + Agility + modifier</button>
       </form>
+      <fieldset id="initiative-burning" hidden disabled>
+        <legend>Burning turn review</legend>
+        <label>Proper turn<select id="initiative-burning-proper"><option value="">Standard turn</option><option value="true">DM confirms proper turn</option><option value="false">DM records skipped proper turn</option></select></label>
+        <label>Already-adjudicated tick note<input id="initiative-burning-manual" maxlength="500" placeholder="Only after manually resolving a due tick"></label>
+      </fieldset>
       <p id="initiative-action-status" hidden></p>
       <div class="row initiative-actions">
         <button id="sort-initiative" type="button">Sort high to low</button>
