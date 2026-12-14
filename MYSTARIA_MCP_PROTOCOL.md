@@ -149,3 +149,7 @@ through existing edit_encounter. See [FIRE_AND_ASH.md](FIRE_AND_ASH.md) for
 record/convert/cool/age/round_fire/expose/douse/remove/visibility shapes.
 Review `changes.medium_events` and status/terrain changes. No automatic
 attack, resource consumption or player choice; actual legal effects only.
+
+### Stage 5i: advanced elemental statuses
+
+Use exact-revision reviewed `update_mystaria_advanced_status {token_id,method,inputs,reason}` through existing edit_encounter. See [ADVANCED_STATUS_EFFECTS.md](ADVANCED_STATUS_EFFECTS.md) for its complete shapes, `changes.advanced_statuses`, status/transfer receipts and exact actor-only NPC affected-turn reviews. No automatic energy mitigation, uncertain action-loss timing or player choices. Read the private derived advanced_statuses references.

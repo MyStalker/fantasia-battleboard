@@ -9,7 +9,7 @@ from . import dm_commands, schema
 OWN_OPERATIONS = frozenset({
     "propose_mystaria_action", "transition_mystaria_action", "begin_movement_turn",
     "spend_movement", "displace_token", "resolve_mystaria_direct_attack",
-    "resolve_mystaria_maneuver", "adjust_mystaria_resource",
+    "resolve_mystaria_maneuver", "adjust_mystaria_resource", "update_mystaria_advanced_status",
 })
 PAUSE_OPERATIONS = frozenset({"set_mystaria_turn_hold", "trigger_mystaria_prepared_defense"})
 MAX_STEPS = 8
@@ -43,6 +43,8 @@ def compile_steps(steps):
             if not isinstance(kind, str) or kind not in (OWN_OPERATIONS | PAUSE_OPERATIONS):
                 raise schema.ValidationError("Unsupported NPC sequence operation; use standalone reviewed DM edit")
             if kind in OWN_OPERATIONS:
+                if kind=="update_mystaria_advanced_status" and operation.get("method")!="review_turn":
+                    raise schema.ValidationError("Only an exact actor's affected-turn review belongs in an NPC prefix; use standalone reviewed status contact/counter")
                 if operation.get("token_id") != actor:
                     raise schema.ValidationError("NPC actions, movement and voluntary resources must belong to this exact actor")
             else:

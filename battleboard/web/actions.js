@@ -1,3 +1,4 @@
+import {advancedSummary} from "./advanced-status.js";
 import {namedRestrictions} from "./statuses.js";
 import {activeMovement} from "./movement.js";
 
@@ -103,7 +104,9 @@ export function createActionsPanel({change,markDraft}) {
       "No tracked action turn yet. An existing turn must be adopted with prior spending classified; new combat started through Initiative tracks automatically.";
     begin.hidden=!actor||!!t;
     if(actor&&!t){begin.elements.prior_actions.value=m?.other_actions??0;begin.elements.prior_actions.readOnly=!!m;begin.elements.prior_offensive_attack.value="";begin.elements.reason.value="";}
-    const awake=(actor?.mystaria_resources?.unconscious!==true)&&!namedRestrictions(actor).incapacitated;
+    const needsReview=advancedSummary(actor,s).awaiting;
+    el("actions-review-status").hidden=!needsReview;
+    const awake=(actor?.mystaria_resources?.unconscious!==true)&&!namedRestrictions(actor).incapacitated&&!needsReview;
     proposal.hidden=!t||b.closed||b.blocked||!awake||b.remaining===0;
     if(!proposal.hidden){
       proposal.elements.kind.value=b.offensive?"item":"quick_attack";

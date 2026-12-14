@@ -163,6 +163,13 @@ eligible once-per-victim-turn Burning and separate actual dousing. Actual
 action/resource, fuel, timing, medium/source legality and unfinished numerical
 hazards remain DM-reviewed. New source Power excluded from legacy PNG recovery.
 219 Python and 57 Node tests pass.
+**Stage 5i advanced elemental statuses implemented:** see [ADVANCED_STATUS_EFFECTS.md](ADVANCED_STATUS_EFFECTS.md).
+Erosion ER reference and full atomic transfer, Lightning reset/three affected
+turns and reviewed actual lost action, Sonic sensors/Pressure/one-turn Stun and
+persistent Deafened until actual magical healing. Explicit timing review blocks
+unreviewed action/movement/turn transitions; known effect and unresolved
+calculation/phase boundaries remain distinct. Manual reconciliation retains
+actual pool and status tier. 231 Python and 59 Node tests pass.
 **Next:** remaining advanced sourced tactical effects and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication

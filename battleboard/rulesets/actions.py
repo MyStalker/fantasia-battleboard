@@ -15,7 +15,7 @@ OP_TYPES = frozenset({"begin_mystaria_action_turn", "propose_mystaria_action",
                       "trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense",
                       "assert_mystaria_npc_step", "assert_mystaria_npc_boundary"})
 ATTACKS = {"quick_attack": 1, "full_attack": 2}
-KINDS = (*ATTACKS, "prepare_defense", "item", "other")
+KINDS = (*ATTACKS, "prepare_defense", "item", "other", "status_forfeit")
 STATES = ("proposed", "committed", "interrupted", "resolved", "cancelled")
 PENDING = {"proposed", "committed", "interrupted"}
 TRANSITIONS = {"proposed": {"committed", "cancelled"},
@@ -73,11 +73,13 @@ def assert_workable(state, token_id, *, buried_struggle=False):
     if (token.get("mystaria_resources") or {}).get("unconscious") is True:
         raise schema.ValidationError("A recorded unconscious combatant cannot commit actions")
     from .named_status import restrictions, active
+    from .advanced_status import require_turn_review, reviewed_block
+    require_turn_review(state,token)
     if restrictions(token)["incapacitated"]:
         other = any(active(token, name) and active(token, name)["severity"] == 2 for name in ("freeze","binding"))
         buried = active(token, "buried")
-        if not (buried_struggle and buried and buried["severity"] == 2 and not other):
-            raise schema.ValidationError("Advanced Freeze, Binding or Buried prevents ordinary actions")
+        if not (buried_struggle and buried and buried["severity"] == 2 and not other and not reviewed_block(token)):
+            raise schema.ValidationError("Recorded status incapacitation prevents ordinary actions")
     return token
 
 
@@ -154,6 +156,8 @@ def validate_action(a, path):
         raise schema.ValidationError(f"{path}: unknown action kind/state")
     schema.integer(a["cost"], f"{path}.cost", 1, 2)
     schema.text(a["description"], f"{path}.description", 500)
+    if a["kind"]=="status_forfeit" and (a["cost"]!=1 or a["status"]!="resolved" or not a["spent"]):
+        raise schema.ValidationError("A reviewed status forfeiture is a resolved expenditure of one action")
     if a["kind"] in ATTACKS and a["cost"] != ATTACKS[a["kind"]]:
         raise schema.ValidationError("Attack action cost must match Quick/Full commitment")
     if a["kind"] == "prepare_defense":
@@ -261,7 +265,7 @@ def validate_ledger(state):
             schema.identifier(e["token_id"], path)
         if e["action_id"] is not None:
             schema.identifier(e["action_id"], path)
-        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance", "reaction_open", "reaction_close", "npc_step"):
+        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance", "reaction_open", "reaction_close", "npc_step", "status_forfeit"):
             raise schema.ValidationError("Unknown action event")
         schema.text(e["reason"], path, 500)
         if "initiative" in e:
@@ -338,6 +342,25 @@ def ensure_capacity(state, turn, a):
         raise schema.ValidationError("Not enough actions remaining (includes movement commitment)")
     if a["kind"] in ATTACKS and offensive_spent(turn):
         raise schema.ValidationError("Only one offensive attack action may be committed per turn")
+
+
+def forfeit_status_action(state,token_id,action_id,reason):
+    """One DM-confirmed lost Lightning action, not a voluntary commitment."""
+    schema.require_capability(state,"advanced_status_effects")
+    t=current_turn(state)
+    if t is None or t["token_id"]!=token_id or t["closed"] or t["hold"] is not None or pending(t):
+        raise schema.ValidationError("Initialize the exact open action turn and resolve pending decisions before recording action loss")
+    schema.identifier(action_id,"status forfeiture action ID")
+    if len(t["actions"])>=MAX_ACTIONS or any(a["id"]==action_id or a["kind"]=="status_forfeit" for a in t["actions"]):
+        raise schema.ValidationError("A status forfeiture is already recorded or action ID is not fresh")
+    a={"id":action_id,"kind":"status_forfeit","cost":1,"description":"Lightning — forfeited action","trigger":None,
+       "status":"resolved","spent":True,"full_channel_limit":None,"minimum_one_mp":False}
+    ensure_capacity(state,t,a)
+    validate_action(a,"status forfeiture")
+    t["actions"].append(a)
+    m=movement_turn(state,t)
+    if m:m["other_actions"]=nonmovement_spent(t)
+    record(state,"status_forfeit",reason,action_id=action_id)
 
 
 def spend_burial_action(state, actor_id, action_id, reason, *, struggle):
@@ -484,8 +507,6 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
             from .named_status import end_turn
             if not end_turn(state, actor, operation, path, preview=preview):
                 return
-        if before_boundary is not None:
-            before_boundary(deepcopy(state))
         ordered = initiative_order(state)
         if not ordered:
             raise schema.ValidationError("Set initiative before advancing combat")
@@ -499,6 +520,10 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
         index = order.index(c["turn_token_id"]) + 1 if c["turn_token_id"] in order else 0
         new = {**c, "round": (c["round"] or 1) + (index == len(order)),
                "turn_token_id": order[index % len(order)]}
+        from .advanced_status import finish_turn
+        finish_turn(state,new)
+        if before_boundary is not None:
+            before_boundary(deepcopy(state))
         ledger["enabled"] = True
         record(state, "advance", operation["reason"])
         apply_operation(state, {"type": "set_combat", "combat": new, "dm_confirmed": True}, path)

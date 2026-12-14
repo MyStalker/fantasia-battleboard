@@ -34,12 +34,13 @@ def active(token, name):
 
 
 def restrictions(token):
+    from .advanced_status import pressure_contribution, reviewed_block
     freeze, binding, buried = active(token, "freeze"), active(token, "binding"), active(token, "buried")
     part = binding["named_effect"]["part"] if binding else None
     incapable = bool((freeze and freeze["severity"] == 2) or (binding and binding["severity"] == 2) or (buried and buried["severity"] == 2))
     half = int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg")) + int(bool(buried and buried["severity"] == 1))
     pressure = 2 * int(bool(freeze and freeze["severity"] == 1)) + int(bool(binding and binding["severity"] == 1 and part == "leg")) + 2 * int(bool(buried and buried["severity"] == 1))
-    return {"incapacitated": incapable, "half_movement_sources": half, "pressure_contributions": pressure,
+    return {"incapacitated": incapable or reviewed_block(token), "half_movement_sources": half, "pressure_contributions": pressure + pressure_contribution(token),
             "binding_location": binding["named_effect"]["location"] if binding and binding["severity"] == 1 else None,
             "binding_part": part if binding and binding["severity"] == 1 else None}
 

@@ -4,6 +4,7 @@ import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
 import {createEnvironmentPanel} from "./environment.js";
 import {createMediumPanel} from "./medium.js";
+import {createAdvancedStatusPanel, advancedSummary} from "./advanced-status.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
@@ -52,6 +53,7 @@ const renderEnvironment = createEnvironmentPanel({request,change,markDraft:()=>{
 const renderCombatant = createCombatantPanel({request,change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
 const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=>{draft=true;}});
+const renderAdvancedStatus = createAdvancedStatusPanel({request,change,markDraft:()=>{draft=true;}});
 const renderStatuses = createStatusesPanel({request,change,markDraft:()=>{draft=true;}});
 
 
@@ -707,7 +709,7 @@ function render() {
   renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderEnvironment(token,state);renderMedium(state,token);}
+  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderAdvancedStatus(token,state);renderEnvironment(token,state);renderMedium(state,token);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -1097,10 +1099,15 @@ function updateMovementPathKind() {
   movementPathForm.elements.cost_ft.disabled = !paid;
   movementPathForm.elements.retreat.disabled = !paid;
   element("movement-inspect").disabled = !currentToken() || currentToken()?.kind === "object";
-  element("movement-preview").disabled = !currentToken() || (paid &&
-    (!activeMovement(state) || state.combat.turn_token_id !== selectedToken || (state.mystaria_actions?.enabled && (!actionBudget(state) || actionBudget(state).blocked || actionBudget(state).closed))));
+  element("movement-preview").disabled = !currentToken() || (paid && (advancedSummary(currentToken(),state).awaiting || advancedSummary(currentToken(),state).blocked ||
+    (!activeMovement(state) || state.combat.turn_token_id !== selectedToken || (state.mystaria_actions?.enabled && (!actionBudget(state) || actionBudget(state).blocked || actionBudget(state).closed)))));
 }
 
+element("actions-review-status").addEventListener("click",()=>{
+  if(state?.combat.turn_token_id){
+    selectToken(state.combat.turn_token_id);showPanel("statuses");element("advanced-status-panel").open=true;
+  }
+});
 element("movement-select-active").addEventListener("click", () => {
   if (state?.combat.turn_token_id) {
     selectToken(state.combat.turn_token_id);

@@ -314,6 +314,55 @@
           <label>DM ruling<input name="reason" maxlength="500" required></label>
           <button type="submit">Preview named effect</button>
         </form>
+        <details id="advanced-status-panel">
+          <summary>Advanced elemental statuses (Erosion, Lightning, Sonic)</summary>
+          <p id="advanced-status-summary" style="white-space:pre-wrap"></p>
+          <form id="advanced-status-form">
+            <label>Operation<select name="method"><option value="apply">Record qualifying buildup</option><option value="transfer">Consume Erosion into qualifying hit</option><option value="review_turn">Review affected turn timing</option><option value="reduce">Reduce actual buildup</option><option value="clear_buildup">Clear reviewed buildup</option><option value="end_effect">End ordinary active effect</option><option value="clocks">Review independent clocks</option><option value="heal_sonic">Record magical hearing recovery</option><option value="visibility">Change visibility</option><option value="remove_inactive">Remove empty inactive track</option><option value="manualize">Explicit DM manual reconciliation (exception)</option></select></label>
+            <label id="advanced-profile">Status<select name="profile"><option value="erosion">Erosion</option><option value="lightning">Lightning</option><option value="sonic">Sonic</option></select></label>
+            <fieldset id="advanced-contact"><legend>Actual confirmed status contact</legend>
+              <label>Input<select name="application_method"><option value="amount">Actual delivered buildup</option><option value="power">Calculate from eligible Power</option></select></label>
+              <label id="advanced-amount">Delivered buildup<input type="number" name="amount" min=".000001" step="any"></label>
+              <fieldset id="advanced-power"><legend>Approved calculation</legend>
+                <label>Applicable Power<input type="number" name="power" min=".000001" step="any"></label>
+                <label>Delivery<select name="delivery"><option value="damaging">Damaging ×1</option><option value="pure">Pure ×3</option></select></label>
+                <label class="toggle"><input type="checkbox" name="critical"> Confirmed eligible critical</label>
+                <p id="advanced-power-note"></p>
+              </fieldset>
+            </fieldset>
+            <fieldset id="advanced-transfer"><legend>Qualifying Freeze / Lightning hit</legend>
+              <label>Destination<select name="destination"><option value="freeze">Freeze</option><option value="lightning">Lightning</option></select></label>
+              <label>Actual delivered buildup BEFORE transferred Erosion<input type="number" name="delivered" min=".000001" step="any"></label>
+              <label>Applicable ER before Erosion (optional)<input type="number" name="base_er" min="0" step="any"></label>
+              <p>Consumes all accumulated Erosion once. ER reference is unrounded; actual resistance/status damage and critical sequencing remain reviewed.</p>
+            </fieldset>
+            <label id="advanced-source">Qualifying source<input name="source" maxlength="300"></label>
+            <fieldset id="advanced-turn"><legend>Actual affected turn</legend>
+              <label>Review<select name="turn_mode"></select></label>
+              <label id="advanced-manual-loss">Previously recorded lost action ID (blank only if classified in prior spending)<input name="prior_loss_id" maxlength="160"></label>
+              <p>Assign actual loss timing or Stun/paralysis restrictions. Defer does not consume a duration turn. A lost action already adjudicated must not be charged twice.</p>
+            </fieldset>
+            <label id="advanced-reduce">Actual reduction<input name="reduction" type="number" min=".000001" step="any"></label>
+            <fieldset id="advanced-clocks"><legend>Reviewed clocks (blank means unset)</legend>
+              <label>Buildup review round<input name="buildup_due" type="number" min="1" step="1"></label>
+              <label>Ordinary active review round<input name="active_due" type="number" min="1" step="1"></label>
+            </fieldset>
+            <fieldset id="advanced-heal"><legend>Actual qualifying magical healing</legend>
+              <label>Reviewed remaining Sonic buildup<input name="remaining_buildup" type="number" min="0" step="any"></label>
+              <label>Actual Stun interaction (DM ruling)<select name="stun_resolution"><option value="preserve">Retain independent pending Stun</option><option value="end">Stun already ended or DM-confirmed simultaneous relief</option></select></label>
+            </fieldset>
+            <fieldset id="advanced-manualize"><legend>Take over exceptional status mechanics manually</legend>
+              <label>Actual remaining restrictions and duration ruling<textarea name="manual_effect" maxlength="500" rows="2"></textarea></label>
+              <label>Manual active review round (optional)<input name="manual_due" type="number" min="1" step="1"></label>
+              <p>Preserves buildup and severity; disables managed automation only after this reviewed conversion.</p>
+            </fieldset>
+            <label id="advanced-visibility">Badge visibility<select name="visibility"><option value="dm">DM only</option><option value="player">Player-visible</option></select></label>
+            <label>Reviewed actual contact, timing, counter or healing ruling<textarea name="reason" maxlength="500" rows="2" required></textarea></label>
+            <button type="submit">Preview advanced status</button>
+            <p id="advanced-status-result" role="status" style="white-space:pre-wrap"></p>
+            <button id="advanced-status-confirm" type="button" class="primary" disabled>Apply reviewed status</button>
+          </form>
+        </details>
         <output id="status-preview-result" aria-live="polite"></output>
         <button id="status-confirm" type="button" class="primary" disabled>Confirm status change</button>
       </section>
@@ -321,6 +370,7 @@
         <h2>Mystaria actions</h2>
         <p id="actions-active"></p>
         <p id="actions-budget" aria-live="polite"></p>
+        <button id="actions-review-status" type="button" hidden>Review affected status turn</button>
         <button id="actions-open-initiative" type="button">Initiative / next turn</button>
         <form id="actions-begin-form" hidden>
           <h3>Adopt existing turn</h3>
