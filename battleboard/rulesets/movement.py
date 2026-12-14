@@ -197,6 +197,8 @@ def apply(state, operation, path):
     turn = current_turn(state)
     from . import actions as action_module, named_status
     action_turn = None
+    if kind != "displace_token" and (token.get("mystaria_resources") or {}).get("unconscious") is True:
+        raise schema.ValidationError("A recorded unconscious combatant cannot spend ordinary movement")
     if kind != "displace_token" and named_status.restrictions(token)["incapacitated"]:
         raise schema.ValidationError("Advanced Freeze or Binding prevents paid movement")
     if action_module.enabled(state) and kind != "displace_token":

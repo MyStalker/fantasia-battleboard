@@ -438,9 +438,44 @@
             <label>DM ruling / reason<input name="reason" required maxlength="500"></label>
             <button type="submit">Negate hit and record Shimmer Break</button>
           </form>
+          <details><summary>Falling damage and HP knockout</summary>
+            <form id="combatant-recovery-form">
+              <label>Operation<select name="kind">
+                <option value="resolve_mystaria_fall">Resolve uncontrolled fall</option>
+                <option value="record_mystaria_hp_knockout">Record DM-confirmed HP knockout</option>
+                <option value="recover_mystaria_hp_knockout">Heal / advance HP knockout clock</option>
+                <option value="reset_mystaria_knockout_count">Record qualifying long rest (reset count)</option>
+              </select></label>
+              <fieldset id="fall-inputs">
+                <legend>Actual impact</legend>
+                <p>Enter effective uncontrolled distance after any lawful rescue or cushioning. Deep water is a DM ruling, not inferred from artwork.</p>
+                <label>Effective falling distance (ft)<input name="uncontrolled_ft" type="number" min="0" max="1000000" step="any" required></label>
+                <label>Sufficiently deep water?<select name="deep_water" required>
+                  <option value="">Confirm landing</option><option value="true">Yes</option><option value="false">No</option>
+                </select></label>
+                <label>Damage routing<select name="damage_mode"><option value="automatic">Apply known current rules</option><option value="manual">Record calculation only (DM adjudicates outcome)</option></select></label>
+              </fieldset>
+              <fieldset id="knockout-inputs" hidden disabled>
+                <legend>HP knockout / awakening</legend>
+                <label>Actual healing before elapsed time (HP)<input name="healing_hp" type="number" min="0" max="1000000" step="1" value="0" required></label>
+                <label>Elapsed knockout hours<input name="elapsed_hours" type="number" min="0" max="1000000" step="any" value="0" required></label>
+              </fieldset>
+              <fieldset id="alive-inputs" hidden disabled>
+                <label class="toggle"><input name="alive_confirmed" type="checkbox" required> DM confirms survival and eligibility (HP-related, not magical Sleep)</label>
+              </fieldset>
+              <fieldset id="rest-inputs" hidden disabled>
+                <label class="toggle"><input name="qualifying_long_rest" type="checkbox" required> Completed qualifying long rest; reset HP-knockout count only</label>
+              </fieldset>
+              <label>Actual DM ruling / reason<input name="reason" required maxlength="500"></label>
+              <button type="submit">Preview consequence</button>
+              <button id="combatant-recovery-apply" type="button" disabled>Apply previewed consequence</button>
+              <pre id="combatant-recovery-result" class="muted" aria-live="polite" style="white-space:pre-wrap"></pre>
+            </form>
+            <p id="combatant-recovery-latest" class="muted"></p>
+          </details>
           <details open><summary>Edit resource capacities and guard state</summary>
             <form id="combatant-resources-form">
-              <p>Blank means unknown. Use separate pools; no automatic transfer, damage routing, or recovery. Health player visibility uses Tokens → Sharing.</p>
+              <p>Blank means unknown. Use separate pools; manual edits do not automatically transfer resources or adjudicate damage and recovery. Health player visibility uses Tokens → Sharing.</p>
               <div id="combatant-resource-fields"></div>
               <label>DM adjudication reason<input name="reason" required maxlength="500"></label>
               <button type="submit">Save resources</button>

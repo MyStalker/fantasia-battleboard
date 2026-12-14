@@ -64,6 +64,29 @@ class PreparedDefenseTests(unittest.TestCase):
         send(e,transition("resolved","strike"),advance("npc"))
         self.assertEqual("hero",e.snapshot()["combat"]["turn_token_id"])
 
+    def test_unconscious_defender_cannot_trigger_or_use_preparation(self):
+        from battleboard.rulesets.resources import blank_resources
+        from test_mystaria_recovery import fall
+        for pending in (False, True):
+            e=self.start()
+            r=blank_resources()
+            r.update(qualifying_hero=True,unconscious=False,knockout_count=0)
+            r["shimmer"].update(current=101,max=101,state="dormant")
+            send(e,op("set_mystaria_resources",token_id="hero",resources=r,hp={"current":101,"max":101},
+                      reason="Synthetic Hero"),
+                 propose(ident="strike"),transition("committed","strike"))
+            if pending:
+                send(e,trigger())
+            send(e,fall(44))
+            self.assertTrue(e.snapshot()["tokens"][1]["mystaria_resources"]["unconscious"])
+            before=e.snapshot()
+            with self.assertRaises(schema.ValidationError):
+                send(e,resolve() if pending else trigger())
+            self.assertEqual(before,e.snapshot())
+            if pending:
+                send(e,resolve(outcome="not_used"))
+                self.assertFalse(pending_reactions(e.snapshot()))
+
     def test_persists_undo_and_safe_recovery_text(self):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/"test.json"

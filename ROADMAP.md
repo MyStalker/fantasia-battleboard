@@ -37,7 +37,8 @@ not replace, the existing milestones.
 | 5b — prepared defense triggers | Implemented and locally tested | Prior spent preparation linked to committed attack, persistent reaction hold, PC decision guard and DM-adjudicated result. |
 | 5c — temporary battlefield zones | Implemented and locally tested | Separate movable volumes, configured obstruction/hazard notes, DM-set elapsed-round expiry, stored and shared geometry, target previews. |
 | 5d — terrain tile editing | Implemented and locally tested | Named paint layers, brush stroke, rectangular fill and erase with preview; stable aligned cell IDs, unrelated region preservation and undo. |
-| 5e — advanced tactical effects | Planned | Legal targeting/cover, water/environment/hazards and other status exceptions; sourced geometry and event-order tests. |
+| 5e — falling damage and Hero HP knockout | Implemented and locally tested | Effective uncontrolled fall, capped/water-adjusted damage, fall-specific rescue/HP knockout, DM-confirmed ordinary defeat, healing/wake and rest count reset, protected action/reaction boundaries. |
+| 5f — advanced tactical effects | Planned | Legal targeting/cover, water/environment/hazards, falling-object collisions and other status exceptions; sourced geometry and event-order tests. |
 | 6a — deterministic NPC sequence | Implemented and locally tested | Authenticated exact-revision preview/digest; ordered explicit NPC steps, one approved atomic prefix, verified player decision and reaction-hold boundaries, idempotency and rollback. |
 | 6b — private event journal and handoff | Implemented and locally tested | Atomic committed-revision journal, explicit retained coverage/gaps, compensating undo/redo, confirmed local handoff with chained cursor and digest. |
 | 6c — AI integration follow-on | Planned | Conditional/resumable sequence execution, mapped campaign handoff publication, hosted synthetic smoke, long-term archive. |

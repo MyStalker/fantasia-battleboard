@@ -407,7 +407,7 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_zones", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_zones", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
     if "mystaria_resource_log" in state:
         require_capability(state, "combatant_resources")
@@ -484,6 +484,10 @@ def validate_state(state):
         token_ids.add(token["id"])
 
     validate_combat(state["combat"], token_ids)
+    if "mystaria_recovery_log" in state:
+        require_capability(state, "fall_and_recovery")
+        from .rulesets.recovery import validate_log as validate_recovery
+        validate_recovery(state["mystaria_recovery_log"])
     if "mystaria_turn_effect_log" in state:
         require_capability(state, "named_status_effects")
         from .rulesets.named_status import validate_log as validate_turn_effects

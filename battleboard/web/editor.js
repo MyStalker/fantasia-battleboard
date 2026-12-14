@@ -45,7 +45,7 @@ let movementPreview = null;
 let movementDraftRevision = 0;
 let movementRenderIdentity = null;
 let movementPathOwner = null;
-const renderCombatant = createCombatantPanel({change,markDraft:()=>{draft=true;}});
+const renderCombatant = createCombatantPanel({request,change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
 const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=>{draft=true;}});
 const renderStatuses = createStatusesPanel({request,change,markDraft:()=>{draft=true;}});

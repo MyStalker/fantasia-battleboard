@@ -241,6 +241,31 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertTrue(remote.call("read_mystaria_events",{"expected_revision":h2["through_revision"],"after_revision":h1["through_revision"]})["complete"])
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_fall_and_knockout_recovery_through_editor_bridge(self):
+        from test_mystaria_recovery import RecoveryTests, fall, recover
+        path=self.path.with_name("synthetic-recovery.json")
+        mystaria=RecoveryTests().make(path=path)
+        key=open_bridge_key(path.with_name("recovery.bridge-key"))
+        server=self.serve(BridgeServer(0,MoveBridge(mystaria),key,path))
+        editor=self.serve(EditorServer(0,mystaria,path))
+        identity=mystaria.snapshot()["encounter_id"]
+        remote=RemoteBridge(server.server_port,key,identity)
+        local={"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        args={"expected_revision":mystaria.snapshot()["revision"],"request_id":str(uuid4()),"operations":[fall(114)]}
+        p=remote.call("edit_encounter",{**args,"preview_only":True})
+        self.assertEqual("fall_break",p["changes"]["recovery_events"][0]["route"])
+        result=remote.call("edit_encounter",{**args,"dm_confirmed":True,"preview_digest":p["preview_digest"]})
+        self.assertEqual(0,mystaria.snapshot()["tokens"][0]["hp"]["current"])
+        command={"encounter_id":identity,"request_id":str(uuid4()),"expected_revision":result["applied_revision"],"operations":[recover(78)]}
+        code,preview=self.call(editor,"POST","/api/commands",local,{**command,"preview_only":True})
+        self.assertEqual(200,code)
+        self.assertEqual("early_wake",preview["state"]["mystaria_recovery_log"][-1]["route"])
+        self.assertTrue(mystaria.snapshot()["tokens"][0]["mystaria_resources"]["unconscious"])
+        self.assertEqual(200,self.call(editor,"POST","/api/commands",local,command)[0])
+        self.assertFalse(mystaria.snapshot()["tokens"][0]["mystaria_resources"]["unconscious"])
+        self.assertEqual(mystaria.snapshot(),EncounterEngine.open(path).snapshot())
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()

@@ -70,7 +70,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery
+    if isinstance(kind, str) and kind in recovery.OP_TYPES:
+        recovery.apply(state, operation, path, preview=preview)
+        return kind
     if kind == terrain_paint.OP:
         terrain_paint.apply(state,operation,path)
         return kind
