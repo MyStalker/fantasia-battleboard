@@ -44,9 +44,12 @@ def validate_session(session):
     if isinstance(session, dict) and "save_version" in session:
         schema.version(session["save_version"], "save_version", SAVE_VERSION)
     schema.fields(session, "save", {"save_version", "state", "undo", "redo", "history"},
-                  {"recap", "recap_cursors"})
+                  {"recap", "recap_cursors", "mystaria_journal"})
     state = session["state"]
     schema.validate_state(state)
+    if "mystaria_journal" in session:
+        from .event_journal import validate
+        validate(session["mystaria_journal"], state)
     for stack in ("undo", "redo"):
         for index, snapshot in schema.items(session[stack], stack, UNDO_LIMIT):
             schema.validate_state(snapshot)
@@ -247,6 +250,10 @@ class JsonStore:
             recovered["history"] = (
                 recovered["history"] + [{"revision": next_revision, "type": "recover"}]
             )[-HISTORY_LIMIT:]
+            if schema.ruleset_for(recovered["state"]).ID == "mystaria":
+                from .event_journal import append, recovery_entry
+                recovered["mystaria_journal"] = append(recovered.get("mystaria_journal", []),
+                                                       recovery_entry(old_revision, next_revision))
             raw = encode(recovered)
             replace_file(self.backup, raw)
             replace_file(self.path, raw)

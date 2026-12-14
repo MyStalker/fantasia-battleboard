@@ -137,6 +137,33 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(100,mystaria.snapshot()["tokens"][2]["hp"]["current"])
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_private_journal_and_verified_handoff_over_bridge(self):
+        from test_mystaria_npc_sequence import make, step, args_for
+        path = self.path.with_name("synthetic-handoff.json")
+        mystaria = make(path)
+        key = open_bridge_key(path.with_name("handoff.bridge-key"))
+        server = self.serve(BridgeServer(0, MoveBridge(mystaria), key, path))
+        identity = mystaria.snapshot()["encounter_id"]
+        auth = {"Authorization":"Bearer "+key}
+        remote = RemoteBridge(server.server_port,key,identity)
+        args = args_for(mystaria,[step("npc1"),step("npc2")])
+        preview = remote.call("execute_mystaria_npc_sequence",{**args,"preview_only":True})
+        result = remote.call("execute_mystaria_npc_sequence",{**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]})
+        cursor = {"expected_revision":result["applied_revision"],"after_revision":0}
+        route = "/bridge/dm/events"
+        body = {"encounter_id":identity,"arguments":cursor}
+        self.assertEqual(403,self.call(server,"POST",route,{},body)[0])
+        self.assertEqual(409,self.call(server,"POST",route,auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(422,self.call(self.client,"POST",route,self.auth,{"encounter_id":self.state["encounter_id"],"arguments":{"expected_revision":0,"after_revision":0}})[0])
+        journal = remote.call("read_mystaria_events",cursor)
+        self.assertTrue(journal["complete"])
+        self.assertEqual(2,len(journal["events"][-1]["changes"]["direct_attacks"]))
+        preview = remote.call("mystaria_handoff",cursor)
+        confirmed = remote.call("mystaria_handoff",{**cursor,"preview_only":False,"dm_confirmed":True,"preview_digest":preview["preview_digest"]})
+        self.assertEqual("confirmed",confirmed["status"])
+        self.assertEqual(result["applied_revision"],mystaria.snapshot()["revision"])
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()
@@ -320,7 +347,7 @@ class MoveBridgeTests(unittest.TestCase):
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
                           "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
                           "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
-                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting", "execute_mystaria_npc_sequence"},
+                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting", "execute_mystaria_npc_sequence", "read_mystaria_events", "mystaria_handoff"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])

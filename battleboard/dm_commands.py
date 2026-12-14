@@ -128,11 +128,14 @@ def submit(engine, save_path, encounter, args, *, turn=False, artwork=None):
         if encounter != state["encounter_id"]:
             raise schema.ValidationError("The bridge is serving a different encounter")
         log = RollLog(save_path, encounter)
-        for entry in reversed(engine.history()):
+        for entry in reversed(engine.request_history()):
             if not preview and entry.get("request_id") == command["request_id"]:
                 if digest != entry.get("bridge_digest"):
                     raise schema.ValidationError("Request ID already identifies a different command")
                 result = {"status": "applied", "applied_revision": entry["revision"], "request_id": request_id}
+                journal = engine.journal_receipt(command["request_id"])
+                if journal and "changes" in journal:
+                    result["changes"] = journal["changes"]
                 if "attack" in args:
                     result["attack"] = log.receipt(request_id)
                 return result

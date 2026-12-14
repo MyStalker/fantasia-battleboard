@@ -112,9 +112,15 @@ Current-rule snapshots become distinct private tokens with immutable source
 reference, optional effective statistics and independent resources. Older
 SPD/injury sheets and Lab experimental inputs are not automatically converted.
 No source records are written. 166 Python and 46 JavaScript tests pass.
-**Next:** unified event/handoff workflow and advanced tactical effects,
-then Windows/offline/live tunnel smoke and usability polish. Direct current
-character-sheet adapter awaits an approved export format.
+**Stage 6b mechanical journal and local handoff implemented:** see
+[MYSTARIA_EVENT_JOURNAL.md](MYSTARIA_EVENT_JOURNAL.md). Private committed-revision
+records survive undo/redo/reload, with explicit recovery and retention gaps.
+The reviewed local handoff chains the last confirmed cursor, persists an
+idempotent verified private sidecar, and never writes a campaign repository.
+173 Python and 46 Node tests pass.
+**Next:** advanced tactical effects and Windows/offline/live tunnel smoke
+and usability polish. Direct current-sheet importer and automated Slate
+campaign publication require the approved target/export contract.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

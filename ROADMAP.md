@@ -37,7 +37,8 @@ not replace, the existing milestones.
 | 5b — prepared defense triggers | Implemented and locally tested | Prior spent preparation linked to committed attack, persistent reaction hold, PC decision guard and DM-adjudicated result. |
 | 5c — advanced tactical effects | Planned | Persistent zones, legal targeting and cover, water/environment/hazards, other status exceptions; geometry and event-order tests. |
 | 6a — deterministic NPC sequence | Implemented and locally tested | Authenticated exact-revision preview/digest; ordered explicit NPC steps, one approved atomic prefix, verified player decision and reaction-hold boundaries, idempotency and rollback. |
-| 6b — AI integration follow-on | Planned | Conditional/resumable sequence execution, durable consolidated event cursor and campaign handoff, hosted synthetic smoke. |
+| 6b — private event journal and handoff | Implemented and locally tested | Atomic committed-revision journal, explicit retained coverage/gaps, compensating undo/redo, confirmed local handoff with chained cursor and digest. |
+| 6c — AI integration follow-on | Planned | Conditional/resumable sequence execution, mapped campaign handoff publication, hosted synthetic smoke, long-term archive. |
 | 7a — reviewed character import | Implemented and locally tested | Current-rule snapshot adapter, independent source/token ID, private preview/import, unknowns and independent reserves, no source overwrite or old-mechanics conversion. |
 | 7b — character integration and polish | Planned | Direct current-sheet adapters/reconciliation, collapsible interface and workflow polish, Windows offline runs, full synthetic Mystaria and PF encounters, performance and release/rollback check. |
 

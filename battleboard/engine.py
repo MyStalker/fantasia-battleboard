@@ -3,7 +3,7 @@
 from copy import deepcopy
 from threading import RLock
 
-from . import schema
+from . import schema, event_journal
 from .initiative import initiative_order
 from .hypothetical import burst_preview
 from .operations import apply_operation, clear_trails, start_trail_hp, validate_envelope
@@ -86,6 +86,28 @@ class EncounterEngine:
         with self._lock:
             return deepcopy(self._session["history"])
 
+    def journal_page(self, encounter_id, expected_revision, after_revision, limit=10):
+        with self._lock:
+            state = self._current_at(expected_revision)
+            schema.require_capability(state, "mechanical_journal")
+            if state["encounter_id"] != encounter_id:
+                raise ValidationError("Journal targets a different encounter")
+            return event_journal.page(state, self._session.get("mystaria_journal", []), after_revision, limit)
+
+    def request_history(self):
+        """Extend Mystaria receipt recognition over the retained journal."""
+        with self._lock:
+            history = self._session["history"]
+            earliest = history[0]["revision"] if history else self._session["state"]["revision"] + 1
+            older = [item for item in self._session.get("mystaria_journal", [])
+                     if item["revision"] < earliest and "request_id" in item]
+            return deepcopy([*older, *history])
+
+    def journal_receipt(self, request_id):
+        with self._lock:
+            return deepcopy(next((item for item in reversed(self._session.get("mystaria_journal", []))
+                                  if item.get("request_id") == request_id), None))
+
     def recap(self, encounter_id, expected_revision):
         with self._lock:
             current = self._current_at(expected_revision)
@@ -143,7 +165,7 @@ class EncounterEngine:
             event = {"type": "batch", "request_id": command["request_id"], "operations": kinds}
             if bridge_digest is not None:
                 event["bridge_digest"] = bridge_digest
-            return self._commit(candidate, undo, [], event, frames=frames)
+            return self._commit(candidate, undo, [], event, frames=frames, operations=command["operations"])
 
     def undo(self, *, expected_revision, steps=1):
         return self._restore(expected_revision, "undo", "redo", steps)
@@ -174,7 +196,7 @@ class EncounterEngine:
             return self._commit(candidate, stacks["undo"], stacks["redo"], event,
                                 restore_revision=stack[target_index]["revision"])
 
-    def _commit(self, state, undo, redo, event, *, frames=(), restore_revision=None):
+    def _commit(self, state, undo, redo, event, *, frames=(), restore_revision=None, operations=None):
         entry = {**event, "revision": state["revision"]}
         updated = {
             "save_version": SAVE_VERSION,
@@ -183,6 +205,10 @@ class EncounterEngine:
             "redo": redo,
             "history": (self._session["history"] + [entry])[-HISTORY_LIMIT:],
         }
+        if schema.ruleset_for(state).ID == "mystaria":
+            journal_entry = event_journal.make_entry(self._session["state"], state, entry, operations,
+                                                     restored_revision=restore_revision)
+            updated["mystaria_journal"] = event_journal.append(self._session.get("mystaria_journal", []), journal_entry)
         records = self._session.get("recap", [])
         cursor = self._recap_cursor(self._session["state"]["revision"])
         if restore_revision is None:
