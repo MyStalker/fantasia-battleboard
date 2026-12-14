@@ -3,6 +3,7 @@ import {actionBudget,createActionsPanel} from "./actions.js";
 import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
 import {createEnvironmentPanel} from "./environment.js";
+import {createMediumPanel} from "./medium.js";
 import {Board} from "./board.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
@@ -46,6 +47,7 @@ let movementPreview = null;
 let movementDraftRevision = 0;
 let movementRenderIdentity = null;
 let movementPathOwner = null;
+const renderMedium = createMediumPanel({request,change,markDraft:()=>{draft=true;}});
 const renderEnvironment = createEnvironmentPanel({request,change,markDraft:()=>{draft=true;}});
 const renderCombatant = createCombatantPanel({request,change,markDraft:()=>{draft=true;}});
 const renderActions = createActionsPanel({change,markDraft:()=>{draft=true;}});
@@ -82,6 +84,7 @@ const board = new Board(element("board"), {
         position: {x, y, z_ft: absolute_z_ft, ...(support !== undefined && {support})}};
       return change([operation], usesPathfinder(state) ? "Token moved" : "Position corrected (no movement spent)", revision);
     }
+    if (kind === "region" && target.mystaria_medium) return status("Managed material tiles use Fire / Ash controls.",true);
     if (kind === "region" && target.paint_layer) return status("Painted cells keep their grid coordinates; use brush/erase.",true);
     if (kind === "effect") return change([{type: "put_effect", effect: {...target, ...position}}], "Burst moved", revision);
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
@@ -265,7 +268,7 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting" || name === "zones" || name === "environment") && !usesMystaria(state)) return;
+  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting" || name === "zones" || name === "environment" || name === "medium") && !usesMystaria(state)) return;
   if (name !== "targeting") clearTargeting();
   if (name !== "terrain") clearTerrainPaint();
   if (name !== "movement") {
@@ -302,7 +305,12 @@ function selectRegion(id) {
     selectedTerrain = id;
     render();
   }
-  showPanel("terrain");
+  if(state.terrain.find(r=>r.id===id)?.mystaria_medium){
+    showPanel("medium");
+    const select=element("medium-form").elements.tiles;
+    for(const option of select.options)option.selected=option.value===id;
+    select.dispatchEvent(new Event("input",{bubbles:true}));
+  }else showPanel("terrain");
 }
 
 function currentToken() {
@@ -681,9 +689,10 @@ function render() {
   element("targeting-tab").hidden = !usesMystaria(state);
   element("zones-tab").hidden = !usesMystaria(state);
   element("environment-tab").hidden = !usesMystaria(state);
+  element("medium-tab").hidden = !usesMystaria(state);
   element("terrain-paint-panel").hidden = !usesMystaria(state);
   if (paintDraft?.revision!==state.revision) clearTerrainPaint();
-  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden || !element("zones").hidden || !element("environment").hidden)) showPanel("tokens");
+  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden || !element("zones").hidden || !element("environment").hidden || !element("medium").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -698,7 +707,7 @@ function render() {
   renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
-  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderEnvironment(token,state);}
+  if (!legacy) {renderCombatant(token,state);renderActions(state);renderDirectAttack(state);renderStatuses(token,state);renderEnvironment(token,state);renderMedium(state,token);}
   const region = terrain.find(({id}) => id === selectedTerrain);
   element("board-size").textContent = `${arena.width_squares} × ${arena.height_squares} squares · ${arena.feet_per_square} ft/sq`;
   element("revision").textContent = `Revision ${revision}`;
@@ -768,10 +777,10 @@ function render() {
   background.disabled = !arena.background_asset_id;
   background.checked = sharesArtwork(arena, "background", arena.background_asset_id);
   options(element("terrain-list"), terrain, selectedTerrain,
-    (item, index) => item.paint_layer?`${item.paint_layer} [${item.x},${item.y}] · ${item.elevation_ft} ft`:`${item.shape === "circle" ? "Circle" : "Rectangle"} ${index + 1} · ${item.elevation_ft} ft`);
+    (item, index) => item.mystaria_medium? `${item.mystaria_medium.phase.replaceAll("_"," ")} [${item.x},${item.y}] · ${item.elevation_ft} ft (Fire / Ash)`: item.paint_layer?`${item.paint_layer} [${item.x},${item.y}] · ${item.elevation_ft} ft`:`${item.shape === "circle" ? "Circle" : "Rectangle"} ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
-  terrainForm.hidden = !region;
-  if (region) {
+  terrainForm.hidden = !region || !!region.mystaria_medium;
+  if (region && !region.mystaria_medium) {
     assign(terrainForm, {...Object.fromEntries(terrainFields.map((name) => [name, region[name]])),
       shape: region.shape ?? "rectangle", color: regionColor(region),
       tactical: region.tactical ?? "normal", height_ft: region.height_ft ?? 5});
@@ -826,6 +835,7 @@ paintForm.onsubmit=event=>{
   if(action==="paint"){
     const source=state.terrain.find(r=>r.id===selectedTerrain);
     if(!source)return status("Add or select a saved terrain region as the paint template.",true);
+    if(source.mystaria_medium)return status("Use Fire / Ash to record managed material, not the generic brush.",true);
     operation.brush={elevation_ft:source.elevation_ft,terrain_properties:source.terrain_properties??{category:"ordinary"}};
     for(const key of ["color","visibility","height_ft"])if(key in source)operation.brush[key]=structuredClone(source[key]);
   }

@@ -6,7 +6,7 @@ EXTRA = {"name", "source_token_id", "expires_at_elapsed_round"}
 
 
 def validate_zone(zone, path, arena, rule):
-    if not isinstance(zone,dict) or "name" not in zone or "paint_layer" in zone:
+    if not isinstance(zone,dict) or "name" not in zone or "paint_layer" in zone or "mystaria_medium" in zone:
         raise schema.ValidationError(f"{path}: provide a named zone")
     schema.text(zone["name"], f"{path}.name")
     if zone.get("source_token_id") is not None:

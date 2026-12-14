@@ -66,6 +66,7 @@
         <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
         <button id="environment-tab" type="button" data-panel="environment" aria-pressed="false" hidden>Impacts</button>
+        <button id="medium-tab" type="button" data-panel="medium" aria-pressed="false" hidden>Fire / Ash</button>
         <button id="zones-tab" type="button" data-panel="zones" aria-pressed="false" hidden>Zones</button>
         <button id="targeting-tab" type="button" data-panel="targeting" aria-pressed="false" hidden>Targeting</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
@@ -490,6 +491,48 @@
             </form>
           </details>
         </div>
+      </section>
+      <section id="medium" class="panel" hidden>
+        <h2>Fire &amp; ash</h2>
+        <p>Record actual five-foot media after lawful placement or contact. Costs and spell permissions are separate; no extra action or resource is granted.</p>
+        <p id="medium-summary" style="white-space:pre-wrap"></p>
+        <form id="medium-form">
+          <label>Operation<select name="method">
+            <option value="record">Record actual medium tiles</option><option value="extinguish">Extinguish fire</option>
+            <option value="cool">Absorb heat (Pyromancy)</option><option value="age">Advance actual ash time</option><option value="round_fire">Review round fire spread / smoke</option>
+            <option value="expose">Record terrain Burning exposure</option><option value="douse">Douse actual Burning creature</option>
+            <option value="visibility">Change tile visibility</option><option value="remove">Remove / correct medium record</option>
+          </select></label>
+          <fieldset id="medium-create"><legend>New actual tiles</legend>
+            <label>Phase<select name="phase"><option value="fire">Fire</option><option value="hot_ash">Hot Ash</option><option value="cold_ash">Cold Ash</option><option value="puddle">Qualifying puddle</option><option value="ice">Ice</option><option value="water">Water</option><option value="steam">Steam</option><option value="smoke">Smoke</option></select></label>
+            <label>Coordinates (one column,row per line)<textarea name="coordinates" rows="3" placeholder="4,5&#10;4,6"></textarea></label>
+            <label>Surface elevation · ft<input name="elevation" type="number" step="any" value="0"></label>
+            <label id="medium-power-field">Eligible source offensive Spell Power (blank = unknown/natural)<input name="power" type="number" min=".000001" step="any"></label>
+            <label id="medium-age-field">Actual Hot Ash age · seconds<input name="age" type="number" min="0" max="59.999999" step="any" value="0"></label>
+          </fieldset>
+          <fieldset id="medium-tiles"><legend>Existing managed tile(s)</legend>
+            <label>Exact IDs<select name="tiles" multiple size="5"></select></label>
+          </fieldset>
+          <fieldset id="medium-extinguish"><legend>Actual extinguishing</legend>
+            <label>Method<select name="extinction"><option value="dry">Dry extinguishing → Hot Ash</option><option value="puddle">Puddle → Cold Ash + Steam</option><option value="ice">Ice → Cold Ash + Water</option></select></label>
+            <label>Actual unspent counter tile<select name="counter"></select></label>
+          </fieldset>
+          <fieldset id="medium-round"><legend>Actual start-of-round production</legend>
+            <label>New genuine fuel fire tiles (column,row,Z feet; blank if none)<textarea name="new_fire" rows="3"></textarea></label>
+            <label>Actual smoke units (column,row,Z feet; one per eligible fire tile)<textarea name="new_smoke" rows="3"></textarea></label>
+            <label>25% growth rounding<select name="rounding"><option value="exact">Exact (count divisible by four)</option><option value="down">DM ruling: down</option><option value="up">DM ruling: up</option></select></label>
+            <label>Smoke phase ordering<select name="smoke_basis"><option value="starting_fire">DM ruling: starting fire only</option><option value="including_new_fire">DM ruling: include newly spread fire</option></select></label>
+          </fieldset>
+          <label id="medium-seconds-field">Elapsed in-world seconds<input name="seconds" type="number" min=".000001" step="any" value="60"></label>
+          <label id="medium-token-field">Affected creature<select name="token"></select></label>
+          <label id="medium-sharing-field">Visibility<select name="visibility"><option value="dm">DM only</option><option value="player">Player-visible</option></select></label>
+          <label id="medium-correction-field" class="toggle"><input name="correction" type="checkbox"> Positional/material record correction rather than actual fire extinguishing</label>
+          <label>Actual contact, action, time or ruling<textarea name="reason" rows="2" maxlength="500" required></textarea></label>
+          <button type="submit">Preview material operation</button>
+          <p id="medium-result" role="status" style="white-space:pre-wrap"></p>
+          <button type="button" id="medium-confirm" class="primary" disabled>Apply reviewed material operation</button>
+        </form>
+        <p>Hot Ash cools at 60 seconds of actual elapsed time. Both ash phases cost double to cross. Eligible Fire and Hot Ash exposure are once per victim turn, not per tile. New or upgraded Burning tick timing requires review. Steam is not automatically smoke.</p>
       </section>
       <section id="environment" class="panel" hidden>
         <h2>Environmental impacts</h2>

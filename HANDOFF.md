@@ -156,6 +156,13 @@ configured obstacle/hazard review, fluid distance on attack path and explicit
 layered Euclidean configured walking-cost policy. No universal aquatic mechanics,
 ZOC, automatic cover/target legality or speculative terrain damage. Manual cost
 and positional corrections remain available. 210 Python and 55 Node tests pass.
+**Stage 5h fire and ash implemented:** see [FIRE_AND_ASH.md](FIRE_AND_ASH.md).
+Managed material tiles, water/ice to Cold Ash, dry Hot Ash and one-minute
+clock, reviewed round spread/smoke unit production, double ash movement,
+eligible once-per-victim-turn Burning and separate actual dousing. Actual
+action/resource, fuel, timing, medium/source legality and unfinished numerical
+hazards remain DM-reviewed. New source Power excluded from legacy PNG recovery.
+219 Python and 57 Node tests pass.
 **Next:** remaining advanced sourced tactical effects and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication

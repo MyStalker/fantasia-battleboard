@@ -206,7 +206,7 @@ def validate_token(token, path, arena, assets):
 def validate_terrain(region, path, arena, rule=None):
     mystaria = rule is not None and rule.ID == "mystaria"
     fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"},
-           {"visibility", "shape", "color", "tactical", "height_ft"} | ({"terrain_properties", "paint_layer"} if mystaria else set()))
+           {"visibility", "shape", "color", "tactical", "height_ft"} | ({"terrain_properties", "paint_layer", "mystaria_medium"} if mystaria else set()))
     if region.get("tactical", "normal") not in ("normal", "difficult", "hazard", "wall", "obstacle"):
         raise ValidationError(f"{path}.tactical: unknown terrain type")
     if "height_ft" in region:
@@ -263,6 +263,10 @@ def validate_terrain(region, path, arena, rule=None):
             raise ValidationError(f"{p}.required_modes: duplicate mode")
         if region.get("height_ft") is not None and region["elevation_ft"] + region["height_ft"] > MAX_ELEVATION:
             raise ValidationError(f"{path}: physical extent exceeds elevation limit")
+
+    if "mystaria_medium" in region:
+        from .rulesets.medium import validate_region
+        validate_region(region,path,arena)
 
 
 def validate_arena(arena, assets):
@@ -407,7 +411,7 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_recovery_log", "mystaria_impact_log", "mystaria_zones", "mystaria_fire_exposures", "mystaria_fire_rounds", "mystaria_medium_log", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
     if "mystaria_resource_log" in state:
         require_capability(state, "combatant_resources")
@@ -461,6 +465,11 @@ def validate_state(state):
             if slot in paint_slots:
                 raise ValidationError(f"{path}: duplicate cell on named paint layer")
             paint_slots.add(slot)
+
+    if any("mystaria_medium" in r for r in state["terrain"]) or "mystaria_fire_exposures" in state or "mystaria_fire_rounds" in state or "mystaria_medium_log" in state:
+        require_capability(state,"environmental_media")
+        from .rulesets.medium import validate_state as validate_medium
+        validate_medium(state)
 
     effect_ids = set()
     for index, effect in items(state.get("effects", []), "effects", 1_000):

@@ -46,6 +46,8 @@ def interior(p, region, w, h):
 def layer(region):
     props = region.get("terrain_properties", {})
     high = region["elevation_ft"]
+    if region.get("mystaria_medium",{}).get("phase") in ("hot_ash","cold_ash"):
+        return "ash_surface",high,high
     if props.get("category") in schema.WATER_CATEGORIES:
         depth = props.get("water_depth_ft")
         return ("water", high-depth if depth is not None else None, high)
@@ -61,6 +63,15 @@ def contact(a,b,region,w,h,height):
     if span is None:
         return None
     kind, low, high = layer(region)
+    if kind == "ash_surface":
+        # Ash is an actual surface rather than an inferred solid wall.
+        # Airborne paths at other elevations do not contact it.
+        span=geo.intersect(span,geo.interval(a[2],b[2],low,low))
+        if span is None:
+            return None
+        if not interior(at(a,b,sum(span)/2),region,w,h) or (span[1]-span[0]<EPS and a!=b):
+            return "boundary_only",span
+        return "configured_surface",span
     if kind == "surface_or_unknown":
         # Without height, do not invent a solid volume or presume clearance.
         # A specifically configured traversable surface at base level may
@@ -129,7 +140,7 @@ def report(state, token, points, mode, support=None):
     segments = list(zip(xyz_points,xyz_points[1:]))
     if mode == "teleport":
         segments = [(xyz_points[-1],xyz_points[-1])]
-    contacts, water, blockers, review = [],[],[],[]
+    contacts, water, blockers, review, exposures = [],[],[],[],[]
     terrain = [("terrain",r) for r in state["terrain"]]+[("zone",r) for r in state.get("mystaria_zones",[])]
     for kind,r in terrain:
         props = r.get("terrain_properties",{})
@@ -152,6 +163,8 @@ def report(state, token, points, mode, support=None):
                   "traversable":props.get("traversable"),"required_modes":props.get("required_modes",[]),
                   "movement_cost_multiplier":props.get("movement_cost_multiplier"),
                   "hazard":props.get("hazard"),"cover":props.get("cover")}
+        if "mystaria_medium" in r:
+            record["medium_phase"]=r["mystaria_medium"]["phase"]
         contacts.append(record)
         labels = {s["contact"] for s in spans}
         if labels == {"boundary_only"}:
@@ -164,7 +177,11 @@ def report(state, token, points, mode, support=None):
             review.append(tag+": unknown physical extent")
         if category in schema.WATER_CATEGORIES:
             review.append(tag+": water movement/ability requires DM ruling")
-        if props.get("hazard"):
+        if r.get("mystaria_medium",{}).get("phase")=="hot_ash":
+            # Known double walking cost is independent of the separately
+            # reviewed once-per-victim-turn Burning exposure.
+            exposures.append(tag+": Hot Ash; confirm actual exposure and eligible Power separately")
+        elif props.get("hazard"):
             review.append(tag+": configured hazard")
     bodies=[]
     for other in state["tokens"]:
@@ -195,7 +212,7 @@ def report(state, token, points, mode, support=None):
     if mode in ("swim","climb","fly"):
         review.append("Special movement capability and cost require DM review")
     return {"mode":mode,"destination_support":support,"terrain_contacts":contacts,"water_positions":water,
-            "body_contacts":bodies,"configured_restrictions":blockers,"review_required":review,
+            "body_contacts":bodies,"configured_restrictions":blockers,"review_required":review,"exposure_review_required":exposures,
             "legal_movement":None,"teleport_destination_only":mode=="teleport"}
 
 

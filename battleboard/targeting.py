@@ -93,6 +93,8 @@ def region_contacts(state, start, end):
                   "cover": props.get("cover")}
         if water is not None:
             record["water"] = water
+        if "mystaria_medium" in region:
+            record["medium_phase"]=region["mystaria_medium"]["phase"]
         contacts.append(record)
     return contacts
 

@@ -50,7 +50,7 @@ export function drawMovementPath(ctx, points, view, scale, side, caption, previe
 export function describeTraversal(m, formatDistance) {
   const lines = [`${formatDistance(m.geometric_ft)} geometry · ${m.teleport_destination_only ? "teleport destination only" : "swept footprint"}`];
   if (m.configured_walk_cost_ft != null) lines.push(`Configured planar cost: ${formatDistance(m.configured_walk_cost_ft)} (only under the layered table ruling)`);
-  for (const c of m.terrain_contacts) lines.push(`${c.terrain_id ?? c.zone_id} · ${c.category} · ${[...new Set(c.segments.map(s=>s.contact))].join(", ")}${c.movement_cost_multiplier != null ? " · ×"+c.movement_cost_multiplier : ""}`);
+  for (const c of m.terrain_contacts) lines.push(`${c.terrain_id ?? c.zone_id} · ${c.medium_phase ?? c.category} · ${[...new Set(c.segments.map(s=>s.contact))].join(", ")}${c.movement_cost_multiplier != null ? " · ×"+c.movement_cost_multiplier : ""}`);
   for (const w of m.water_positions) {
     const describe = p => p ? `${p.relation.replaceAll("_"," ")} · surface ${p.surface_ft} ft · bed ${p.bed_ft ?? "unknown"}${p.entire_footprint_in_water_region ? "" : " · partial footprint"}` : "outside region";
     lines.push(`${w.terrain_id ?? w.zone_id}: ${describe(w.start)} → ${describe(w.destination)}`);
@@ -58,6 +58,7 @@ export function describeTraversal(m, formatDistance) {
   for (const c of m.body_contacts) lines.push(`Body ${c.token_id} · ${[...new Set(c.segments.map(s=>s.contact))].join(", ")}`);
   for (const c of m.configured_restrictions) lines.push("Configured restriction: "+c);
   for (const c of m.review_required) lines.push("DM review: "+c);
+  for (const c of m.exposure_review_required ?? []) lines.push("Exposure review: "+c);
   lines.push("Geometry only; verify support, abilities, actual control, reactions and legality.");
   return lines.join("\n");
 }
