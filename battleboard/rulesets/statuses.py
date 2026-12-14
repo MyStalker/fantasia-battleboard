@@ -77,7 +77,12 @@ def amount_for(application, *, mode):
 
 def validate_track(track, path):
     schema.fields(track, path, {"id", "name", "mode", "visibility", "buildup", "severity",
-                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"})
+                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"}, {"named_effect"})
+    if "named_effect" in track:
+        from .named_status import validate
+        validate(track["named_effect"])
+        if track["severity"] == 0:
+            raise schema.ValidationError("Named mechanics apply only to an active effect")
     identifier(track["id"])
     schema.text(track["name"], f"{path}.name", 80)
     schema.text(track["source"], f"{path}.source", 300)
@@ -117,7 +122,7 @@ def validate_log(log):
         optional_round(e["round"], path)
         schema.identifier(e["token_id"], path)
         identifier(e["status_id"])
-        if e["kind"] not in ("apply", *EDIT_KINDS):
+        if e["kind"] not in ("apply", "named_effect", *EDIT_KINDS):
             raise schema.ValidationError("Unknown status event type")
         schema.text(e["reason"], path, 500)
         for when in ("before", "after"):
@@ -240,14 +245,20 @@ def apply(state, operation, path):
     else:
         after = edit_track(token, track, operation)
         kind = operation["kind"]
+    from .named_status import sync_tier
+    sync_tier(state, token, track, after)
     updated = [t if t["id"] != key else after for t in tracks] if track else tracks + [after]
     updated = [t for t in updated if t is not None]
     validate_tracks(updated, "updated status tracks")
     token["mystaria_statuses"] = updated
+    record(state, token, key, kind, operation["reason"], track, after)
+
+
+def record(state, token, key, kind, reason, before, after):
     events = state.get("mystaria_status_log", [])
     sequence = events[-1]["sequence"] + 1 if events else 1
     event = {"sequence": sequence, "round": state["combat"]["round"], "token_id": token["id"], "status_id": key,
-             "kind": kind, "reason": operation["reason"], "before": deepcopy(track), "after": deepcopy(after)}
+             "kind": kind, "reason": reason, "before": deepcopy(before), "after": deepcopy(after)}
     state["mystaria_status_log"] = (events + [event])[-MAX_LOG:]
 
 

@@ -65,11 +65,14 @@ def clear_trails(state):
         state[field] = {}
 
 
-def apply_operation(state, operation, path, *, _resource_update=False, preview=False):
+def apply_operation(state, operation, path, *, _resource_update=False, preview=False, before_boundary=None):
     if not isinstance(operation, dict):
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
-    from .rulesets import actions, direct_attack, maneuvers, movement, resources, statuses
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses
+    if kind == named_status.OP:
+        named_status.apply(state, operation, path)
+        return kind
     if isinstance(kind, str) and kind in statuses.OP_TYPES:
         statuses.apply(state, operation, path)
         return kind
@@ -80,7 +83,7 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         direct_attack.apply(state, operation, path, preview=preview)
         return kind
     if isinstance(kind, str) and kind in actions.OP_TYPES:
-        actions.apply(state, operation, path)
+        actions.apply(state, operation, path, preview=preview, before_boundary=before_boundary)
         return kind
     if isinstance(kind, str) and kind in resources.OP_TYPES:
         resources.apply(state, operation, path)

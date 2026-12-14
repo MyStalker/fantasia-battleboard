@@ -123,7 +123,11 @@ class EncounterEngine:
             for index, operation in enumerate(command["operations"]):
                 before = deepcopy(candidate) if isinstance(operation, dict) and operation.get("type") in (
                     "set_combat", "advance_mystaria_turn", "set_token_properties", "remove_token") else None
-                kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]", preview=preview))
+                boundary_state = []
+                kinds.append(apply_operation(candidate, deepcopy(operation), f"command.operations[{index}]",
+                                             preview=preview, before_boundary=boundary_state.append))
+                if boundary_state:
+                    before = boundary_state[-1]
                 if before is not None and turn_key(before) != turn_key(candidate):
                     _, outgoing = turn_key(before)
                     if outgoing is not None and outgoing == player_id(before) and advances_turn(before, candidate):

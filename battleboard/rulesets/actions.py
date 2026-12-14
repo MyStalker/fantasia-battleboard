@@ -65,6 +65,9 @@ def assert_workable(state, token_id):
     token = token_for(state, token_id, on_turn=True)
     if (token.get("mystaria_resources") or {}).get("unconscious") is True:
         raise schema.ValidationError("A recorded unconscious combatant cannot commit actions")
+    from .named_status import restrictions
+    if restrictions(token)["incapacitated"]:
+        raise schema.ValidationError("Advanced Freeze or Binding prevents ordinary actions")
     return token
 
 
@@ -294,7 +297,7 @@ def ensure_capacity(state, turn, a):
         raise schema.ValidationError("Only one offensive attack action may be committed per turn")
 
 
-def apply(state, operation, path):
+def apply(state, operation, path, *, preview=False, before_boundary=None):
     from ..operations import apply_operation, require_record
     schema.require_capability(state, "action_ledger")
     if operation.get("dm_confirmed") is not True:
@@ -319,7 +322,8 @@ def apply(state, operation, path):
         record(state, "initiative", operation["reason"], token_id=token["id"], initiative=d)
         return
     if kind == "advance_mystaria_turn":
-        schema.fields(operation, path, common | {"token_id", "player_decision_complete", "reason"})
+        schema.fields(operation, path, common | {"token_id", "player_decision_complete", "reason"},
+                      {"burning_manual_note", "burning_proper_turn"})
         schema.text(operation["reason"], "turn advance reason", 500)
         c = state["combat"]
         if operation["token_id"] != c["turn_token_id"]:
@@ -333,6 +337,12 @@ def apply(state, operation, path):
                 raise schema.ValidationError("Confirm the player decision is complete before advancing")
             if not enabled(state) or current_turn(state) is None:
                 raise schema.ValidationError("Initialize the current action turn, including prior actions, before advancing")
+        if c["turn_token_id"] is not None:
+            from .named_status import end_turn
+            if not end_turn(state, actor, operation, path, preview=preview):
+                return
+        if before_boundary is not None:
+            before_boundary(deepcopy(state))
         ordered = initiative_order(state)
         if not ordered:
             raise schema.ValidationError("Set initiative before advancing combat")

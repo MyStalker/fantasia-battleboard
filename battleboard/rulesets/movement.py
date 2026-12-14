@@ -195,8 +195,10 @@ def apply(state, operation, path):
         return
     token = token_for(state, operation.get("token_id"), on_turn=kind != "displace_token")
     turn = current_turn(state)
-    from . import actions as action_module
+    from . import actions as action_module, named_status
     action_turn = None
+    if kind != "displace_token" and named_status.restrictions(token)["incapacitated"]:
+        raise schema.ValidationError("Advanced Freeze or Binding prevents paid movement")
     if action_module.enabled(state) and kind != "displace_token":
         if kind == "set_movement_other_actions":
             raise schema.ValidationError("Use the unified action ledger, not a separate other-actions counter")
@@ -278,7 +280,10 @@ def apply(state, operation, path):
             cost, cost_source = geometric, "euclidean"
         else:
             cost, cost_source = supplied, "dm"
-        if cost <= 0 or turn["spent_ft"] + cost > turn["allowance_ft"] + 1e-8:
+        allowance = named_status.movement_limit(token, turn["allowance_ft"])
+        if allowance is None:
+            raise schema.ValidationError("Overlapping named movement restrictions require a DM ruling")
+        if cost <= 0 or turn["spent_ft"] + cost > allowance + 1e-8:
             raise schema.ValidationError("Movement exceeds remaining allowance; enter a lawful path/cost or undo the commitment")
         turn["spent_ft"] = min(turn["allowance_ft"], turn["spent_ft"] + cost)
         turn["move_count"] += 1
@@ -299,8 +304,15 @@ def apply(state, operation, path):
 def summary(state):
     ledger = state.get("mystaria_movement") or new_ledger()
     turn = current_turn(state)
-    budget = {**turn, "remaining_ft": max(0, turn["allowance_ft"] - turn["spent_ft"]),
-              "remaining_actions": 2 - turn["movement_actions"] - turn["other_actions"]} if turn else None
+    budget = None
+    if turn:
+        from .named_status import movement_limit
+        actor = next((t for t in state["tokens"] if t["id"] == turn["token_id"]), {})
+        effective = movement_limit(actor, turn["allowance_ft"])
+        budget = {**turn, "remaining_ft": max(0, effective - turn["spent_ft"]) if effective is not None else None,
+                  "remaining_actions": 2 - turn["movement_actions"] - turn["other_actions"]}
+        if effective != turn["allowance_ft"]:
+            budget["effective_allowance_ft"] = effective
     return {"policy": ledger["policy"], "current_turn": budget,
             "latest_event": ledger["events"][-1] if ledger["events"] else None}
 

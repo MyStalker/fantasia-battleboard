@@ -2,6 +2,18 @@ const el = id => document.getElementById(id);
 const number = field => field.value === "" ? null : field.valueAsNumber;
 const title = severity => ["Buildup only", "Standard", "Advanced"][severity];
 
+export function activeNamed(token, name) {
+  return token?.mystaria_statuses?.find(t => t.severity > 0 && t.named_effect?.profile === name);
+}
+
+export function namedRestrictions(token) {
+  const freeze = activeNamed(token, "freeze"), binding = activeNamed(token, "binding");
+  const leg = binding?.severity === 1 && binding.named_effect.part === "leg";
+  const frozen = freeze?.severity === 1;
+  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2,
+    halves: Number(frozen) + Number(leg), pressure: 2 * Number(frozen) + Number(leg)};
+}
+
 export function statusText(track, round) {
   const due = value => value == null ? "unset" : `round ${value}${round != null && round >= value ? " · review now" : ""}`;
   return [
@@ -10,12 +22,16 @@ export function statusText(track, round) {
     ...(track.clock_review ? ["Review carried clocks before adding buildup."] : []),
     `Source · ${track.source}`,
     ...(track.effect ? [`DM effect · ${track.effect}`] : []),
+    ...(track.named_effect?.profile === "burning" ? [
+      `Burning next tick · ${track.named_effect.burning_next == null ? "DM phase ruling needed" : `${track.named_effect.burning_next} proper turn end(s)`}`
+    ] : []),
+    ...(track.named_effect?.profile === "binding" ? [`Original bound location · ${track.named_effect.location}`] : []),
   ].join("\n");
 }
 
 export function createStatusesPanel({request, change, markDraft}) {
   const apply = el("status-apply-form"), edit = el("status-edit-form"), review = el("status-preview-result");
-  const commit = el("status-confirm");
+  const commit = el("status-confirm"), named = el("status-named-form");
   let board, token, approved, generation = 0;
 
   function invalidate() {
@@ -52,7 +68,27 @@ export function createStatusesPanel({request, change, markDraft}) {
     edit.elements.visibility.value = track?.visibility ?? "dm";
   }
 
-  for (const form of [apply, edit]) form.addEventListener("input", () => { invalidate(); markDraft(); });
+  function namedFields() {
+    const burning = named.elements.profile.value === "burning";
+    el("status-burning-field").hidden = !burning;
+    named.elements.burning_next.disabled = !burning;
+    showFields("status-binding-fields", named.elements.profile.value === "binding");
+  }
+
+  function selectNamedTrack() {
+    const track = token?.mystaria_statuses?.find(t => t.id === named.elements.status_id.value);
+    const f = named.elements, existing = track?.named_effect;
+    const suggestion = track?.name.toLowerCase().includes("binding") ? "binding" : track?.id;
+    f.profile.value = existing?.profile ?? (["burning","freeze","binding"].includes(suggestion) ? suggestion : "burning");
+    f.burning_next.value = existing?.burning_next ?? "";
+    f.part.value = existing?.part ?? "arm";
+    f.location.value = existing?.location ?? "";
+    namedFields();
+  }
+
+  named.elements.profile.addEventListener("change", namedFields);
+  named.elements.status_id.addEventListener("change", selectNamedTrack);
+  for (const form of [apply, edit, named]) form.addEventListener("input", () => { invalidate(); markDraft(); });
   apply.elements.mode.addEventListener("change", applyFields);
   apply.elements.buildup_method.addEventListener("change", applyFields);
   edit.elements.kind.addEventListener("change", editFields);
@@ -113,6 +149,16 @@ export function createStatusesPanel({request, change, markDraft}) {
     preview(operation);
   });
 
+  named.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!token) return;
+    const f = named.elements, profile = f.profile.value;
+    preview({type:"set_mystaria_named_effect",token_id:token.id,status_id:f.status_id.value,profile,
+      burning_next:profile === "burning" && f.burning_next.value ? Number(f.burning_next.value) : null,
+      part:profile === "binding" ? f.part.value : null,location:profile === "binding" ? f.location.value.trim() : null,
+      reason:f.reason.value.trim(),dm_confirmed:true});
+  });
+
   commit.addEventListener("click", () => {
     if (!approved) return;
     commit.disabled = true;
@@ -157,6 +203,12 @@ export function createStatusesPanel({request, change, markDraft}) {
     }
     apply.hidden = !token;
     edit.hidden = tracks.length === 0;
+    const active = tracks.filter(t => t.severity > 0 && (t.named_effect ||
+      ["burning","freeze","binding","jestercraft binding"].includes(t.name.toLowerCase())));
+    named.hidden = active.length === 0;
+    named.reset();
+    named.elements.status_id.replaceChildren(...active.map(t => new Option(t.name, t.id)));
+    selectNamedTrack();
     apply.reset();
     edit.reset();
     edit.elements.status_id.replaceChildren(...tracks.map(t => new Option(t.name, t.id)));
