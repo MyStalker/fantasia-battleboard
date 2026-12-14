@@ -70,7 +70,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint
+    if kind == terrain_paint.OP:
+        terrain_paint.apply(state,operation,path)
+        return kind
     if isinstance(kind, str) and kind in zones.OP_TYPES:
         zones.apply(state, operation, path)
         return kind
@@ -251,6 +254,8 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
             if existing is None:
                 terrain.append(region)
             else:
+                if "paint_layer" in existing and any(existing.get(f) != region.get(f) for f in ("paint_layer","x","y","width","height","shape")):
+                    raise ValidationError("Painted terrain cells keep their layer and coordinates; use brush/erase")
                 terrain[terrain.index(existing)] = region
         case "remove_terrain":
             schema.fields(operation, path, {"type", "terrain_id"})

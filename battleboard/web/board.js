@@ -1,4 +1,5 @@
 import {renderBoard} from "./renderer.js";
+import {gridCell,brushLine,fillRectangle,MAX_PAINT_TILES} from "./terrain-paint.js";
 import {usesPathfinder, usesMystaria} from "./rulesets.js";
 import {measureBodyGeometry} from "./geometry.js";
 import {drawMovementPath} from "./movement.js";
@@ -19,7 +20,7 @@ function placeAxis(value, delta, size, limit, center, snap) {
 }
 
 export class Board {
-  constructor(canvas, {select, move, artChanged, measured, rangeMeasured, placeEffect, placeToken, sideDetails}) {
+  constructor(canvas, {select, move, artChanged, measured, rangeMeasured, placeEffect, placeToken, sideDetails, paintCaptured}) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.select = select;
@@ -30,6 +31,9 @@ export class Board {
     this.placeEffect = placeEffect;
     this.placeToken = placeToken;
     this.sideDetails = sideDetails;
+    this.paintCaptured = paintCaptured;
+    this.paintMode = null;
+    this.paintSelection = [];
     this.effectOptions = null;
     this.hypothetical = null;
     this.ruler = [];
@@ -293,6 +297,14 @@ export class Board {
       highlightedTokens, reachableTokens,
       drawOverlay: () => {
         if (targeting) this.drawTargeting(ctx, targeting, view);
+        if(this.paintSelection.length){
+          ctx.save();ctx.fillStyle="#f5d36a55";ctx.strokeStyle="#f5d36a";ctx.lineWidth=1;
+          for(const [x,y] of this.paintSelection){
+            ctx.fillRect(view.left+x*view.unit,view.top+y*view.unit,view.unit,view.unit);
+            ctx.strokeRect(view.left+x*view.unit,view.top+y*view.unit,view.unit,view.unit);
+          }
+          ctx.restore();
+        }
         if (this.showTrails) drawTrails(ctx, this.state.movement ?? [], view);
         if (showReach) drawReach(ctx, reachToken, arena, view, reachElevation);
         for (const effect of effects) {
@@ -392,6 +404,12 @@ export class Board {
     if (!this.state || this.pointer || event.button !== 0) return;
     const start = this.point(event);
     const view = this.view();
+    if (this.paintMode && !this.side && !event.altKey && usesMystaria(this.state)) {
+      const cell=gridCell(start,view);if(!cell)return;
+      this.pointer={id:event.pointerId,kind:"paint",view,first:cell,last:cell,
+        mode:this.paintMode,revision:this.state.revision,cells:new Map([[cell.join(","),cell]]),overflow:false};
+      this.paintSelection=[cell];this.canvas.setPointerCapture(event.pointerId);this.draw();return;
+    }
     if (this.side && this.placeTokenKind && !event.altKey) {
       const {x, z} = sidePoint(start, view, this.state.arena.feet_per_square);
       if (x >= 0 && x <= view.columns) {
@@ -441,6 +459,9 @@ export class Board {
       return;
     }
     if (pointer.id !== event.pointerId) return;
+    if(pointer.kind==="paint"){
+      this.collectPaint(pointer,this.point(event));this.draw();return;
+    }
     if (pointer.kind === "ruler") {
       this.ruler = [...pointer.base, rulerPoint(this.point(event), pointer.view, true)];
       this.draw();
@@ -481,10 +502,33 @@ export class Board {
     this.draw();
   }
 
+  collectPaint(pointer,point){
+    const cell=gridCell(point,pointer.view);if(!cell)return;
+    if(pointer.mode==="rectangle"){
+      const cells=fillRectangle(pointer.first,cell);
+      pointer.overflow=!cells;this.paintSelection=cells??[];
+    }else if(!pointer.overflow){
+      const cells=brushLine(pointer.last,cell);
+      if(!cells){pointer.overflow=true;this.paintSelection=[];return;}
+      for(const tile of cells)pointer.cells.set(tile.join(","),tile);
+      pointer.overflow=pointer.cells.size>MAX_PAINT_TILES;
+      this.paintSelection=pointer.overflow?[]:[...pointer.cells.values()];
+    }
+    pointer.last=cell;
+  }
+
   end(event, commit) {
     const pointer = this.pointer;
     if (!pointer || pointer.id !== event.pointerId) return;
     this.pointer = null;
+    if(pointer.kind==="paint"){
+      if(commit)this.collectPaint(pointer,this.point(event));
+      if(!commit||pointer.overflow)this.paintSelection=[];
+      const captured=commit&&!pointer.overflow?[...this.paintSelection]:[];
+      this.paintMode=null;
+      this.paintCaptured?.(captured,pointer.revision,pointer.overflow);
+      this.draw();return;
+    }
     if (pointer.kind === "ruler") {
       if (commit) {
         const point = rulerPoint(this.point(event), pointer.view, true);

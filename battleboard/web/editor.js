@@ -56,6 +56,7 @@ for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, to
 }
 
 const board = new Board(element("board"), {
+  paintCaptured: captureTerrainPaint,
   select: (kind, id) => {
     if (kind === "token" && element("movement-plan-drag").checked) {
       if (id !== selectedToken) status("Select the intended movement token before capturing waypoints.", true);
@@ -79,6 +80,7 @@ const board = new Board(element("board"), {
         position: {x, y, z_ft: absolute_z_ft, ...(support !== undefined && {support})}};
       return change([operation], usesPathfinder(state) ? "Token moved" : "Position corrected (no movement spent)", revision);
     }
+    if (kind === "region" && target.paint_layer) return status("Painted cells keep their grid coordinates; use brush/erase.",true);
     if (kind === "effect") return change([{type: "put_effect", effect: {...target, ...position}}], "Burst moved", revision);
     return change([{type: "put_terrain", terrain: {...target, ...position}}], "Region moved", revision);
   },
@@ -263,6 +265,7 @@ function change(operations, message, revision = state?.revision, after) {
 function showPanel(name) {
   if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting" || name === "zones") && !usesMystaria(state)) return;
   if (name !== "targeting") clearTargeting();
+  if (name !== "terrain") clearTerrainPaint();
   if (name !== "movement") {
     element("movement-plan-drag").checked = false;
     board.movementPlan = null;
@@ -293,6 +296,7 @@ function selectToken(id) {
 
 function selectRegion(id) {
   if (selectedTerrain !== id) {
+    clearTerrainPaint();
     selectedTerrain = id;
     render();
   }
@@ -674,6 +678,8 @@ function render() {
   element("statuses-tab").hidden = !usesMystaria(state);
   element("targeting-tab").hidden = !usesMystaria(state);
   element("zones-tab").hidden = !usesMystaria(state);
+  element("terrain-paint-panel").hidden = !usesMystaria(state);
+  if (paintDraft?.revision!==state.revision) clearTerrainPaint();
   if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden || !element("zones").hidden)) showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
@@ -759,7 +765,7 @@ function render() {
   background.disabled = !arena.background_asset_id;
   background.checked = sharesArtwork(arena, "background", arena.background_asset_id);
   options(element("terrain-list"), terrain, selectedTerrain,
-    (item, index) => `${item.shape === "circle" ? "Circle" : "Rectangle"} ${index + 1} · ${item.elevation_ft} ft`);
+    (item, index) => item.paint_layer?`${item.paint_layer} [${item.x},${item.y}] · ${item.elevation_ft} ft`:`${item.shape === "circle" ? "Circle" : "Rectangle"} ${index + 1} · ${item.elevation_ft} ft`);
   element("empty-terrain").hidden = Boolean(region);
   terrainForm.hidden = !region;
   if (region) {
@@ -778,6 +784,8 @@ function render() {
     }
     terrainForm.elements.custom_color.checked = Boolean(region.color && (legacy || region.color !== terrainColors[props.category]));
     terrainForm.elements.share_region.checked = classified(region, "terrain");
+    for(const key of ["x","y","width","height"])terrainForm.elements[key].readOnly=!!region.paint_layer;
+    terrainForm.elements.shape.disabled=!!region.paint_layer;
     updateRegionShape();
   }
   if (legacy) renderEffects();
@@ -786,6 +794,47 @@ function render() {
   if (!initiativePanel.hidden) renderInitiative();
   renderPortrait();
 }
+
+const paintForm=element("terrain-paint-form");
+let paintDraft=null;
+function clearTerrainPaint(){
+  paintDraft=null;board.paintMode=null;board.paintSelection=[];
+  element("terrain-paint-apply").disabled=true;element("terrain-paint-status").textContent="";
+  board.draw();
+}
+function captureTerrainPaint(tiles,revision,overflow){
+  if(!paintDraft||revision!==paintDraft.revision||state.revision!==revision||!tiles.length){
+    clearTerrainPaint();
+    if(overflow)element("terrain-paint-status").textContent="Select no more than 1000 tiles.";
+    return;
+  }
+  paintDraft.operation.tiles=tiles;
+  const brush=paintDraft.operation.brush;
+  element("terrain-paint-status").textContent=`${paintDraft.operation.action==="paint"?"Paint":"Erase"} ${tiles.length} tile(s) on ${paintDraft.operation.layer_id}${brush?` · ${brush.terrain_properties.category} · ${brush.visibility?.terrain==="player"?"player-visible":"DM-only"}`:""} · revision ${revision}. Review and apply.`;
+  element("terrain-paint-apply").disabled=false;
+}
+paintForm.addEventListener("input",()=>{clearTerrainPaint();draft=true;});
+paintForm.onsubmit=event=>{
+  event.preventDefault();
+  if(!usesMystaria(state)||board.side||board.pointer)return status("Switch to overhead view before capturing terrain.",true);
+  if(!setMeasureMode(null))return;
+  const f=paintForm.elements,action=f.action.value;
+  const operation={type:"paint_mystaria_tiles",dm_confirmed:true,layer_id:f.layer.value.trim(),action};
+  if(action==="paint"){
+    const source=state.terrain.find(r=>r.id===selectedTerrain);
+    if(!source)return status("Add or select a saved terrain region as the paint template.",true);
+    operation.brush={elevation_ft:source.elevation_ft,terrain_properties:source.terrain_properties??{category:"ordinary"}};
+    for(const key of ["color","visibility","height_ft"])if(key in source)operation.brush[key]=structuredClone(source[key]);
+  }
+  paintDraft={revision:state.revision,operation};board.paintMode=f.capture.value;board.paintSelection=[];
+  element("terrain-paint-status").textContent=f.capture.value==="rectangle"?"Drag opposite rectangle corners to preview fill.":"Drag across tiles to preview a brush stroke.";
+  element("terrain-paint-apply").disabled=true;board.draw();
+};
+element("terrain-paint-cancel").onclick=clearTerrainPaint;
+element("terrain-paint-apply").onclick=()=>{
+  const plan=paintDraft;if(!plan||!plan.operation.tiles?.length||state.revision!==plan.revision)return;
+  clearTerrainPaint();change([plan.operation],"Terrain layer updated",plan.revision);
+};
 
 const zoneForm=element("zone-form");
 let selectedZone=null;
@@ -1524,6 +1573,7 @@ const measureHelp = {
 function setMeasureMode(mode) {
   if (mode && !usesPathfinder(state) && !(mode === "range" && usesMystaria(state))) return false;
   if ((board.side && mode && mode !== "burst") || !board.setMeasureMode(mode)) return false;
+  clearTerrainPaint();
   board.placeTokenKind = null;
   for (const tool of ["ruler", "range"]) {
     element(tool).setAttribute("aria-pressed", mode === tool);
@@ -1559,7 +1609,7 @@ for (const tool of ["ruler", "range"]) {
 }
 element("clear-ruler").addEventListener("click", () => board.clearRuler());
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && (board.measureMode || board.placeTokenKind) && !playerDialog.open && !historyDialog.open && !newEncounterDialog.open) {
+  if (event.key === "Escape" && (board.measureMode || board.placeTokenKind || paintDraft) && !playerDialog.open && !historyDialog.open && !newEncounterDialog.open) {
     setMeasureMode(null);
   }
 });

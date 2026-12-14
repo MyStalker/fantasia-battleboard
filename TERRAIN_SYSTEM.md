@@ -34,7 +34,7 @@
   brush/erase/fill, inspected tile layers, effects, hazards and paid movement
   are subsequent increments.
 
-Stage 2b now previews ordered paths against conservative candidate terrain boxes and stores DM-adjudicated movement costs; see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md). This is not automated collision, legal reach, traversal, cover or condition resolution.
+Stage 2b now previews ordered paths against conservative candidate terrain boxes and stores DM-adjudicated movement costs; see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md). This is not automated collision, legal reach, traversal, cover or condition resolution. Stage 5c adds separate temporary volumes ([BATTLEFIELD_ZONES.md](BATTLEFIELD_ZONES.md)); Stage 5d adds named tile-layer brush, rectangular fill, erase and selection/inspection ([TERRAIN_PAINT.md](TERRAIN_PAINT.md)). Contiguous flood-fill is a possible later editor convenience.
 
 ## Planned expansion
 
