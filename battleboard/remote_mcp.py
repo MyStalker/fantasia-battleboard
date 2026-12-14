@@ -98,7 +98,9 @@ BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
 DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
              "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
-             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence", "execute_mystaria_npc_plan": "npc-plan", "read_mystaria_events": "events", "mystaria_handoff": "handoff"}
+             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence", "execute_mystaria_npc_plan": "npc-plan", "read_mystaria_events": "events", "mystaria_handoff": "handoff",
+             "mystaria_handoff_publication": "handoff-publication",
+             "record_mystaria_handoff_publication": "handoff-publication-receipt"}
 DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
 DM_BATCH = {
     **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
@@ -206,6 +208,16 @@ TOOLS += [
          {"expected_revision":EDIT_ARGUMENTS["expected_revision"],"after_revision":EDIT_ARGUMENTS["expected_revision"],
           "preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
          optional=("preview_only","dm_confirmed","preview_digest"), read_only=False),
+    tool("mystaria_handoff_publication", "Read a confirmed local mechanical handoff publication package for the explicitly enabled Slate/Lillia encounter. "
+         "Optional exact handoff_id for an archived record; default latest. include_content:true returns exact create-only Markdown for the fixed repository/path. "
+         "Do not write without DM authorization. Use authorized GitHub connector, verify the exact destination exists and has private visibility before and after publication, create only, fetch back at exact commit and compare blob SHA. "
+         "If an existing file differs, stop; never overwrite. No GitHub requests or board mutation by this tool.",
+         {"handoff_id":{"type":"string"},"include_content":BOOLEAN}, optional=("handoff_id","include_content"), read_only=True),
+    tool("record_mystaria_handoff_publication", "After explicit DM authorization and actual GitHub connector read-back, record the client-reported verification of the exact immutable package. "
+         "Pass handoff_id, publication_id, verified_blob_sha, exact verified_commit and verified_repository_visibility:private. The local bridge checks package identity/hash, not GitHub itself. "
+         "Identical publication retries reuse the existing receipt; no campaign/encounter mutation.",
+         {"handoff_id":{"type":"string"},"publication_id":{"type":"string"},"verified_blob_sha":{"type":"string"},
+          "verified_commit":{"type":"string"},"verified_repository_visibility":{"type":"string","enum":["private"]},"dm_confirmed":DM_APPROVAL}, read_only=False),
     tool("execute_mystaria_npc_sequence", "Preview a deterministic in-order Mystaria NPC prefix, then execute only after one explicit DM approval "
          "with exact preview_digest and same request UUID and revision. Each step {actor_token_id,round,operations,advance,reaction_review,"
          "burning_proper_turn?,burning_manual_note?}; use actual supplied dice and reviewed outcomes, no random rolls or unspecified fallbacks. "

@@ -69,8 +69,17 @@ fallback. Preview/digest and explicit approval cover the precise plan
 and selected prefix. After a meaningful pause, resume by stored plan ID
 with exact current revision and new reviewed request. Supplied actual dice
 only; the existing private journal and verified local handoff consume the
-same committed results. Hosted deployment and campaign publication remain
-Stage 6d.
+same committed results.
+Stage 6d-a adds `mystaria_handoff_publication` and
+`record_mystaria_handoff_publication` on an explicitly opted-in Slate/Lillia
+bridge. See [CAMPAIGN_HANDOFF_PUBLICATION.md](CAMPAIGN_HANDOFF_PUBLICATION.md).
+Confirmed local handoffs are archived immutably before pointer replacement.
+The exact Markdown package binds campaign, encounter, approved dedicated
+private repository, create-only path, blob SHA and publication ID. Both
+existing campaign repositories are public; do not publish DM-only logs
+there. Authorized GitHub connector checks private visibility and exact
+read-back; the local receipt records that client report, not a network
+verification. Hosted deployment and real publication remain Stage 6d-b.
 Stage 5c adds `put_mystaria_zone` and `remove_mystaria_zone` through
 edit_encounter; see [BATTLEFIELD_ZONES.md](BATTLEFIELD_ZONES.md). Private
 targeting reports configured zone contacts and the DM-configured deadline
@@ -132,7 +141,7 @@ handoff ID for retries, publish one consolidated report rather than repeated
 turn summaries; filter player-facing secrets. Fantasia campaign protocol at
 [campaign main snapshot](https://github.com/MyStalker/fantasia-campaign/blob/cde2957fc4b329fc645dbd6ffd1cf40c0aedf781/BATTLEBOARD_PROTOCOL.md)
 retains its existing Pending/Drafted/Confirmed workflow. Mystaria handoff target
-requires campaign-specific mapping; do not write Slate events into Fantasia.
+requires an explicitly approved dedicated private campaign target and verified publication; do not write Slate events into Fantasia.
 Update DM-approved campaign docs only when relevant and authorized.
 
 Acceptance: synthetic dual-namespace auth/isolation, same-revision duplicate and

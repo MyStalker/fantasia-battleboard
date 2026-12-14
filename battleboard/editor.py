@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
-from . import dm_commands, schema, targeting, npc_sequence, npc_plan, handoff
+from . import dm_commands, schema, targeting, npc_sequence, npc_plan, handoff, campaign_publication
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -103,7 +103,8 @@ class EditorServer(ThreadingHTTPServer):
 
 
 class BridgeServer(ThreadingHTTPServer):
-    def __init__(self, port, bridge, key, save_path=None):
+    def __init__(self, port, bridge, key, save_path=None, *, publication_campaign=None, publication_encounter=None, publication_repository=None):
+        self.publication_binding = campaign_publication.configure(bridge.engine, save_path, publication_campaign, publication_encounter, publication_repository)
         super().__init__(("127.0.0.1", port), BridgeHandler)
         self.bridge = bridge
         self.save_path = save_path
@@ -215,7 +216,7 @@ class BridgeHandler(LocalHandler):
     def post(self, url):
         self.authorize()
         if url.path in ("/bridge/dm/state", "/bridge/dm/edit", "/bridge/dm/turn",
-                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover", "/bridge/dm/targeting", "/bridge/dm/npc-sequence", "/bridge/dm/npc-plan", "/bridge/dm/events", "/bridge/dm/handoff"):
+                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover", "/bridge/dm/targeting", "/bridge/dm/npc-sequence", "/bridge/dm/npc-plan", "/bridge/dm/events", "/bridge/dm/handoff", "/bridge/dm/handoff-publication", "/bridge/dm/handoff-publication-receipt"):
             if self.server.save_path is None:
                 raise RequestError(503, "The DM command service is unavailable")
             body = self.read_json()
@@ -235,6 +236,10 @@ class BridgeHandler(LocalHandler):
                 result = engine.journal_page(encounter, args["expected_revision"], args["after_revision"], args.get("limit",10))
             elif action == "handoff":
                 result = handoff.submit(engine, self.server.save_path, encounter, args)
+            elif action in ("handoff-publication", "handoff-publication-receipt"):
+                result = campaign_publication.submit(engine, self.server.save_path, encounter,
+                                                     self.server.publication_binding, args,
+                                                     acknowledge=action == "handoff-publication-receipt")
             elif action == "npc-sequence":
                 result = npc_sequence.submit(engine, self.server.save_path, encounter, args)
             elif action == "npc-plan":
@@ -536,7 +541,14 @@ def main():
     parser.add_argument("--open", action="store_true", help="Open the editor in the default browser")
     parser.add_argument("--bridge-key-file", type=Path, help="Enable the local token bridge with this private key file")
     parser.add_argument("--bridge-port", type=int, default=DEFAULT_BRIDGE_PORT)
+    parser.add_argument("--publication-campaign", choices=("slate",), help="Opt in to Slate/Lillia campaign publication packages")
+    parser.add_argument("--publication-encounter", help="Exact saved encounter UUID approved for campaign publication")
+    parser.add_argument("--publication-repository", help="Explicit approved dedicated private MyStalker/mystaria-slate-* repository")
     args = parser.parse_args()
+    if (args.publication_repository is not None or args.publication_campaign is not None or args.publication_encounter is not None) and (
+            not args.bridge_key_file or not args.publication_campaign or not args.publication_encounter or not args.publication_repository
+            or not args.file or not args.file.is_file()):
+        parser.error("Publication requires an existing save, bridge key, explicit campaign, exact encounter UUID and dedicated private repository")
     if args.ruleset and (args.restore_png or args.recover_backup):
         parser.error("Recovery preserves the saved ruleset; do not pass --ruleset")
     if args.demo and args.ruleset == DEFAULT_NEW_RULESET:
@@ -577,7 +589,10 @@ def main():
             if args.bridge_key_file:
                 server.bridge = MoveBridge(engine, server.artwork, presets=server.presets)
                 bridge_key = open_bridge_key(args.bridge_key_file)
-                listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key, path))
+                listener = stack.enter_context(BridgeServer(args.bridge_port, server.bridge, bridge_key, path,
+                                                            publication_campaign=args.publication_campaign,
+                                                            publication_encounter=args.publication_encounter,
+                                                            publication_repository=args.publication_repository))
                 thread = Thread(target=listener.serve_forever, name="battleboard-bridge", daemon=True)
                 thread.start()
                 stack.callback(thread.join)

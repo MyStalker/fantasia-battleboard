@@ -73,10 +73,14 @@ write. Handoff confirmation does not advance board revision or initiative.
 The local file intentionally contains private mechanical information; it is
 not a player-facing export.
 
-Automatic writing into a Slate campaign repository is **not** implemented:
-the local handoff is the verified mechanically scoped source for subsequent
-campaign documentation. Do not write Slate events into Portia's Fantasia
-handoff. A recovered/older unrecorded timeline requires explicit DM
+Stage 6d-a preserves each replaced confirmed handoff in a separate local
+immutable archive and provides a campaign-bound create-only package and
+client-reported GitHub verification receipt. See
+[CAMPAIGN_HANDOFF_PUBLICATION.md](CAMPAIGN_HANDOFF_PUBLICATION.md).
+The local bridge never writes GitHub itself. Actual publication requires
+the DM's approved private Slate destination (existing repos are public)
+and the authorized connector's read-back. Do not write Slate events into
+Portia's Fantasia handoff or the public Codex. A recovered/older unrecorded timeline requires explicit DM
 reconciliation, not fabricated events. Full stochastic sequence branching
 and indefinite event retention remain follow-up work.
 
