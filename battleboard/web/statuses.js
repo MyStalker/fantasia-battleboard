@@ -7,11 +7,11 @@ export function activeNamed(token, name) {
 }
 
 export function namedRestrictions(token) {
-  const freeze = activeNamed(token, "freeze"), binding = activeNamed(token, "binding");
+  const freeze = activeNamed(token, "freeze"), binding = activeNamed(token, "binding"), buried = activeNamed(token, "buried");
   const leg = binding?.severity === 1 && binding.named_effect.part === "leg";
-  const frozen = freeze?.severity === 1;
-  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2,
-    halves: Number(frozen) + Number(leg), pressure: 2 * Number(frozen) + Number(leg)};
+  const frozen = freeze?.severity === 1, debris = buried?.severity === 1;
+  return {incapacitated: freeze?.severity === 2 || binding?.severity === 2 || buried?.severity === 2,
+    halves: Number(frozen) + Number(leg) + Number(debris), pressure: 2 * Number(frozen) + Number(leg) + 2 * Number(debris)};
 }
 
 export function statusText(track, round) {
@@ -19,6 +19,7 @@ export function statusText(track, round) {
   return [
     `${track.name} · ${title(track.severity)} · ${track.buildup} buildup · ${track.visibility === "dm" ? "DM-only" : "player label"}`,
     `Thresholds ${track.thresholds.standard} / ${track.thresholds.advanced} · buildup review ${due(track.buildup_due_round)} · active review ${due(track.active_due_round)}`,
+    ...(track.environmental_burial ? ["Persistent actual debris — use Impacts for Buried application and relief."] : []),
     ...(track.clock_review ? ["Review carried clocks before adding buildup."] : []),
     `Source · ${track.source}`,
     ...(track.effect ? [`DM effect · ${track.effect}`] : []),
@@ -58,11 +59,14 @@ export function createStatusesPanel({request, change, markDraft}) {
   }
 
   function editFields() {
+    const track = token?.mystaria_statuses?.find(t => t.id === edit.elements.status_id.value);
+    for(const option of edit.elements.kind.options)
+      option.disabled=!!track?.environmental_burial&&option.value!=="set_visibility";
+    if(track?.environmental_burial)edit.elements.kind.value="set_visibility";
     const kind = edit.elements.kind.value;
     showFields("status-edit-clocks", kind === "set_clocks");
     showFields("status-edit-visibility", kind === "set_visibility");
     showFields("status-edit-reduce", kind === "reduce");
-    const track = token?.mystaria_statuses?.find(t => t.id === edit.elements.status_id.value);
     edit.elements.buildup_due_round.value = track?.buildup_due_round ?? "";
     edit.elements.active_due_round.value = track?.active_due_round ?? "";
     edit.elements.visibility.value = track?.visibility ?? "dm";
@@ -198,12 +202,13 @@ export function createStatusesPanel({request, change, markDraft}) {
         markDraft();
         f.source.focus();
       });
-      row.append(details, reuse);
+      row.append(details);
+      if(!track.environmental_burial)row.append(reuse);
       list.append(row);
     }
     apply.hidden = !token;
     edit.hidden = tracks.length === 0;
-    const active = tracks.filter(t => t.severity > 0 && (t.named_effect ||
+    const active = tracks.filter(t => t.severity > 0 && !t.environmental_burial && (t.named_effect ||
       ["burning","freeze","binding","jestercraft binding"].includes(t.name.toLowerCase())));
     named.hidden = active.length === 0;
     named.reset();

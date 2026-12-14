@@ -65,6 +65,7 @@
         <button id="statuses-tab" type="button" data-panel="statuses" aria-pressed="false" hidden>Statuses</button>
         <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
+        <button id="environment-tab" type="button" data-panel="environment" aria-pressed="false" hidden>Impacts</button>
         <button id="zones-tab" type="button" data-panel="zones" aria-pressed="false" hidden>Zones</button>
         <button id="targeting-tab" type="button" data-panel="targeting" aria-pressed="false" hidden>Targeting</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
@@ -489,6 +490,54 @@
             </form>
           </details>
         </div>
+      </section>
+      <section id="environment" class="panel" hidden>
+        <h2>Environmental impacts</h2>
+        <p>Review actual geometry and consequences. Aimed drops use one committed attack; large objects use one Reflex check per victim. Falling-object damage is separate, and Burial is applied only after DM threshold timing review.</p>
+        <form id="impact-form">
+          <label>Impact type<select name="mode"><option value="aimed_individual">Aimed individual drop</option><option value="aimed_area">Aimed large-area drop</option><option value="natural_area">Natural collapse / landfall</option></select></label>
+          <p id="impact-actor"></p>
+          <fieldset id="impact-aimed">
+            <legend>Actual drop</legend>
+            <label>Falling object / creature (optional board ID)<select name="falling_token_id"></select></label>
+            <label>Actual fall (ft)<input name="fall_ft" type="number" min="10" step="any" required></label>
+            <label>Actual colliding surface AR<input name="surface_ar" type="number" min="0" step="any" required></label>
+            <label>Attack before commitment and velocity<input name="attack_bonus" type="number" step="any" required></label>
+            <label>Falling participant lands in qualifying deep water?<select name="object_deep_water" required><option value="">Confirm</option><option value="false">No</option><option value="true">Yes</option></select></label>
+          </fieldset>
+          <fieldset id="impact-natural" hidden disabled>
+            <label>DM-assigned Reflex hazard DC<input name="hazard_dc" type="number" step="any" required></label>
+          </fieldset>
+          <div id="impact-victims"></div>
+          <button id="impact-add-victim" type="button">+ Affected creature</button>
+          <label>Damage routing<select name="damage_mode"><option value="automatic">Apply known ordinary damage routes</option><option value="manual">Record resolved impact (DM adjudicates damage separately)</option></select></label>
+          <label>Overall geometry and impact ruling<input name="reason" maxlength="500" required></label>
+          <button type="submit">Preview impact and debris</button>
+          <button id="impact-confirm" type="button" disabled>Confirm previewed impact</button>
+          <pre id="impact-result" aria-live="polite" style="white-space:pre-wrap"></pre>
+        </form>
+        <details open><summary>Buried — actual debris restraint</summary>
+          <form id="burial-form">
+            <label>Restrained creature<select name="token_id" required></select></label>
+            <p id="burial-current"></p>
+            <label>Operation<select name="method"><option value="apply">Apply actual new Burial</option><option value="struggle">Self-struggle (1 action)</option><option value="ally_rescue">Current ally rescue (1 action)</option><option value="debris_damage">Victim attack damage already adjudicated (Tier I)</option><option value="material_cleared">Actual material removed (already adjudicated)</option><option value="break">Sacrifice dormant Guard to reduce Buried II</option></select></label>
+            <fieldset id="burial-threshold"><label>DM-reviewed effective status Health H<input name="effective_hp" type="number" min=".000001" step="any" required></label><p>Review the actual threshold snapshot; simultaneous impact/Burial timing remains a table ruling.</p></fieldset>
+            <fieldset id="burial-new">
+              <label>Actual restraining debris<select name="scale"><option value="minor">Minor</option><option value="substantial">Substantial</option><option value="room">Room</option><option value="building">Building</option><option value="monumental">Monumental</option></select></label>
+              <label>Density<select name="density"><option value="thin">Thin</option><option value="medium">Medium</option><option value="dense">Dense</option></select></label>
+              <label>Protection<select name="protection"><option value="full">Full applicable Burial</option><option value="cover">Successful ordinary cover (half)</option></select></label>
+              <label>Actual material source<input name="source" maxlength="300" required></label>
+              <label>Visibility<select name="visibility"><option value="dm">DM only</option><option value="player">Player label</option></select></label>
+            </fieldset>
+            <fieldset id="burial-struggle" hidden disabled><label>Actual effective STR<input name="effective_str" type="number" step="any" required></label></fieldset>
+            <fieldset id="burial-clearance" hidden disabled><label>Actual buildup removed<input name="amount" type="number" min=".000001" step="any" required></label></fieldset>
+            <fieldset id="burial-decision" hidden disabled><label class="toggle"><input name="player_decision_confirmed" type="checkbox" required> Confirm actual eligible actor/player decision</label></fieldset>
+            <label>Actual clearance / threshold / eligibility ruling<input name="reason" required maxlength="500"></label>
+            <button type="submit">Preview Burial change</button>
+            <button id="burial-confirm" type="button" disabled>Confirm Burial change</button>
+            <pre id="burial-result" aria-live="polite" style="white-space:pre-wrap"></pre>
+          </form>
+        </details>
       </section>
       <section id="zones" class="panel" hidden>
         <h2>Temporary battlefield zones</h2>

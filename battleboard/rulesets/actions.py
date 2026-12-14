@@ -67,19 +67,22 @@ def clear_to_leave(state):
         raise schema.ValidationError("Resolve/cancel the pending action and clear any decision/reaction hold before leaving this turn")
 
 
-def assert_workable(state, token_id):
+def assert_workable(state, token_id, *, buried_struggle=False):
     from .movement import token_for
     token = token_for(state, token_id, on_turn=True)
     if (token.get("mystaria_resources") or {}).get("unconscious") is True:
         raise schema.ValidationError("A recorded unconscious combatant cannot commit actions")
-    from .named_status import restrictions
+    from .named_status import restrictions, active
     if restrictions(token)["incapacitated"]:
-        raise schema.ValidationError("Advanced Freeze or Binding prevents ordinary actions")
+        other = any(active(token, name) and active(token, name)["severity"] == 2 for name in ("freeze","binding"))
+        buried = active(token, "buried")
+        if not (buried_struggle and buried and buried["severity"] == 2 and not other):
+            raise schema.ValidationError("Advanced Freeze, Binding or Buried prevents ordinary actions")
     return token
 
 
-def require_workable_turn(state, token_id, *, movement=False):
-    assert_workable(state, token_id)
+def require_workable_turn(state, token_id, *, movement=False, buried_struggle=False):
+    assert_workable(state, token_id, buried_struggle=buried_struggle)
     turn = current_turn(state)
     if turn is None:
         raise schema.ValidationError("Initialize the active Mystaria action turn first")
@@ -337,6 +340,28 @@ def ensure_capacity(state, turn, a):
         raise schema.ValidationError("Only one offensive attack action may be committed per turn")
 
 
+def spend_burial_action(state, actor_id, action_id, reason, *, struggle):
+    """Atomic, exact one-action expense for the dedicated environmental rules only."""
+    schema.require_capability(state, "environmental_impacts")
+    turn = require_workable_turn(state, actor_id, buried_struggle=struggle)
+    schema.identifier(action_id, "Buried counter action ID")
+    if pending(turn) or len(turn["actions"]) >= MAX_ACTIONS or any(a["id"] == action_id for a in turn["actions"]):
+        raise schema.ValidationError("Resolve pending action and use a fresh action ID for the Buried counter")
+    a = {"id":action_id,"kind":"other","cost":1,"description":"Struggle against debris" if struggle else "Allied debris rescue",
+         "trigger":None,"status":"proposed","spent":False,"full_channel_limit":None,"minimum_one_mp":False}
+    validate_action(a, "Buried counter")
+    ensure_capacity(state, turn, a)
+    turn["actions"].append(a)
+    record(state, "proposed", a["description"], action_id=action_id)
+    a.update(status="committed",spent=True)
+    m = movement_turn(state, turn)
+    if m:
+        m["other_actions"] = nonmovement_spent(turn)
+    record(state, "committed", reason, action_id=action_id)
+    a["status"] = "resolved"
+    record(state, "resolved", reason, action_id=action_id)
+
+
 def prepared_reaction(state, op, path):
     """Bind a predeclared defense to a committed attack before its outcome.
 
@@ -352,12 +377,13 @@ def prepared_reaction(state, op, path):
     schema.integer(op["preparation_round"], "preparation round", 1, schema.MAX_REVISION)
     schema.identifier(op["preparation_action_id"], "preparation action ID")
     defender = require_record(state["tokens"], op["token_id"], "defender", path)
+    from .named_status import restrictions
     prior = turn_at(state, op["preparation_round"], defender["id"])
     preparation = next((a for a in prior["actions"] if a["id"] == op["preparation_action_id"]), None) if prior else None
     if preparation is None or preparation["kind"] != "prepare_defense" or preparation["status"] != "resolved" or not preparation["spent"]:
         raise schema.ValidationError("Select an actual spent, resolved preparation with a declared trigger")
     if opening:
-        if defender.get("kind") == "object" or defender.get("out_of_combat") or (defender.get("mystaria_resources") or {}).get("unconscious") is True:
+        if defender.get("kind") == "object" or defender.get("out_of_combat") or (defender.get("mystaria_resources") or {}).get("unconscious") is True or restrictions(defender)["incapacitated"]:
             raise schema.ValidationError("Choose an eligible prepared defender")
         if pending_reactions(state):
             raise schema.ValidationError("Resolve the pending prepared defense first")
@@ -382,8 +408,8 @@ def prepared_reaction(state, op, path):
         raise schema.ValidationError("Confirm the player's actual reaction decision before resolving")
     if op["outcome"] not in ("used", "not_used"):
         raise schema.ValidationError("Record whether this defense was used or not used")
-    if op["outcome"] == "used" and (defender.get("mystaria_resources") or {}).get("unconscious") is True:
-        raise schema.ValidationError("A recorded unconscious combatant cannot use a prepared defense")
+    if op["outcome"] == "used" and ((defender.get("mystaria_resources") or {}).get("unconscious") is True or restrictions(defender)["incapacitated"]):
+        raise schema.ValidationError("A recorded incapacitated combatant cannot use an ordinary prepared defense")
     reaction.update(status="resolved", outcome=op["outcome"], resolution_reason=op["reason"])
     active["hold"] = None
     record(state, "reaction_close", op["reason"], token_id=defender["id"], action_id=preparation["id"])

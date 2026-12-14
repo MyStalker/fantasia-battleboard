@@ -70,7 +70,13 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones, terrain_paint, recovery, burial, environment
+    if kind == environment.OP:
+        environment.apply(state,operation,path,preview=preview)
+        return kind
+    if isinstance(kind, str) and kind in burial.OP_TYPES:
+        burial.apply(state,operation,path)
+        return kind
     if isinstance(kind, str) and kind in recovery.OP_TYPES:
         recovery.apply(state, operation, path, preview=preview)
         return kind

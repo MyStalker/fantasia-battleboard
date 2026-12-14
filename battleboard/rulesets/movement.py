@@ -200,7 +200,7 @@ def apply(state, operation, path):
     if kind != "displace_token" and (token.get("mystaria_resources") or {}).get("unconscious") is True:
         raise schema.ValidationError("A recorded unconscious combatant cannot spend ordinary movement")
     if kind != "displace_token" and named_status.restrictions(token)["incapacitated"]:
-        raise schema.ValidationError("Advanced Freeze or Binding prevents paid movement")
+        raise schema.ValidationError("Advanced Freeze, Binding or Buried prevents paid movement")
     if action_module.enabled(state) and kind != "displace_token":
         if kind == "set_movement_other_actions":
             raise schema.ValidationError("Use the unified action ledger, not a separate other-actions counter")

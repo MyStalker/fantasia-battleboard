@@ -73,6 +73,12 @@ Stage 5e adds `resolve_mystaria_fall`, `record_mystaria_hp_knockout`,
 edit_encounter. See [FALL_AND_RECOVERY.md](FALL_AND_RECOVERY.md).
 Preview the resulting recovery receipt, exact digest and DM-confirm; unknown
 survival, overflow and hazard cases remain manual.
+Stage 5f adds `resolve_mystaria_environmental_impact`, `apply_mystaria_burial`,
+`counter_mystaria_burial` and `break_mystaria_burial` through edit_encounter.
+See [ENVIRONMENTAL_IMPACTS.md](ENVIRONMENTAL_IMPACTS.md). Actual geometry,
+eligibility/cover, restraint and H timing are explicitly DM-reviewed.
+One area check per victim and one committed aimed action; automatic routing is
+atomic. Burial counters and status Break use guarded existing resources/actions.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

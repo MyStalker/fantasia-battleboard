@@ -140,6 +140,15 @@ death, drowning and uncertain overflow remain adjudicated. The private
 receipt and optional distinct HP-knockout marker persist; no automatic sleep
 benefits or independent clock changes. Unconscious actors cannot spend actions,
 paid movement or use prepared defense. 189 Python and 51 Node tests pass.
+**Stage 5f environmental impacts and Buried implemented:** see
+[ENVIRONMENTAL_IMPACTS.md](ENVIRONMENTAL_IMPACTS.md). Aimed velocity bands,
+individual attack or one qualifying area Reflex per victim, DM natural
+impact/DC, legal escape/cover outcomes, ordinary damage routing and separate
+calculation of falling participant damage. Real Burial is a separate
+DM-reviewed threshold/application, persistent with actual material, half
+movement/Pressure or advanced incapacity. Dedicated tracked struggle/rescue
+actions, actual clearance, and single still-dormant status Break. No inferred
+geometry, material destruction, suffocation or simultaneous HP timing. 200 Python and 54 Node tests pass.
 **Next:** remaining advanced sourced tactical effects and Windows/offline/live
 tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication

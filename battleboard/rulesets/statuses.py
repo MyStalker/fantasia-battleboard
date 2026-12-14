@@ -77,7 +77,7 @@ def amount_for(application, *, mode):
 
 def validate_track(track, path):
     schema.fields(track, path, {"id", "name", "mode", "visibility", "buildup", "severity",
-                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"}, {"named_effect"})
+                                "thresholds", "buildup_due_round", "active_due_round", "source", "effect", "clock_review"}, {"named_effect", "environmental_burial"})
     if "named_effect" in track:
         from .named_status import validate
         validate(track["named_effect"])
@@ -101,6 +101,18 @@ def validate_track(track, path):
         raise schema.ValidationError("Only nonzero buildup has an expiry clock")
     if track["severity"] == 0 and track["active_due_round"] is not None:
         raise schema.ValidationError("Only an active effect has an active duration")
+    if "environmental_burial" in track:
+        if track["environmental_burial"] is not True or track["id"] != "buried" or track["name"] != "Buried" or track["mode"] != "custom":
+            raise schema.ValidationError("Invalid environmental Buried identity")
+        if track["buildup_due_round"] is not None or track["active_due_round"] is not None or track["clock_review"]:
+            raise schema.ValidationError("Environmental Burial remains until actual debris is cleared")
+        if track["thresholds"]["advanced"] != 2 * track["thresholds"]["standard"]:
+            raise schema.ValidationError("Buried thresholds must be 1× and 2× reviewed effective status HP")
+        if (track["severity"] > 0 and (track.get("named_effect") or {}).get("profile") != "buried"
+                or track["severity"] != severity(track["buildup"],track["thresholds"])):
+            raise schema.ValidationError("Environmental Burial requires its corresponding named severity")
+    elif (track.get("named_effect") or {}).get("profile") == "buried":
+        raise schema.ValidationError("Buried profile requires dedicated environmental track")
 
 
 def validate_tracks(tracks, path):
@@ -122,7 +134,7 @@ def validate_log(log):
         optional_round(e["round"], path)
         schema.identifier(e["token_id"], path)
         identifier(e["status_id"])
-        if e["kind"] not in ("apply", "named_effect", *EDIT_KINDS):
+        if e["kind"] not in ("apply", "named_effect", *EDIT_KINDS, "burial_apply", "burial_reduce", "burial_break"):
             raise schema.ValidationError("Unknown status event type")
         schema.text(e["reason"], path, 500)
         for when in ("before", "after"):
@@ -239,6 +251,10 @@ def apply(state, operation, path):
     schema.text(operation.get("reason"), "status ruling", 500)
     tracks = token.get("mystaria_statuses", [])
     track = next((t for t in tracks if t["id"] == key), None)
+    if track and track.get("environmental_burial") and not (operation["type"] == "edit_mystaria_status" and operation.get("kind") == "set_visibility"):
+        raise schema.ValidationError("Use dedicated Burial reduction/Break operations; ordinary clocks/spell buildup do not clear debris")
+    if operation["type"] == "apply_mystaria_status" and (key == "buried" or str(operation.get("name","")).strip().casefold() == "buried"):
+        raise schema.ValidationError("Use dedicated environmental Burial application")
     if operation["type"] == "apply_mystaria_status":
         after = add_contact(state, token, track, operation)
         kind = "apply"
