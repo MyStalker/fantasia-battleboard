@@ -98,7 +98,7 @@ BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
 DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
              "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
-             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence"}
+             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence", "read_mystaria_events": "events", "mystaria_handoff": "handoff"}
 DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
 DM_BATCH = {
     **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
@@ -195,6 +195,17 @@ ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "r
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
          "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, attack and maneuver calculations, status tracks and recent events. Use in the DM chat.", {}, read_only=True),
+    tool("read_mystaria_events", "Private ordered committed-revision journal. Use exact expected_revision, exclusive after_revision cursor, "
+         "and follow next_after_revision while has_more. Gaps from old saves, recovery or retention are explicit; no mutation.",
+         {"expected_revision":EDIT_ARGUMENTS["expected_revision"], "after_revision":EDIT_ARGUMENTS["expected_revision"],
+          "limit":{"type":"integer","minimum":1,"maximum":20}}, optional=("limit",), read_only=True),
+    tool("mystaria_handoff", "Preview a private consolidated local handoff at the next player decision, recorded reaction/decision hold or ended encounter. "
+         "Use last confirmed through_revision as after_revision, exact current expected_revision. If coverage is incomplete, no handoff may be confirmed. "
+         "After explicit DM approval retry with preview_only:false, dm_confirmed:true and returned preview_digest. "
+         "Saves and verifies one local handoff adjacent to the encounter; no GitHub campaign or character sheet write.",
+         {"expected_revision":EDIT_ARGUMENTS["expected_revision"],"after_revision":EDIT_ARGUMENTS["expected_revision"],
+          "preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
+         optional=("preview_only","dm_confirmed","preview_digest"), read_only=False),
     tool("execute_mystaria_npc_sequence", "Preview a deterministic in-order Mystaria NPC prefix, then execute only after one explicit DM approval "
          "with exact preview_digest and same request UUID and revision. Each step {actor_token_id,round,operations,advance,reaction_review,"
          "burning_proper_turn?,burning_manual_note?}; use actual supplied dice and reviewed outcomes, no random rolls or unspecified fallbacks. "

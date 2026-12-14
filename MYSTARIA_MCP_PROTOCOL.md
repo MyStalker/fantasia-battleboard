@@ -55,6 +55,12 @@ Stage 7a adds `import_mystaria_character` via `edit_encounter`.
 See [CHARACTER_IMPORT.md](CHARACTER_IMPORT.md). Requires reviewed exact-version
 snapshot, source identity, explicit placement and player classification.
 Creates an independent local token, never modifies a source character sheet.
+Stage 6b adds `read_mystaria_events` and `mystaria_handoff` for the
+bounded committed-revision journal and reviewed local handoff sidecar.
+See [MYSTARIA_EVENT_JOURNAL.md](MYSTARIA_EVENT_JOURNAL.md). This covers retained
+local commits, including compensating undo/redo; it does not claim old,
+expired or recovered-gap coverage, indefinite archival or automatic
+campaign publication.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

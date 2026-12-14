@@ -1,0 +1,115 @@
+"""Private verified local Mystaria handoff; never writes a campaign sheet/repo."""
+import hashlib
+import json
+
+from . import schema
+from .event_journal import encoded_size
+from .rulesets.actions import summary, current_turn
+from .storage import JsonStore, read_session, replace_file, unique_object, reject_constant, SaveConflict
+
+MAX_HANDOFF_BYTES = 2 * 1024 * 1024
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def read_saved(path, encounter):
+    if path.is_symlink():
+        raise schema.ValidationError("Handoff must be a local regular file")
+    if not path.exists():
+        return None
+    try:
+        if path.stat().st_size > MAX_HANDOFF_BYTES * 2:
+            raise ValueError("oversize")
+        saved = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object,
+                           parse_constant=reject_constant)
+        schema.fields(saved, "confirmed handoff", {"version","document","preview_digest"})
+        schema.version(saved["version"], "handoff version", 1)
+        doc = saved["document"]
+        if not isinstance(doc,dict) or doc.get("encounter_id") != encounter or digest(doc) != saved["preview_digest"]:
+            raise ValueError("invalid scope/digest")
+        schema.revision(doc.get("after_revision"), "handoff starting cursor")
+        schema.revision(doc.get("through_revision"), "handoff ending cursor")
+        if doc["after_revision"] > doc["through_revision"] or doc.get("handoff_id") != digest([encounter, doc["after_revision"], doc["through_revision"]]):
+            raise ValueError("invalid cursor/identity")
+        return saved
+    except (ValueError, RecursionError, OSError) as error:
+        raise schema.ValidationError("Existing handoff cannot be verified; review it manually before replacing") from error
+
+
+def build(engine, state, after, previous):
+    active = next((t for t in state["tokens"] if t["id"] == state["combat"]["turn_token_id"]), None)
+    turn = current_turn(state)
+    if state["combat"]["round"] is not None and not (active and active.get("player_character") or turn and turn["hold"]):
+        raise schema.ValidationError("Confirm a handoff at a player decision, recorded decision hold, or ended encounter")
+    events, cursor, gap = [], after, []
+    while True:
+        page = engine.journal_page(state["encounter_id"], state["revision"], cursor, 20)
+        events.extend(page["events"])
+        gap.extend(page["gaps"])
+        cursor = page["next_after_revision"]
+        if encoded_size(events) > MAX_HANDOFF_BYTES:
+            raise schema.ValidationError("Handoff coverage exceeds local size limit; reconcile the paged journal manually")
+        if not page["has_more"]:
+            break
+    if gap:
+        return {"status":"incomplete","encounter_id":state["encounter_id"],"revision":state["revision"],"gaps":gap}
+    doc = {"encounter_id":state["encounter_id"],"ruleset":state["ruleset"],
+           "after_revision":after, "through_revision":state["revision"],
+           "handoff_id":digest([state["encounter_id"],after,state["revision"]]),
+           "previous_handoff_id":previous["document"]["handoff_id"] if previous else None,
+           "combat":state["combat"],"actions":summary(state),"events":events,
+           "tokens":[{field:t[field] for field in ("id","name","x","y","absolute_z_ft","support","footprint","height_ft",
+                                  "initiative","player_character","out_of_combat","hp","conditions","mystaria_resources",
+                                  "mystaria_statuses") if field in t} for t in state["tokens"]]}
+    if encoded_size(doc) > MAX_HANDOFF_BYTES:
+        raise schema.ValidationError("Consolidated handoff exceeds local size limit")
+    return {"status":"preview", "document":doc, "preview_digest":digest(doc)}
+
+
+def submit(engine, save_path, encounter, args):
+    schema.fields(args, "Mystaria handoff", {"expected_revision","after_revision"},
+                  {"preview_only","dm_confirmed","preview_digest"})
+    schema.revision(args["expected_revision"], "expected_revision")
+    schema.revision(args["after_revision"], "after_revision")
+    preview = args.get("preview_only", True)
+    if type(preview) is not bool or type(args.get("dm_confirmed", False)) is not bool:
+        raise schema.ValidationError("Expected boolean preview/approval")
+    if not preview and args.get("dm_confirmed") is not True:
+        raise schema.ValidationError("Explicit DM confirmation is required")
+    path = save_path.with_name(save_path.name+".handoff.json")
+    with engine._lock:
+        state = engine.snapshot()
+        schema.require_capability(state, "mechanical_journal")
+        if state["encounter_id"] != encounter:
+            raise schema.ValidationError("Handoff targets a different encounter")
+        saved = read_saved(path, encounter)
+        if not preview and saved and saved["document"]["through_revision"] == args["expected_revision"] and saved["document"]["after_revision"] == args["after_revision"]:
+            if saved["preview_digest"] != args.get("preview_digest"):
+                raise schema.ValidationError("This handoff is already confirmed with a different digest")
+            return {"status":"confirmed","handoff_id":saved["document"]["handoff_id"],"through_revision":args["expected_revision"]}
+        engine._current_at(args["expected_revision"])
+        if args["after_revision"] > state["revision"]:
+            raise schema.ValidationError("Handoff cursor is ahead of the board")
+        if saved and saved["document"]["through_revision"] != args["after_revision"]:
+            raise schema.ValidationError("Use the last confirmed handoff ending revision as the next starting cursor")
+        if saved and args["after_revision"] == state["revision"]:
+            raise schema.ValidationError("No new committed revisions after the last confirmed handoff")
+        result = build(engine, state, args["after_revision"], saved)
+        if preview or result["status"] != "preview":
+            return result
+        if args.get("preview_digest") != result["preview_digest"]:
+            raise schema.ValidationError("Preview this handoff and confirm its exact digest")
+        # Same lock ordering as the board save. Refuse to persist stale state
+        # if another editor changed the on-disk encounter.
+        with JsonStore(save_path)._exclusive():
+            disk, _ = read_session(save_path)
+            if disk["state"] != state or read_saved(path, encounter) != saved:
+                raise SaveConflict("Encounter or confirmed handoff changed before save")
+            record = {"version":1,"document":result["document"],"preview_digest":result["preview_digest"]}
+            replace_file(path, (json.dumps(record, ensure_ascii=False, allow_nan=False, separators=(",", ":"))+"\n").encode())
+            if read_saved(path, encounter) != record:
+                raise SaveConflict("Could not verify saved handoff")
+        return {"status":"confirmed","handoff_id":result["document"]["handoff_id"],"through_revision":state["revision"]}
