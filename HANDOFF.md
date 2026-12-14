@@ -118,9 +118,15 @@ records survive undo/redo/reload, with explicit recovery and retention gaps.
 The reviewed local handoff chains the last confirmed cursor, persists an
 idempotent verified private sidecar, and never writes a campaign repository.
 173 Python and 46 Node tests pass.
-**Next:** advanced tactical effects and Windows/offline/live tunnel smoke
-and usability polish. Direct current-sheet importer and automated Slate
-campaign publication require the approved target/export contract.
+**Stage 5c temporary battlefield zones implemented:** see [BATTLEFIELD_ZONES.md](BATTLEFIELD_ZONES.md).
+Editable independent effects, volume contact, explicit DM-configured
+obstruction/cover/hazard notes, player geometry, optional elapsed-round
+deadline, and same-revision expiry/undo. Not ordinary supporting terrain.
+176 Python and 47 JavaScript tests pass.
+**Next:** terrain tile paint/fill and remaining advanced sourced tactical
+effects, then Windows/offline/live tunnel smoke and usability polish.
+Direct current-sheet importer and automated Slate campaign publication
+require the approved target/export contract.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

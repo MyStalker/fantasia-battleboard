@@ -61,6 +61,10 @@ See [MYSTARIA_EVENT_JOURNAL.md](MYSTARIA_EVENT_JOURNAL.md). This covers retained
 local commits, including compensating undo/redo; it does not claim old,
 expired or recovered-gap coverage, indefinite archival or automatic
 campaign publication.
+Stage 5c adds `put_mystaria_zone` and `remove_mystaria_zone` through
+edit_encounter; see [BATTLEFIELD_ZONES.md](BATTLEFIELD_ZONES.md). Private
+targeting reports configured zone contacts and the DM-configured deadline
+is processed at the normal turn boundary. No inferred spell mechanics.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

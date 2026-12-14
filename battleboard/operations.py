@@ -70,7 +70,10 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
         raise ValidationError(f"{path}: expected an object")
     kind = operation.get("type")
     from . import character_import
-    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses
+    from .rulesets import actions, direct_attack, maneuvers, movement, named_status, resources, statuses, zones
+    if isinstance(kind, str) and kind in zones.OP_TYPES:
+        zones.apply(state, operation, path)
+        return kind
     if kind == character_import.OP:
         character_import.apply(state, operation, path)
         return kind
@@ -304,6 +307,7 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
                 combat.pop("elapsed_rounds", None)
             state["combat"] = combat
             if rule.ID == "mystaria":
+                zones.expire_configured(state, previous.get("elapsed_rounds", 0))
                 actions.initialize_new_turn(state)
         case _:
             raise ValidationError(f"{path}.type: unknown operation")

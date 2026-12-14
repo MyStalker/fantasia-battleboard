@@ -403,7 +403,7 @@ def validate_ruleset_token(token, path, rule):
 def validate_state(state):
     fields(state, "state", {"schema_version", "encounter_id", "revision", "arena",
                             "assets", "terrain", "tokens", "combat"},
-           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", *HP_CHANGE_FIELDS})
+           {"ruleset", "effects", "movement", "mystaria_movement", "mystaria_resource_log", "mystaria_actions", "mystaria_attack_log", "mystaria_maneuver_log", "mystaria_status_log", "mystaria_turn_effect_log", "mystaria_zones", *HP_CHANGE_FIELDS})
     rule = ruleset_for(state)
     if "mystaria_resource_log" in state:
         require_capability(state, "combatant_resources")
@@ -459,6 +459,10 @@ def validate_state(state):
         if effect["id"] in effect_ids:
             raise ValidationError(f"{path}.id: duplicate effect ID")
         effect_ids.add(effect["id"])
+
+    if "mystaria_zones" in state:
+        from .rulesets.zones import validate as validate_zones
+        validate_zones(state)
 
     token_ids = set()
     for index, token in items(state["tokens"], "tokens", 1_000):

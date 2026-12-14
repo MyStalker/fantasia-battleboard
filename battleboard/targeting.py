@@ -54,7 +54,7 @@ def bounds(region):
 
 def region_contacts(state, start, end):
     contacts = []
-    for region in state["terrain"]:
+    for region, id_field in [(r,"terrain_id") for r in state["terrain"]] + [(z,"zone_id") for z in state.get("mystaria_zones",[])]:
         props = region.get("terrain_properties", {})
         category = props.get("category", "ordinary")
         if not (category in ("smoke", "darkness", "wall", "door", "deep_water", "shallow_water")
@@ -78,7 +78,7 @@ def region_contacts(state, start, end):
             contact = "intersects_volume"
         else:
             continue
-        contacts.append({"terrain_id": region["id"], "category": category, "contact": contact,
+        contacts.append({id_field: region["id"], "category": category, "contact": contact,
                          "blocks_sight": props.get("blocks_sight"), "blocks_effect": props.get("blocks_effect"),
                          "cover": props.get("cover")})
     return contacts

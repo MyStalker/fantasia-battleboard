@@ -65,6 +65,7 @@
         <button id="statuses-tab" type="button" data-panel="statuses" aria-pressed="false" hidden>Statuses</button>
         <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
         <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
+        <button id="zones-tab" type="button" data-panel="zones" aria-pressed="false" hidden>Zones</button>
         <button id="targeting-tab" type="button" data-panel="targeting" aria-pressed="false" hidden>Targeting</button>
         <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
         <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
@@ -441,6 +442,38 @@
             </form>
           </details>
         </div>
+      </section>
+      <section id="zones" class="panel" hidden>
+        <h2>Temporary battlefield zones</h2>
+        <p>Separate from permanent terrain. Move, reshape or remove a magical or physical zone; mechanics apply only when adjudicated or configured.</p>
+        <button id="zone-add" type="button">+ Add zone</button>
+        <label>Selected zone<select id="zone-list"></select></label>
+        <p id="zone-clock"></p>
+        <form id="zone-form" hidden>
+          <label>Name<input name="name" maxlength="160" required></label>
+          <label>Shape<select name="shape"><option value="rectangle">Rectangle</option><option value="circle">Circle</option></select></label>
+          <div class="two">
+            <label>X<input name="x" min="0" type="number" step="any" required></label>
+            <label>Y<input name="y" min="0" type="number" step="any" required></label>
+            <label>Width (grid)<input name="width" min=".001" type="number" step="any" required></label>
+            <label>Height (grid)<input name="height" min=".001" type="number" step="any" required></label>
+            <label>Base elevation (ft)<input name="elevation_ft" type="number" step="any" required></label>
+            <label>Vertical extent (ft)<input name="height_ft" type="number" min=".001" step="any" placeholder="Unknown"></label>
+          </div>
+          <label>Overlay color<input name="color" type="color" value="#ac83ec"></label>
+          <label>Category<select name="category"><option value="ordinary">Visual / other effect</option><option value="smoke">Smoke</option><option value="darkness">Darkness</option><option value="wall">Barrier / wall</option><option value="hazardous_surface">Hazard</option></select></label>
+          <div class="two">
+            <label>Blocks sight<select name="blocks_sight"><option value="">Unknown / adjudicate</option><option value="true">Yes</option><option value="false">No</option></select></label>
+            <label>Blocks effect<select name="blocks_effect"><option value="">Unknown / adjudicate</option><option value="true">Yes</option><option value="false">No</option></select></label>
+          </div>
+          <label>Cover (DM ruling)<input name="cover" maxlength="200"></label>
+          <label>Hazard / effect (DM ruling)<input name="hazard" maxlength="200"></label>
+          <label>Expiry at elapsed round (optional)<input name="expiry" type="number" min="1" step="1" placeholder="DM removes manually"></label>
+          <label class="toggle"><input name="shared" type="checkbox"> Share zone geometry with players</label>
+          <button type="submit">Save / move zone</button>
+          <button id="zone-preview" type="button">Preview current footprint candidates</button>
+          <button id="zone-delete" type="button">Remove zone</button>
+        </form>
       </section>
       <section id="targeting" class="panel" hidden>
         <h2>Mystaria targeting</h2>

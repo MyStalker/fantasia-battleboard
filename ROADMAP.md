@@ -35,7 +35,8 @@ not replace, the existing milestones.
 | 4B follow-on — named status effects | Initial effects implemented | Burning turn-end damage, Freeze and Binding restrictions, with explicit DM boundaries for open rules. |
 | 5a — targeting geometry | Implemented and locally tested | Read-only DM path/volume previews, explicit smoke tiles and Smoke Sense, terrain contact and area candidates; no inferred legal attack or terrain defaults. |
 | 5b — prepared defense triggers | Implemented and locally tested | Prior spent preparation linked to committed attack, persistent reaction hold, PC decision guard and DM-adjudicated result. |
-| 5c — advanced tactical effects | Planned | Persistent zones, legal targeting and cover, water/environment/hazards, other status exceptions; geometry and event-order tests. |
+| 5c — temporary battlefield zones | Implemented and locally tested | Separate movable volumes, configured obstruction/hazard notes, DM-set elapsed-round expiry, stored and shared geometry, target previews. |
+| 5d — advanced tactical effects | Planned | Legal targeting/cover, terrain paint/fill, water/environment/hazards and other status exceptions; sourced geometry and event-order tests. |
 | 6a — deterministic NPC sequence | Implemented and locally tested | Authenticated exact-revision preview/digest; ordered explicit NPC steps, one approved atomic prefix, verified player decision and reaction-hold boundaries, idempotency and rollback. |
 | 6b — private event journal and handoff | Implemented and locally tested | Atomic committed-revision journal, explicit retained coverage/gaps, compensating undo/redo, confirmed local handoff with chained cursor and digest. |
 | 6c — AI integration follow-on | Planned | Conditional/resumable sequence execution, mapped campaign handoff publication, hosted synthetic smoke, long-term archive. |

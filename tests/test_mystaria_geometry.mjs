@@ -37,3 +37,9 @@ test("water bed, surface and a platform above it stay distinct", () => {
   assert.equal(localGround(token(-1), [unknown]), null);
   assert.match(sideTokenText(token(-1, {support: "swimming", name: "Swimmer"}), [unknown], 5), /Local ground unknown/);
 });
+test("temporary zones extend side-view bounds without becoming supporting terrain", () => {
+  const state={arena:{width_squares:18,height_squares:13,feet_per_square:5},terrain:[],tokens:[],
+    mystaria_zones:[{id:"zone",x:1,y:1,width:2,height:2,elevation_ft:50,height_ft:20}]};
+  assert.equal(sideBounds(state).top,75);
+  assert.equal(localGround(token(55),state.terrain),0);
+});
