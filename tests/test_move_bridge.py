@@ -112,6 +112,33 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(state,mystaria.snapshot())
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_traversal_private_bridge_and_editor(self):
+        from test_mystaria_movement import tok, submit
+        from test_mystaria_traversal import region
+        path = self.path.with_name("synthetic-traversal.json")
+        e = EncounterEngine.create(path,new_encounter(20,20,ruleset="mystaria"))
+        state = submit(e,{"type":"add_token","token":tok("hero")},
+                       {"type":"put_terrain","terrain":region("river",category="deep_water",water_depth_ft=10)})
+        key = open_bridge_key(path.with_name("traversal.bridge-key"))
+        server = self.serve(BridgeServer(0,MoveBridge(e),key,path))
+        editor = self.serve(EditorServer(0,e,path))
+        identity = state["encounter_id"]
+        args = {"expected_revision":state["revision"],"movement":{"token_id":"hero","mode":"swim",
+                "path":[{"x":5.5,"y":2.5,"z_ft":-8}],"support":"submerged"}}
+        remote = RemoteBridge(server.server_port,key,identity)
+        result = remote.call("preview_mystaria_targeting",args)["movement"]
+        self.assertEqual("submerged_vertical_extent",result["water_positions"][0]["destination"]["relation"])
+        self.assertIsNone(result["configured_walk_cost_ft"])
+        auth = {"Authorization":"Bearer "+key}
+        dm = {"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        body = {"encounter_id":identity,"arguments":args}
+        self.assertEqual(200,self.call(editor,"POST","/api/targeting",dm,{"encounter_id":identity,**args})[0])
+        self.assertEqual(403,self.call(editor,"POST","/api/targeting",{},{"encounter_id":identity,**args})[0])
+        self.assertIn(self.call(server,"POST","/bridge/dm/targeting",{},body)[0],(401,403))
+        self.assertEqual(409,self.call(server,"POST","/bridge/dm/targeting",auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(state,e.snapshot())
+        self.assertEqual(state,EncounterEngine.open(path).snapshot())
+
     def test_mystaria_npc_sequence_authenticated_review_and_encounter_isolation(self):
         from test_mystaria_npc_sequence import make, step, args_for
         path = self.path.with_name("synthetic-sequence.json")

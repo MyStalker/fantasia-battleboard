@@ -217,17 +217,17 @@ TOOLS += [
          {**EDIT_ARGUMENTS, "steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object"}},
           "preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
          optional=("preview_only","dm_confirmed","preview_digest"), read_only=False),
-    tool("preview_mystaria_targeting", "Private read-only Mystaria path and area geometry, exact revision required. "
+    tool("preview_mystaria_targeting", "Private read-only Mystaria path, movement and area geometry, exact revision required. "
          "Supply path {source_token_id,target_token_id,source_z_ft,target_z_ft,smoke?}. "
          "Smoke is optional DM-confirmed {tiles:[[column,row],...],endpoint_tiles:[[column,row],...],"
          "smoke_sense:boolean,dm_confirmed:true}; include all smoke-filled endpoint tiles. "
          "Area {shape:circle|rectangle|line|cone|polygon,bottom_ft,top_ft,center:[x,y],radius_ft} "
          "or rectangle from:[x,y],to:[x,y], or line/cone/polygon vertices:[[x,y],...] in grid units. "
-         "Returns footprint and height contacts and configured terrain obstruction/cover candidates, not legal targeting. "
+         "Movement {token_id,path:[{x,y,z_ft}],mode:walk|fly|swim|climb|forced|teleport,support?} returns swept footprint/volume, water endpoints, body contacts, configured restrictions and optional planar configured cost; no implied legality. Returns configured sight/effect obstruction evidence, not legal targeting. "
          "No attack, save mutation or player disclosure.",
          {"expected_revision": EDIT_ARGUMENTS["expected_revision"],
-          "path": {"type": "object"}, "area": {"type": "object"}},
-         optional=("path", "area"), read_only=True),
+          "path": {"type": "object"}, "area": {"type": "object"}, "movement": {"type": "object"}},
+         optional=("path", "area", "movement"), read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "
@@ -286,11 +286,11 @@ TOOLS += [
          "set_mystaria_stats {token_id,statistics}; adjust_mystaria_resource {token_id,resource_id,delta,reason}; "
          "record_shimmer_break {token_id,post_mitigation_damage,reason}. All require preview_digest and DM approval; "
          "read existing resource/stat object shapes; null means unknown. No automatic damage routing. "
-         "Mystaria only: set_movement_policy {policy:{distance_method:manual|euclidean,ordinary_action_cost:null|0|1,ruling}}; "
+         "Mystaria only: set_movement_policy {policy:{distance_method:manual|euclidean|layered_euclidean,ordinary_action_cost:null|0|1,ruling}}; "
          "begin_movement_turn {token_id,commitment:ordinary|dash|double_dash,base:{effective_proficiency,override_ft,ruling},other_actions}; "
          "set_movement_other_actions {token_id,other_actions}; spend_movement {token_id,path:[{x,y,z_ft}],mode:walk|fly|swim|climb,"
          "cost_ft,retreat,ruling,support?}; displace_token {token_id,path:[{x,y,z_ft}],mode:forced|teleport,ruling,support?}. "
-         "Path excludes current position. Provide explicit DM-adjudicated path/cost, null cost only under a configured simple Euclidean policy. "
+         "Path excludes current position. Provide explicit DM-adjudicated path/cost, null cost only under an explicit simple or layered Euclidean table ruling; layered costs integrate configured surface factors and decline uncertain geometry. Read movement preview first; supplied cost and ruling remain the manual override. "
          "For every Mystaria movement operation preview the final batch and include preview_digest after approval. "
          "move_token in Mystaria is only a positional correction. "
          "Include type in every operation. An area selects tokens by center in the half-open rectangle "
