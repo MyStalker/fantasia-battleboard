@@ -115,11 +115,7 @@ avoid costs.
 
 ## Remaining scope
 
-Terrain region brush/erase/fill, actual layered swept collision, automated
-traversal and status effects, native zone control/interrupt contests, ordinary
-movement/action and metric canon ruling, damage resolution, and real
-Windows/browser release checks remain. See [combatant resources](COMBATANT_RESOURCES.md)
-and [action economy](ACTION_ECONOMY.md) for later stages.
+Tile brush/erase and rectangular fill are now implemented in [TERRAIN_PAINT.md](TERRAIN_PAINT.md). Actual layered swept collision, automated traversal, all native zone control/interrupt contests, ordinary movement/action and metric canon ruling, and real Windows/browser release checks remain. See [combatant resources](COMBATANT_RESOURCES.md), [action economy](ACTION_ECONOMY.md), [DIRECT_ATTACKS.md](DIRECT_ATTACKS.md) and [NAMED_STATUS_EFFECTS.md](NAMED_STATUS_EFFECTS.md) for subsequent mechanics.
 Neither player export privacy PR #50 nor production deployment is included.
 
 Verification: Linux 102 Python and 36 Node tests pass, original PF regression

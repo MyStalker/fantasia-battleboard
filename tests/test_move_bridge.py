@@ -164,6 +164,83 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(result["applied_revision"],mystaria.snapshot()["revision"])
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_complete_synthetic_mystaria_encounter_with_manual_map_and_handoffs(self):
+        from test_mystaria_actions import op, advance, propose, transition
+        from test_mystaria_direct_attack import inputs
+        from test_mystaria_npc_sequence import step
+        from test_mystaria_terrain_paint import paint
+        from test_mystaria_zones import zone
+        path = self.path.with_name("synthetic-full-combat.json")
+        engine = EncounterEngine.create(path, new_encounter(18,13,ruleset="mystaria"))
+        key = open_bridge_key(path.with_name("full-combat.bridge-key"))
+        server = self.serve(BridgeServer(0,MoveBridge(engine),key,path))
+        editor = self.serve(EditorServer(0,engine,path))
+        identity=engine.snapshot()["encounter_id"]
+        remote=RemoteBridge(server.server_port,key,identity)
+        dm={"Origin":editor.url,"X-Battleboard-Key":editor.session_key}
+        def edit(*operations):
+            args={"expected_revision":engine.snapshot()["revision"],"request_id":str(uuid4()),"operations":list(operations)}
+            p=remote.call("edit_encounter",{**args,"preview_only":True})
+            return remote.call("edit_encounter",{**args,"dm_confirmed":True,**({"preview_digest":p["preview_digest"]} if "preview_digest" in p else {})})
+        def sequence(*steps):
+            args={"expected_revision":engine.snapshot()["revision"],"request_id":str(uuid4()),"steps":list(steps)}
+            p=remote.call("execute_mystaria_npc_sequence",{**args,"preview_only":True})
+            return remote.call("execute_mystaria_npc_sequence",{**args,"dm_confirmed":True,"preview_digest":p["preview_digest"]})
+        def confirm(after):
+            args={"expected_revision":engine.snapshot()["revision"],"after_revision":after}
+            p=remote.call("mystaria_handoff",args)
+            return remote.call("mystaria_handoff",{**args,"preview_only":False,"dm_confirmed":True,"preview_digest":p["preview_digest"]})
+        snapshot={"format":"mystaria-battleboard-character-v1","ruleset":engine.snapshot()["ruleset"],
+                  "character_ref":{"character_id":"synthetic-hero","source":"synthetic-only","revision":"test"},
+                  "name":"Synthetic player","health":{"current":150,"max":150},"qualifying_hero":False,
+                  "personal_mana":{"current":7,"max":14}}
+        edit(op("import_mystaria_character",token_id="target",snapshot=snapshot,
+                placement={"x":4.5,"y":2.5,"z_ft":0,"player_character":True}),
+             op("set_token_properties",token_id="target",properties={"initiative":10}),
+             *({"type":"add_token","token":{"id":ident,"name":ident,"x":x,"y":2.5,"absolute_z_ft":0,
+                "footprint":{"w":1,"h":1},"initiative":score,"player_character":False}}
+                for ident,x,score in (("npc1",2.5,20),("npc2",3.5,15))))
+        # Offline manual editor route: paint and zone, no bridge required for these operations.
+        s=engine.snapshot()
+        command={"encounter_id":identity,"request_id":str(uuid4()),"expected_revision":s["revision"],"operations":[
+            paint(tiles=[[1,1],[2,1]]),op("put_mystaria_zone",zone=zone("smoke",terrain_properties={"category":"smoke"},expires_at_elapsed_round=1))]}
+        self.assertEqual(200,self.call(editor,"POST","/api/commands",dm,command)[0])
+        s=engine.snapshot()
+        path_preview=remote.call("preview_mystaria_targeting",{"expected_revision":s["revision"],"path":{
+            "source_token_id":"npc1","target_token_id":"target","source_z_ft":0,"target_z_ft":0,
+            "smoke":{"tiles":[[3,2]],"endpoint_tiles":[],"smoke_sense":False,"dm_confirmed":True}}})
+        self.assertEqual(-2,path_preview["path"]["smoke"]["attack_modifier"])
+        edit(advance())
+        # Actual table values below are synthetic; smoke was reviewed in the attack inputs.
+        first_steps=[step("npc1"),step("npc2")]
+        first_steps[0]["operations"][-1]["inputs"]["attack_bonus"]=4  # effective supplied Attack after confirmed smoke
+        first=sequence(*first_steps)
+        self.assertEqual("target",first["next_boundary"]["token_id"])
+        self.assertEqual(100,engine.snapshot()["tokens"][0]["hp"]["current"])
+        h1=confirm(0)
+        edit(propose("prepare_defense","guard",actor="target",trigger="Next attack by npc1"),
+             transition("committed","guard","target"),transition("resolved","guard","target"),advance("target",True))
+        self.assertEqual([],engine.snapshot()["mystaria_zones"])
+        self.assertEqual(2,len(engine.snapshot()["terrain"]))
+        pause=step("npc1",round_number=2,advance_turn=False,operations=[
+            propose(ident="strike",actor="npc1"),transition("committed","strike","npc1"),
+            op("trigger_mystaria_prepared_defense",token_id="target",preparation_round=1,preparation_action_id="guard",
+               attacker_token_id="npc1",attack_action_id="strike",reason="Synthetic confirmed trigger and eligibility")])
+        sequence(pause)
+        edit(op("resolve_mystaria_prepared_defense",token_id="target",preparation_round=1,preparation_action_id="guard",
+                outcome="used",player_decision_complete=True,reason="Synthetic player chose eligible defense"))
+        sequence(step("npc1",round_number=2,operations=[op("resolve_mystaria_direct_attack",token_id="npc1",target_token_id="target",
+          action_id="strike",inputs=inputs(armor=40),damage_mode="automatic",reason="Synthetic adjudicated defense")]),
+          step("npc2",round_number=2))
+        self.assertEqual(65,engine.snapshot()["tokens"][0]["hp"]["current"])
+        self.assertEqual(7,engine.snapshot()["tokens"][0]["mystaria_resources"]["personal_mana"]["current"])
+        edit(op("set_combat",combat={"round":None,"turn_token_id":None}))
+        h2=confirm(h1["through_revision"])
+        self.assertGreater(h2["through_revision"],h1["through_revision"])
+        self.assertEqual(engine.snapshot(),EncounterEngine.open(path).snapshot())
+        self.assertTrue(remote.call("read_mystaria_events",{"expected_revision":h2["through_revision"],"after_revision":h1["through_revision"]})["complete"])
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()

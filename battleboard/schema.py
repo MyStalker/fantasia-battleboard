@@ -206,7 +206,7 @@ def validate_token(token, path, arena, assets):
 def validate_terrain(region, path, arena, rule=None):
     mystaria = rule is not None and rule.ID == "mystaria"
     fields(region, path, {"id", "x", "y", "width", "height", "elevation_ft"},
-           {"visibility", "shape", "color", "tactical", "height_ft"} | ({"terrain_properties"} if mystaria else set()))
+           {"visibility", "shape", "color", "tactical", "height_ft"} | ({"terrain_properties", "paint_layer"} if mystaria else set()))
     if region.get("tactical", "normal") not in ("normal", "difficult", "hazard", "wall", "obstacle"):
         raise ValidationError(f"{path}.tactical: unknown terrain type")
     if "height_ft" in region:
@@ -227,6 +227,10 @@ def validate_terrain(region, path, arena, rule=None):
     number(region["y"], f"{path}.y", 0, arena["height_squares"] - region["height"])
     number(region["elevation_ft"], f"{path}.elevation_ft", -MAX_ELEVATION, MAX_ELEVATION)
     visibility(region, path, {"terrain"})
+    if "paint_layer" in region:
+        identifier(region["paint_layer"], f"{path}.paint_layer")
+        if shape != "rectangle" or region["width"] != 1 or region["height"] != 1 or int(region["x"]) != region["x"] or int(region["y"]) != region["y"]:
+            raise ValidationError(f"{path}: painted cells must stay aligned one-tile rectangles")
     if "terrain_properties" in region:
         p = f"{path}.terrain_properties"
         properties = region["terrain_properties"]
@@ -445,12 +449,18 @@ def validate_state(state):
     validate_arena(arena, assets)
 
     terrain_ids = set()
+    paint_slots = set()
     for index, region in items(state["terrain"], "terrain", 1_000):
         path = f"terrain[{index}]"
         validate_terrain(region, path, arena, rule)
         if region["id"] in terrain_ids:
             raise ValidationError(f"{path}.id: duplicate terrain ID")
         terrain_ids.add(region["id"])
+        if "paint_layer" in region:
+            slot = (region["paint_layer"], region["x"], region["y"])
+            if slot in paint_slots:
+                raise ValidationError(f"{path}: duplicate cell on named paint layer")
+            paint_slots.add(slot)
 
     effect_ids = set()
     for index, effect in items(state.get("effects", []), "effects", 1_000):

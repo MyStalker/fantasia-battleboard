@@ -205,6 +205,18 @@
         <div class="section-head"><h2>Terrain</h2><div class="row">
           <button id="add-terrain">+ Add rectangle</button><button id="add-circle">+ Add circle</button>
         </div></div>
+        <details id="terrain-paint-panel" hidden><summary>Tile brush / fill</summary>
+          <p>Paint copies the saved selected terrain's properties into a named tile layer. Erase affects only that layer. Alt-drag pans.</p>
+          <form id="terrain-paint-form">
+            <label>Layer ID<input name="layer" value="ground" maxlength="128" required pattern="[A-Za-z0-9][A-Za-z0-9._-]*"></label>
+            <label>Mode<select name="action"><option value="paint">Paint (selected saved region)</option><option value="erase">Erase named layer</option></select></label>
+            <label>Selection<select name="capture"><option value="stroke">Brush stroke</option><option value="rectangle">Rectangular fill</option></select></label>
+            <button type="submit">Capture on overhead map</button>
+          </form>
+          <p id="terrain-paint-status" aria-live="polite"></p>
+          <button id="terrain-paint-apply" type="button" disabled>Apply selected tiles</button>
+          <button id="terrain-paint-cancel" type="button">Cancel selection</button>
+        </details>
         <label class="sr-only" for="terrain-list">Selected terrain region</label>
         <select id="terrain-list"></select>
         <p id="empty-terrain">Add a region to mark a change in elevation.</p>

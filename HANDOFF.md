@@ -31,8 +31,9 @@ reads return horizontal/3D base distance, signed elevation, footprint gap and
 actual body gap/overlap when heights are known (otherwise unknown). No
 automatic reach or movement cost. Legacy PF uses the same original metrics.
 96 Python and 34 Node tests passed in Linux; Windows/browser smoke pending.
-Terrain still uses editable regions, not a tile brush/flood-fill yet. No automatic
-terrain consequences, breath timer, forced movement, collision or turn budgets.
+At Stage 2a terrain used editable regions only; Stage 5d below adds tile
+brush and rectangular fill. No automatic terrain consequences, breath timer
+or collision were introduced by Stage 2a.
 **Stage 2b movement ledger implemented:** see [MOVEMENT_SYSTEM.md](MOVEMENT_SYSTEM.md).
 Ordinary 30 ft foundation, approved effective-Movement ladder/cap and Dash x2/
 Double Dash x4 with one/two committed actions. Ordinary action cost remains
@@ -123,11 +124,19 @@ Editable independent effects, volume contact, explicit DM-configured
 obstruction/cover/hazard notes, player geometry, optional elapsed-round
 deadline, and same-revision expiry/undo. Not ordinary supporting terrain.
 176 Python and 47 JavaScript tests pass.
-**Next:** terrain tile paint/fill and remaining advanced sourced tactical
-effects, then Windows/offline/live tunnel smoke and usability polish.
+**Stage 5d terrain tile editing implemented:** see [TERRAIN_PAINT.md](TERRAIN_PAINT.md).
+Named terrain layers support overhead brush, rectangular fill and erase
+preview, stable cell identity and exact property inspection. Independent
+regions and other layers survive editing; all changes are revisioned.
+Combined synthetic loopback scenario exercises reviewed character import, manual
+terrain/zone editing, smoke targeting, approved NPC sequences, PC preparation,
+reaction hold, expiry, encounter termination, confirmed handoffs and save/reload.
+180 Python and 49 JavaScript tests pass. No Windows or deployed-tunnel smoke is implied.
+**Next:** remaining advanced sourced tactical effects and Windows/offline/live
+tunnel smoke and usability polish.
 Direct current-sheet importer and automated Slate campaign publication
 require the approved target/export contract.
-Brush/fill and full movement legality remain open; resolve source gaps first.
+Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
 No unapproved formulas or saved sheet migration. Resolve movement measurement,
