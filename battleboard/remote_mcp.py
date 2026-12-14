@@ -98,7 +98,7 @@ BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
 DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
              "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
-             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting"}
+             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting", "execute_mystaria_npc_sequence": "npc-sequence"}
 DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
 DM_BATCH = {
     **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
@@ -195,6 +195,17 @@ ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "r
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
          "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, attack and maneuver calculations, status tracks and recent events. Use in the DM chat.", {}, read_only=True),
+    tool("execute_mystaria_npc_sequence", "Preview a deterministic in-order Mystaria NPC prefix, then execute only after one explicit DM approval "
+         "with exact preview_digest and same request UUID and revision. Each step {actor_token_id,round,operations,advance,reaction_review,"
+         "burning_proper_turn?,burning_manual_note?}; use actual supplied dice and reviewed outcomes, no random rolls or unspecified fallbacks. "
+         "Actor must be explicitly non-player and current. Operations limited to actor's proposed/committed actions, paid movement, "
+         "adjudicated direct attacks/maneuvers, own resource adjustment, and a final new hold or prepared reaction. "
+         "No PC voluntary decisions, arbitrary edits, or crossing a pending hold. A planned pause must be last; "
+         "the first meaningful player decision is a boundary. Atomic validated prefix, no partial unreviewed execution. "
+         "Review all actual triggers and reactions in reaction_review before approving; stop and repreview if new information changes the plan.",
+         {**EDIT_ARGUMENTS, "steps":{"type":"array","minItems":1,"maxItems":8,"items":{"type":"object"}},
+          "preview_only":BOOLEAN,"dm_confirmed":DM_APPROVAL,"preview_digest":{"type":"string"}},
+         optional=("preview_only","dm_confirmed","preview_digest"), read_only=False),
     tool("preview_mystaria_targeting", "Private read-only Mystaria path and area geometry, exact revision required. "
          "Supply path {source_token_id,target_token_id,source_z_ft,target_z_ft,smoke?}. "
          "Smoke is optional DM-confirmed {tiles:[[column,row],...],endpoint_tiles:[[column,row],...],"

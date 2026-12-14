@@ -102,8 +102,14 @@ Previously declared and spent preparation can hold the exact committed attack
 before its result. Record actual trigger eligibility, explicit player reaction
 decision and adjudicated outcome; no automatic shield, magic or costs.
 158 Python and 46 JavaScript tests pass.
-**Next:** guarded DM-reviewed NPC sequences; advanced zone, terrain and special
-trigger automation remains manual pending approved policies.
+**Stage 6a deterministic NPC sequence implemented:** see [MYSTARIA_NPC_SEQUENCE.md](MYSTARIA_NPC_SEQUENCE.md).
+One revisioned preview and approval for a bounded prefix of explicit NPC
+operations, stopping before player decisions and unresolved reactions. One
+atomic commit, deterministic supplied outcomes; no undisclosed rerolls,
+fallbacks, automated PC choices or arbitrary map edits. 163 Python and 46 Node tests pass.
+**Next:** reviewed character-record import and further sequence/event handoff
+work. Advanced zone, terrain and special trigger automation remains manual
+pending approved policies.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

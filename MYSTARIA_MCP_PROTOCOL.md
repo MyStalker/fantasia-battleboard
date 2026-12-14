@@ -45,6 +45,12 @@ Stage 5b adds `trigger_mystaria_prepared_defense` and
 `resolve_mystaria_prepared_defense` in edit_encounter, with linked holds,
 player decision confirmation, and private before/after reaction receipts.
 See [PREPARED_DEFENSES.md](PREPARED_DEFENSES.md).
+Stage 6a adds `execute_mystaria_npc_sequence` for deterministic approved NPC
+prefixes; see [MYSTARIA_NPC_SEQUENCE.md](MYSTARIA_NPC_SEQUENCE.md). This initial
+slice deliberately uses a single atomic batch rather than the proposed future
+resumable conditional execution below. Exact revision, request ID, digest,
+in-order explicitly non-player actors and planned pause boundaries are checked.
+No automated dice, arbitrary fallback or player resource decisions.
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

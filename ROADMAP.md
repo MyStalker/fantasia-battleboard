@@ -36,7 +36,8 @@ not replace, the existing milestones.
 | 5a — targeting geometry | Implemented and locally tested | Read-only DM path/volume previews, explicit smoke tiles and Smoke Sense, terrain contact and area candidates; no inferred legal attack or terrain defaults. |
 | 5b — prepared defense triggers | Implemented and locally tested | Prior spent preparation linked to committed attack, persistent reaction hold, PC decision guard and DM-adjudicated result. |
 | 5c — advanced tactical effects | Planned | Persistent zones, legal targeting and cover, water/environment/hazards, other status exceptions; geometry and event-order tests. |
-| 6 — AI integration | Planned | Ruleset-aware MCP reads/preview/sequence, revision and idempotency, PC agency stops, durable event cursor and handoff; campaign isolation and hosted synthetic smoke. |
+| 6a — deterministic NPC sequence | Implemented and locally tested | Authenticated exact-revision preview/digest; ordered explicit NPC steps, one approved atomic prefix, verified player decision and reaction-hold boundaries, idempotency and rollback. |
+| 6b — AI integration follow-on | Planned | Conditional/resumable sequence execution, durable consolidated event cursor and campaign handoff, hosted synthetic smoke. |
 | 7 — character integration and polish | Planned | Reviewed import, redesigned collapsible interface, Windows offline runs, full synthetic Mystaria and PF encounters, performance and release/rollback check. |
 
 Every phase must deliver usable manual operation, independently testable changes,

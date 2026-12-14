@@ -12,7 +12,8 @@ from ..initiative import initiative_order
 OP_TYPES = frozenset({"begin_mystaria_action_turn", "propose_mystaria_action",
                       "transition_mystaria_action", "set_mystaria_turn_hold",
                       "advance_mystaria_turn", "record_mystaria_initiative",
-                      "trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense"})
+                      "trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense",
+                      "assert_mystaria_npc_step", "assert_mystaria_npc_boundary"})
 ATTACKS = {"quick_attack": 1, "full_attack": 2}
 KINDS = (*ATTACKS, "prepare_defense", "item", "other")
 STATES = ("proposed", "committed", "interrupted", "resolved", "cancelled")
@@ -257,7 +258,7 @@ def validate_ledger(state):
             schema.identifier(e["token_id"], path)
         if e["action_id"] is not None:
             schema.identifier(e["action_id"], path)
-        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance", "reaction_open", "reaction_close"):
+        if e["kind"] not in (*STATES, "begin", "hold", "clear_hold", "close", "initiative", "advance", "reaction_open", "reaction_close", "npc_step"):
             raise schema.ValidationError("Unknown action event")
         schema.text(e["reason"], path, 500)
         if "initiative" in e:
@@ -394,6 +395,28 @@ def apply(state, operation, path, *, preview=False, before_boundary=None):
     kind = operation["type"]
     ledger = state.setdefault("mystaria_actions", new_ledger())
     common = {"type", "dm_confirmed"}
+    if kind in ("assert_mystaria_npc_step", "assert_mystaria_npc_boundary"):
+        schema.require_capability(state, "npc_sequences")
+        schema.fields(operation, path, common | {"token_id", "round"} |
+                      ({"reason"} if kind == "assert_mystaria_npc_step" else {"advanced"}))
+        actor = require_record(state["tokens"], operation["token_id"], "NPC actor", path)
+        schema.integer(operation["round"], "planned round", 1, schema.MAX_REVISION)
+        actual = (state["combat"]["round"], state["combat"]["turn_token_id"])
+        intended = (operation["round"], actor["id"])
+        if kind == "assert_mystaria_npc_boundary":
+            if type(operation["advanced"]) is not bool or (actual != intended) != operation["advanced"]:
+                raise schema.ValidationError("NPC sequence did not reach its approved boundary; review the unresolved turn separately")
+            return
+        if (actual != intended or actor.get("player_character") is not False
+                or actor.get("kind") == "object" or actor.get("out_of_combat")
+                or actor["id"] not in {t["id"] for t in initiative_order(state)}):
+            raise schema.ValidationError("NPC step must match the current explicitly non-player actor and round")
+        turn = current_turn(state)
+        if not enabled(state) or not turn or turn["closed"] or turn["hold"] is not None:
+            raise schema.ValidationError("NPC sequence requires an initialized open turn without a decision/reaction hold")
+        schema.text(operation["reason"], "DM reaction and boundary review", 500)
+        record(state, "npc_step", operation["reason"])
+        return
     if kind in ("trigger_mystaria_prepared_defense", "resolve_mystaria_prepared_defense"):
         schema.require_capability(state, "prepared_defenses")
         return prepared_reaction(state, operation, path)
