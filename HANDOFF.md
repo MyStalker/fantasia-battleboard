@@ -93,7 +93,11 @@ Burning ticks atomically on proper turn end with a reviewed cadence and
 Health/Shimmer routing. Freeze and Binding profiles enforce their approved
 movement and incapacitation limits; the DM supplies contextual counters and
 actual limb, equipment and ability eligibility. 150 Python and 45 Node tests pass.
-**Next:** tactical targeting and prepared defense.
+**Stage 5a target geometry implemented:** see [TACTICAL_TARGETING.md](TACTICAL_TARGETING.md).
+Private revision-bound path and area candidates, geometry and configured terrain
+contacts, DM-confirmed smoke tiles and Smoke Sense. No invented targeting or cover
+rules. Browser overlay is preview-only. 155 Python and 45 Node tests pass. Live tunnel/Windows visuals still pending.
+**Next:** prepared defense triggers and interrupt recording.
 Brush/fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

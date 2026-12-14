@@ -86,6 +86,32 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(200, code, result)
         self.assertEqual(1, len(result["result"]["rolls"]))
 
+    def test_mystaria_targeting_private_read_is_scoped_and_revisioned(self):
+        path = self.path.with_name("synthetic-targeting.json")
+        mystaria = EncounterEngine.create(path, new_encounter(18, 13, ruleset="mystaria"))
+        key = open_bridge_key(path.with_name("targeting.bridge-key"))
+        server = self.serve(BridgeServer(0, MoveBridge(mystaria), key, path))
+        editor = self.serve(EditorServer(0, mystaria, path))
+        state = mystaria.snapshot()
+        auth = {"Authorization": "Bearer " + key}
+        dm = {"Origin": editor.url, "X-Battleboard-Key": editor.session_key}
+        identity = state["encounter_id"]
+        arguments = {"expected_revision":0,"area":{"shape":"circle","center":[3,3],
+                     "radius_ft":10,"bottom_ft":0,"top_ft":10}}
+        body = {"encounter_id":identity,"arguments":arguments}
+        route = "/bridge/dm/targeting"
+        remote = RemoteBridge(server.server_port, key, identity)
+        result = remote.call("preview_mystaria_targeting",arguments)
+        self.assertEqual([],result["area"]["candidates"])
+        self.assertEqual(200,self.call(editor,"POST","/api/targeting",dm,{"encounter_id":identity,**arguments})[0])
+        self.assertEqual(403,self.call(editor,"POST","/api/targeting",{},{"encounter_id":identity,**arguments})[0])
+        self.assertIn(self.call(server,"POST",route,{},body)[0],(401,403))
+        self.assertEqual(409,self.call(server,"POST",route,auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(409,self.call(server,"POST",route,auth,{**body,"arguments":{**arguments,"expected_revision":1}})[0])
+        self.assertEqual(422,self.call(self.client,"POST",route,self.auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(state,mystaria.snapshot())
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()
@@ -269,7 +295,7 @@ class MoveBridgeTests(unittest.TestCase):
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
                           "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
                           "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
-                          "recover_encounter_png", "fetch_player_png"},
+                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])

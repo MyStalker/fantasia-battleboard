@@ -98,7 +98,7 @@ BOOLEAN = {"type": "boolean"}
 DICE_ROUTES = {"roll_dice": "/bridge/dice", "resolve_attack": "/bridge/dice/attack"}
 DM_ROUTES = {"read_dm_state": "state", "edit_encounter": "edit", "run_combat_turn": "turn",
              "undo_encounter": "undo", "redo_encounter": "redo", "read_roll_log": "roll-log",
-             "recover_encounter_png": "recover"}
+             "recover_encounter_png": "recover", "preview_mystaria_targeting": "targeting"}
 DM_APPROVAL = {"type": "boolean", "description": "True only after explicit DM approval of the proposed change."}
 DM_BATCH = {
     **EDIT_ARGUMENTS, "dm_confirmed": DM_APPROVAL,
@@ -195,6 +195,17 @@ ATTACK_SCHEMA = next(item["inputSchema"] for item in TOOLS if item["name"] == "r
 TOOLS += [
     tool("read_dm_state", "Read the private editor state, including current HP, AC, initiative, effects, "
          "terrain, artwork IDs, and encounter revision. Mystaria includes native resource records, manual statistics, action ledger, attack and maneuver calculations, status tracks and recent events. Use in the DM chat.", {}, read_only=True),
+    tool("preview_mystaria_targeting", "Private read-only Mystaria path and area geometry, exact revision required. "
+         "Supply path {source_token_id,target_token_id,source_z_ft,target_z_ft,smoke?}. "
+         "Smoke is optional DM-confirmed {tiles:[[column,row],...],endpoint_tiles:[[column,row],...],"
+         "smoke_sense:boolean,dm_confirmed:true}; include all smoke-filled endpoint tiles. "
+         "Area {shape:circle|rectangle|line|cone|polygon,bottom_ft,top_ft,center:[x,y],radius_ft} "
+         "or rectangle from:[x,y],to:[x,y], or line/cone/polygon vertices:[[x,y],...] in grid units. "
+         "Returns footprint and height contacts and configured terrain obstruction/cover candidates, not legal targeting. "
+         "No attack, save mutation or player disclosure.",
+         {"expected_revision": EDIT_ARGUMENTS["expected_revision"],
+          "path": {"type": "object"}, "area": {"type": "object"}},
+         optional=("path", "area"), read_only=True),
     tool("edit_encounter", "Preview or apply an undoable batch of DM editor commands after approval. "
          "Operations: add_token {token}; remove_token {token_id}; move_token {token_id,position:{x,y,z_ft}}; "
          "set_token_properties {token_id,properties} (name, hp:{current,max}, ac, conditions, initiative, "

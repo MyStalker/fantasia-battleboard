@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
-from . import dm_commands, schema
+from . import dm_commands, schema, targeting
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -210,7 +210,7 @@ class BridgeHandler(LocalHandler):
     def post(self, url):
         self.authorize()
         if url.path in ("/bridge/dm/state", "/bridge/dm/edit", "/bridge/dm/turn",
-                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover"):
+                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover", "/bridge/dm/targeting"):
             if self.server.save_path is None:
                 raise RequestError(503, "The DM command service is unavailable")
             body = self.read_json()
@@ -225,6 +225,8 @@ class BridgeHandler(LocalHandler):
             if action in ("edit", "turn"):
                 result = dm_commands.submit(engine, self.server.save_path, encounter, args, turn=action == "turn",
                                             artwork=self.server.bridge.artwork)
+            elif action == "targeting":
+                result = targeting.preview(state, args)
             elif action == "recover":
                 fields(args, "PNG recovery", {"filename", "request_id"}, {"preview_only", "dm_confirmed", "preview_digest"})
                 encounter_id(args["request_id"], "request_id")
@@ -416,6 +418,13 @@ class EditorHandler(LocalHandler):
         if url.path in ("/api/presets/list", "/api/presets/save", "/api/presets/load"):
             result = self.server.presets.dispatch(url.path.rsplit("/", 1)[1], engine, self.artwork, self.read_json())
             self.send_json(200, result)
+            return
+        elif url.path == "/api/targeting":
+            body = self.read_json()
+            state = engine.snapshot()
+            if not isinstance(body, dict) or body.pop("encounter_id", None) != state["encounter_id"]:
+                raise RequestError(409, "The editor is serving a different encounter")
+            self.send_json(200, targeting.preview(state, body))
             return
         elif url.path == "/api/hypothetical":
             self.send_json(200, hypothetical_request(engine, self.read_json()))
