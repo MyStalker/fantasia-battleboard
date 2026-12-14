@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
-from . import dm_commands, schema, targeting
+from . import dm_commands, schema, targeting, npc_sequence
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -210,7 +210,7 @@ class BridgeHandler(LocalHandler):
     def post(self, url):
         self.authorize()
         if url.path in ("/bridge/dm/state", "/bridge/dm/edit", "/bridge/dm/turn",
-                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover", "/bridge/dm/targeting"):
+                        "/bridge/dm/undo", "/bridge/dm/redo", "/bridge/dm/roll-log", "/bridge/dm/recover", "/bridge/dm/targeting", "/bridge/dm/npc-sequence"):
             if self.server.save_path is None:
                 raise RequestError(503, "The DM command service is unavailable")
             body = self.read_json()
@@ -225,6 +225,8 @@ class BridgeHandler(LocalHandler):
             if action in ("edit", "turn"):
                 result = dm_commands.submit(engine, self.server.save_path, encounter, args, turn=action == "turn",
                                             artwork=self.server.bridge.artwork)
+            elif action == "npc-sequence":
+                result = npc_sequence.submit(engine, self.server.save_path, encounter, args)
             elif action == "targeting":
                 result = targeting.preview(state, args)
             elif action == "recover":

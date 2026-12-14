@@ -112,6 +112,31 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(state,mystaria.snapshot())
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_mystaria_npc_sequence_authenticated_review_and_encounter_isolation(self):
+        from test_mystaria_npc_sequence import make, step, args_for
+        path = self.path.with_name("synthetic-sequence.json")
+        mystaria = make(path)
+        key = open_bridge_key(path.with_name("sequence.bridge-key"))
+        server = self.serve(BridgeServer(0, MoveBridge(mystaria), key, path))
+        state = mystaria.snapshot()
+        identity = state["encounter_id"]
+        auth = {"Authorization": "Bearer " + key}
+        route = "/bridge/dm/npc-sequence"
+        args = args_for(mystaria,[step("npc1"),step("npc2")])
+        body = {"encounter_id":identity,"arguments":{**args,"preview_only":True}}
+        self.assertIn(self.call(server,"POST",route,{},body)[0],(401,403))
+        self.assertEqual(409,self.call(server,"POST",route,auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(422,self.call(self.client,"POST",route,self.auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        remote = RemoteBridge(server.server_port,key,identity)
+        preview = remote.call("execute_mystaria_npc_sequence",{**args,"preview_only":True})
+        self.assertEqual(state,mystaria.snapshot())
+        approved = {**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]}
+        result = remote.call("execute_mystaria_npc_sequence",approved)
+        self.assertEqual("target",result["next_boundary"]["token_id"])
+        self.assertEqual(result["applied_revision"],remote.call("execute_mystaria_npc_sequence",approved)["applied_revision"])
+        self.assertEqual(100,mystaria.snapshot()["tokens"][2]["hp"]["current"])
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def serve(self, server):
         thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .02})
         thread.start()
@@ -295,7 +320,7 @@ class MoveBridgeTests(unittest.TestCase):
                           "list_saved_presets", "export_saved_preset", "import_saved_preset", "preview_burst",
                           "clear_hypothetical", "roll_dice", "resolve_attack", "read_dm_state", "edit_encounter",
                           "run_combat_turn", "undo_encounter", "redo_encounter", "read_roll_log", "player_preview",
-                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting"},
+                          "recover_encounter_png", "fetch_player_png", "preview_mystaria_targeting", "execute_mystaria_npc_sequence"},
                          {tool["name"] for tool in results[2]["result"]["tools"]})
         read = results[3]["result"]["structuredContent"]
         self.assertEqual(0, read["revision"])
