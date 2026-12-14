@@ -41,6 +41,10 @@ See [NAMED_STATUS_EFFECTS.md](NAMED_STATUS_EFFECTS.md).
 Stage 5a adds `preview_mystaria_targeting`, a private read-only tool requiring
 the exact current revision. See [TACTICAL_TARGETING.md](TACTICAL_TARGETING.md)
 for path and area arguments, geometry results and confirmed smoke modifiers.
+Stage 5b adds `trigger_mystaria_prepared_defense` and
+`resolve_mystaria_prepared_defense` in edit_encounter, with linked holds,
+player decision confirmation, and private before/after reaction receipts.
+See [PREPARED_DEFENSES.md](PREPARED_DEFENSES.md).
 MCP source `battleboard/remote_mcp.py` and `dm_commands.py`; live Mystaria Local
 Test advertised `portia_*` and `slate_*` tools, including board/DM reads,
 range, preview, resolve_attack and run_combat_turn (PF-shaped today). Only

@@ -22,13 +22,38 @@ export function commitmentPreview(kind,full,minimum=false) {
   return {cost:quick?1:2,attackModifier:quick?-2:0,channelCap:cap,channelFraction:quick ? 0.5 : 1};
 }
 
+export function preparedReactions(state) {
+  const active=activeActionTurn(state);
+  const attack=active?.actions.find(a=>isOffense(a)&&a.status==="committed");
+  const all=(state?.mystaria_actions?.turns??[]).flatMap(t=>t.actions
+    .filter(a=>a.kind==="prepare_defense"&&a.status==="resolved"&&a.spent)
+    .map(a=>({turn:t,action:a,token:state.tokens.find(token=>token.id===t.token_id)})));
+  return {attack,pending:all.find(r=>r.action.reaction?.status==="pending"),
+    candidates:attack&&!active.hold?all.filter(r=>r.token&&r.token.kind!=="object"&&!r.token.out_of_combat&&
+      r.turn.closed&&r.turn.token_id!==active.token_id&&r.turn.round<=active.round&&!r.action.reaction):[]};
+}
+
 const el=id=>document.getElementById(id);
 const value=e=>e.value===""?null:e.valueAsNumber;
 const transitionButtons={proposed:["committed","cancelled"],committed:["resolved","interrupted","cancelled"],interrupted:["committed","resolved","cancelled"]};
 
 export function createActionsPanel({change,markDraft}) {
   const begin=el("actions-begin-form"), proposal=el("actions-propose-form"), hold=el("actions-hold-form");
-  let state, actor;
+  const trigger=el("prepared-trigger-form"), resolve=el("prepared-resolve-form");
+  let state, actor, reactions;
+  function reactionFields(record) {
+    return {token_id:record.turn.token_id,preparation_round:record.turn.round,preparation_action_id:record.action.id};
+  }
+  trigger.onsubmit=e=>{e.preventDefault();const r=reactions.candidates[Number(trigger.elements.preparation.value)];
+    if(!r||!reactions.attack)return;
+    change([{type:"trigger_mystaria_prepared_defense",dm_confirmed:true,...reactionFields(r),
+      attacker_token_id:actor.id,attack_action_id:reactions.attack.id,reason:trigger.elements.reason.value.trim()}],
+      "Prepared defense · attack paused",state.revision);};
+  resolve.onsubmit=e=>{e.preventDefault();const r=reactions.pending;if(!r)return;
+    change([{type:"resolve_mystaria_prepared_defense",dm_confirmed:true,...reactionFields(r),
+      outcome:resolve.elements.outcome.value,player_decision_complete:resolve.elements.player_complete.checked,
+      reason:resolve.elements.reason.value.trim()}],"Prepared defense adjudicated · attack released",state.revision);};
+  for(const f of [trigger,resolve])f.addEventListener("input",markDraft);
   function send(type,fields,msg) {
     if(!actor)return;
     return change([{type,token_id:actor.id,dm_confirmed:true,...fields}],msg,state.revision);
@@ -60,6 +85,18 @@ export function createActionsPanel({change,markDraft}) {
   el("action-transition-note").addEventListener("input",markDraft);
   return function render(s){
     state=s;actor=s.tokens.find(t=>t.id===s.combat.turn_token_id);
+    reactions=preparedReactions(s);
+    trigger.hidden=!reactions.candidates.length||!!reactions.pending;
+    trigger.elements.preparation.replaceChildren(...reactions.candidates.map((r,i)=>new Option(
+      `${r.token.name} · round ${r.turn.round} · ${r.action.description} · trigger: ${r.action.trigger}`,i)));
+    trigger.elements.reason.value="";
+    resolve.hidden=!reactions.pending;
+    resolve.elements.reason.value="";
+    resolve.elements.player_complete.checked=false;
+    resolve.elements.player_complete.required=!!reactions.pending?.token?.player_character;
+    el("prepared-pending").textContent=reactions.pending?
+      `${reactions.pending.token?.name??reactions.pending.turn.token_id}: ${reactions.pending.action.description} · ${reactions.pending.action.reaction.trigger_reason}`:
+      (!reactions.candidates.length?"No unadjudicated preparation listed for this committed attack.":"Select only a currently eligible trigger.");
     const t=activeActionTurn(s), b=actionBudget(s), m=activeMovement(s);
     el("actions-active").textContent=actor?`Round ${s.combat.round} · ${actor.name}`:"Start combat using Initiative, or select the active initiative entry.";
     el("actions-budget").textContent=b?`${b.remaining} / 2 actions remaining · ${b.movement} movement · ${b.nonmovement} other · offensive commitment ${b.offensive?"spent":"available"}${b.closed?" · Closed":""}`:
@@ -78,7 +115,7 @@ export function createActionsPanel({change,markDraft}) {
     hold.hidden=!t||b.closed||!!t.hold;
     hold.elements.hold.value="";
     el("actions-hold-status").textContent=t?.hold?`Paused: ${t.hold}`:b?.blocked?"Finish the unresolved action before advancing.":"";
-    el("actions-clear-hold").hidden=!t?.hold;
+    el("actions-clear-hold").hidden=!t?.hold||!!reactions.pending;
     el("action-transition-note").value="";
     const list=el("action-records");list.replaceChildren();
     for(const a of t?.actions??[]){
@@ -90,7 +127,7 @@ export function createActionsPanel({change,markDraft}) {
       if(!t.closed)for(const status of transitionButtons[a.status]??[]){
         const btn=document.createElement("button");btn.type="button";
         btn.textContent={committed:a.spent?"Resume":"Commit",resolved:"Resolve (manual)",interrupted:"Interrupt",cancelled:"Cancel"}[status];
-        btn.disabled=status==="committed"&&(!awake||!!t.hold);
+        btn.disabled=!!reactions.pending||status==="committed"&&(!awake||!!t.hold);
         btn.onclick=()=>send("transition_mystaria_action",{action_id:a.id,status,reason:el("action-transition-note").value.trim()||`DM marked ${status}`},`Action ${status}`);
         row.append(btn);
       }

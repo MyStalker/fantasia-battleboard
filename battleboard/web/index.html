@@ -372,6 +372,21 @@
         </form>
         <p id="actions-hold-status"></p>
         <button id="actions-clear-hold" type="button" hidden>DM confirms decision complete · clear hold</button>
+        <details open><summary>Prepared defense reactions</summary>
+          <p>Before the attack result, confirm the previously declared trigger and actual equipment, coverage, mana and position. The defense outcome is adjudicated at the table.</p>
+          <form id="prepared-trigger-form" hidden>
+            <label>Earlier prepared defense<select name="preparation" required></select></label>
+            <label>Actual trigger and eligibility<input name="reason" maxlength="500" required></label>
+            <button type="submit">Pause attack for prepared defense</button>
+          </form>
+          <p id="prepared-pending"></p>
+          <form id="prepared-resolve-form" hidden>
+            <label>Outcome<select name="outcome"><option value="used">Used</option><option value="not_used">Not used · DM adjudicated</option></select></label>
+            <label>Actual effect / reason<input name="reason" maxlength="500" required></label>
+            <label class="toggle"><input name="player_complete" type="checkbox"> Player's actual reaction decision received (if PC)</label>
+            <button type="submit">Record outcome and release attack</button>
+          </form>
+        </details>
         <p id="action-latest-event"></p>
       </section>
       <section id="combatant" class="panel" hidden>

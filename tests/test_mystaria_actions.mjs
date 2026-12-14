@@ -22,3 +22,21 @@ test("shared budget, pending/closed flags and legacy empty turns",()=>{
   t.actions[0].status="cancelled";t.closed=true;
   assert.deepEqual(actionBudget(state),{remaining:0,nonmovement:1,movement:1,offensive:true,blocked:false,closed:true});
 });
+
+test("prepared reactions identify earlier spent preparations and the exact held attack",async()=>{
+  const {preparedReactions}=await import("../battleboard/web/actions.js");
+  const prep={id:"guard",kind:"prepare_defense",status:"resolved",spent:true};
+  const attack={id:"strike",kind:"quick_attack",status:"committed",spent:true};
+  const turn={round:2,token_id:"npc",hold:null,actions:[attack],closed:false};
+  const state={combat:{round:2,turn_token_id:"npc"},tokens:[{id:"npc"},{id:"hero",player_character:true}],
+    mystaria_actions:{turns:[{round:1,token_id:"hero",closed:true,actions:[prep]},turn]}};
+  const ready=preparedReactions(state);
+  assert.equal(ready.attack.id,"strike");
+  assert.equal(ready.candidates[0].token.id,"hero");
+  prep.reaction={status:"pending"};turn.hold="Prepared defense reaction pending";
+  assert.equal(preparedReactions(state).candidates.length,0);
+  assert.equal(preparedReactions(state).pending.action.id,"guard");
+  prep.reaction.status="resolved";turn.hold=null;
+  assert.equal(preparedReactions(state).pending,undefined);
+  assert.equal(preparedReactions(state).candidates.length,0);
+});
