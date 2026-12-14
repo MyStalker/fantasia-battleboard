@@ -113,6 +113,10 @@ def review(state, proposed):
     old_ex={t["id"]:d for t in state["tokens"] if (d:=exception_summary(t)) is not None}
     new_ex={t["id"]:d for t in proposed["tokens"] if (d:=exception_summary(t)) is not None}
     if old_ex!=new_ex:changes["status_exceptions"]=[{"token_id":k,"before":old_ex.get(k),"after":new_ex.get(k)} for k in dict.fromkeys([*old_ex,*new_ex]) if old_ex.get(k)!=new_ex.get(k)]
+    if state.get("mystaria_npc_plan") != proposed.get("mystaria_npc_plan"):
+        from .npc_plan import checkpoint_summary
+        changes["npc_plan"] = {"before": checkpoint_summary(state.get("mystaria_npc_plan")),
+                               "after": checkpoint_summary(proposed.get("mystaria_npc_plan"))}
     return changes
 
 

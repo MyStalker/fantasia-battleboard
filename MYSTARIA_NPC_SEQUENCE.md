@@ -64,7 +64,8 @@ and duplicate receipt retrieval does not re-return the full earlier diff.
 Reread private state and the original event logs. No retry rerolls or double
 damage. Do not run a new UUID merely because an original request timed out.
 
-This is deliberately not the final conditional executor: a new unexpected
+This original fixed-prefix tool is not the conditional executor; see
+[Stage 6c conditional/resumable plans](RESUMABLE_NPC_PLANS.md) for that separate tool. For this original endpoint, a new unexpected
 reaction or invalidated target discovered during preview requires a revised
 prefix. There is no live pause/resume through a stochastic branch, unified
 unbounded mechanical event cursor or automated campaign handoff yet. Do not

@@ -46,9 +46,8 @@ Stage 5b adds `trigger_mystaria_prepared_defense` and
 player decision confirmation, and private before/after reaction receipts.
 See [PREPARED_DEFENSES.md](PREPARED_DEFENSES.md).
 Stage 6a adds `execute_mystaria_npc_sequence` for deterministic approved NPC
-prefixes; see [MYSTARIA_NPC_SEQUENCE.md](MYSTARIA_NPC_SEQUENCE.md). This initial
-slice deliberately uses a single atomic batch rather than the proposed future
-resumable conditional execution below. Exact revision, request ID, digest,
+prefixes; see [MYSTARIA_NPC_SEQUENCE.md](MYSTARIA_NPC_SEQUENCE.md). The original
+fixed prefix remains available unchanged alongside Stage 6c below. Exact revision, request ID, digest,
 in-order explicitly non-player actors and planned pause boundaries are checked.
 No automated dice, arbitrary fallback or player resource decisions.
 Stage 7a adds `import_mystaria_character` via `edit_encounter`.
@@ -61,6 +60,17 @@ See [MYSTARIA_EVENT_JOURNAL.md](MYSTARIA_EVENT_JOURNAL.md). This covers retained
 local commits, including compensating undo/redo; it does not claim old,
 expired or recovered-gap coverage, indefinite archival or automatic
 campaign publication.
+Stage 6c adds `execute_mystaria_npc_plan` for an explicit conditional plan,
+first-match predicates and an encounter-local saved cursor. See
+[RESUMABLE_NPC_PLANS.md](RESUMABLE_NPC_PLANS.md). The selected valid prefix
+and checkpoint are one revision/undo unit. Missing evidence, invalid step,
+hold, PC decision or bounded operation limit stops execution; no implicit
+fallback. Preview/digest and explicit approval cover the precise plan
+and selected prefix. After a meaningful pause, resume by stored plan ID
+with exact current revision and new reviewed request. Supplied actual dice
+only; the existing private journal and verified local handoff consume the
+same committed results. Hosted deployment and campaign publication remain
+Stage 6d.
 Stage 5c adds `put_mystaria_zone` and `remove_mystaria_zone` through
 edit_encounter; see [BATTLEFIELD_ZONES.md](BATTLEFIELD_ZONES.md). Private
 targeting reports configured zone contacts and the DM-configured deadline
@@ -94,7 +104,7 @@ affected IDs, unresolved rulings and current revision. Player PNG through strict
 sanitized projection only. Legacy PF-shaped attack must refuse Mystaria states.
 Manual DM outcomes accepted through explicitly typed, revisioned commands.
 
-Proposed sequence envelope: preview request with encounter/campaign/ruleset,
+Longer-term sequence envelope (beyond implemented Stage 6c): preview request with encounter/campaign/ruleset,
 base revision, bounded ordered NPC plan (actor IDs, actions, intended targets,
 movement path/commitment, allowed branches and stopping predicates), plus
 no-RNG checks. Return plan ID/content digest, preview findings and unresolved
