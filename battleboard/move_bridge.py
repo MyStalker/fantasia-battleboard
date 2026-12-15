@@ -101,12 +101,11 @@ class MoveBridge:
         cached = self._receipts.get(request_id)
         if cached is not None:
             return cached
-        for entry in reversed(self.engine.request_history()):
-            if (entry.get("request_id") == f"bridge-{request_id}"
-                    or request_id in entry.get("bridge_request_ids", ())):
-                return entry.get("bridge_digest"), {
-                    "request_id": request_id, "status": "applied", "applied_revision": entry["revision"],
-                }
+        entry = self.engine.request_receipt(f"bridge-{request_id}", bridge_member_id=request_id)
+        if entry is not None:
+            return entry.get("bridge_digest"), {
+                "request_id": request_id, "status": "applied", "applied_revision": entry["revision"],
+            }
         return None
 
     def stage_portrait(self, raw):

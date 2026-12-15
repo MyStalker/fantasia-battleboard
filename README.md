@@ -68,6 +68,8 @@ is unchanged.
 
 Use Python 3.10 or newer. From the repository root, run `py -3.10 -m unittest discover -s tests -v` on Windows. The [state engine guide](docs/STATE_ENGINE.md) documents the Python API, commands, and recovery procedure.
 
+For disposable larger Mystaria encounters, run `py -3.10 -m battleboard.performance_smoke --tokens 64 --terrain 128 --turns 96 --attacks` (or `python` on Linux). See [performance and release readiness](PERFORMANCE_READINESS.md) for measured results and safety boundaries.
+
 ## Repository separation
 This repository holds application design and code, not Fantasia campaign canon or Mystaria bridge code. Do not commit private character art, spoilers, credentials, or encounter data to this private repository.
 

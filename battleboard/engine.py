@@ -103,6 +103,24 @@ class EncounterEngine:
                      if item["revision"] < earliest and "request_id" in item]
             return deepcopy([*older, *history])
 
+    def request_receipt(self, request_id, *, bridge_member_id=None):
+        """Find only receipt metadata, without copying the entire mechanical journal."""
+        with self._lock:
+            history = self._session["history"]
+
+            def matches(item):
+                return (item.get("request_id") == request_id or
+                        (bridge_member_id is not None and bridge_member_id in item.get("bridge_request_ids", ())))
+
+            entry = next((item for item in reversed(history) if matches(item)), None)
+            if entry is None:
+                earliest = history[0]["revision"] if history else self._session["state"]["revision"] + 1
+                entry = next((item for item in reversed(self._session.get("mystaria_journal", []))
+                              if item["revision"] < earliest and "request_id" in item and matches(item)), None)
+            if entry is None:
+                return None
+            return {key: entry[key] for key in ("request_id", "revision", "bridge_digest") if key in entry}
+
     def journal_receipt(self, request_id):
         with self._lock:
             return deepcopy(next((item for item in reversed(self._session.get("mystaria_journal", []))

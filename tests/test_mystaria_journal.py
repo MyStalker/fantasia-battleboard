@@ -113,6 +113,15 @@ class JournalTests(unittest.TestCase):
             for i in range(3):
                 send(self.engine,op("set_token_properties",token_id="npc1",properties={"name":f"Changed {i}"}))
             self.assertFalse(any(e.get("request_id")=="bridge-"+approved["request_id"] for e in self.engine.history()))
+            receipt = self.engine.request_receipt("bridge-" + approved["request_id"])
+            self.assertEqual(result["applied_revision"], receipt["revision"])
+            self.assertEqual({"request_id", "revision", "bridge_digest"}, set(receipt))
+            receipt["revision"] = 0
+            self.assertEqual(result["applied_revision"], self.engine.request_receipt("bridge-" + approved["request_id"])["revision"])
+            self.assertIsNone(self.engine.request_receipt("not-a-recorded-request"))
+            # Retrying via the command route must not clone the full journal.
+            with patch.object(self.engine, "request_history", side_effect=AssertionError("full history copied")):
+                self.assertEqual(result["changes"], npc_sequence.submit(self.engine,self.path,self.identity,approved)["changes"])
             self.assertEqual(result["changes"],npc_sequence.submit(self.engine,self.path,self.identity,approved)["changes"])
             self.assertEqual(100,self.engine.snapshot()["tokens"][2]["hp"]["current"])
 

@@ -230,8 +230,18 @@ no initiative or revision advance, no external publication. Authenticated
 local editor endpoints preserve encounter/ruleset scope including recovered
 tabs; remote tools unchanged. 271 Python and 75 Node tests pass. Windows
 rendered visual and deployed portal smoke still pending.
-**Next:** Stage 7c-b performance/usability on larger synthetic encounters
-and release/rollback checks. Stage 6d-b remains pending hosted Slate MCP
+**Stage 7c-b source performance and release readiness implemented:**
+[PERFORMANCE_READINESS.md](PERFORMANCE_READINESS.md) records a reproducible
+64-token/128-cell benchmark (48 turns: primary 7.45 MB to 3.48 MB, median
+commit 282 ms to 158 ms) and 96-turn deterministic attack/recovery workload
+(72 attacks). Compact sorted JSON preserves all fields, schema and exact
+prior backup bytes; metadata-only receipt lookup avoids copying whole
+journals, including on retries beyond bounded history. No mechanical or
+player export changes; full previous-save validation remains intact.
+273 Python and 75 Node tests pass.
+**Next:** Windows disposable visual/offline/hosted release smoke, then
+character integration follow-up when a current approved source format
+exists. Stage 6d-b remains pending hosted Slate MCP
 HTTP 429 and approved private publication destination from earlier
 verification; no live edits attempted. A direct current-sheet adapter
 needs an approved current sheet format.
