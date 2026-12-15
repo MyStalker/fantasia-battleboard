@@ -282,3 +282,19 @@ textarea { width: 100%; resize: vertical; font: inherit; color: inherit; backgro
 
 #status-preview-result, #status-tracks p { white-space: pre-line; overflow-wrap: anywhere; }
 #status-tracks {display:grid;gap:8px;padding-left:18px}
+
+/* DM-only committed journal, not the player projection. */
+.dm-private { font-size: 11px; padding: 3px 6px; border: 1px solid #9b8251; color: #ffe0a7; border-radius: 5px; }
+#journal details { border: 1px solid var(--line); padding: 8px; border-radius: 6px; }
+#journal details > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+#journal details[open] > summary { margin-bottom: 8px; }
+#journal form, #journal details button { margin: 5px 0; }
+.journal-note { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.journal-gap { color: #ffe0a7; border-color: #9b8251 !important; }
+#journal-events { display: grid; gap: 8px; min-width: 0; }
+.journal-entry { background: #131f24; border: 1px solid var(--line); border-radius: 6px; min-width: 0; padding: 8px; }
+.journal-entry h3 { color: #d0dcdb; font-size: 13px; }
+.journal-entry ul { padding-inline-start: 16px; margin: 6px 0; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.journal-entry li { margin-bottom: 3px; }
+.journal-exact,.journal-report { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; background: #101b20; padding: 7px; border-radius: 4px; }
+.journal-exact:empty,.journal-report:empty { display: none; }

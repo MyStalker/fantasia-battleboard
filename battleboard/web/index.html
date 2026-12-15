@@ -17,6 +17,7 @@
       </div>
       <div class="toolbar-group" role="group" aria-label="Combat and workspace">
         <button id="open-dice" type="button" aria-haspopup="dialog">Dice &amp; log</button>
+        <button id="open-mechanical-log" type="button" hidden>DM log</button>
         <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
         <button id="toggle-inspector" type="button" aria-expanded="true" aria-controls="editor-inspector" disabled>Inspector</button>
         <button id="focus-map" type="button" aria-pressed="false" aria-controls="editor-inspector initiative-panel" disabled>Focus map</button>
@@ -94,6 +95,7 @@
           <button id="statuses-tab" type="button" data-panel="statuses" aria-controls="statuses" aria-pressed="false" hidden>Statuses</button>
           <button id="movement-tab" type="button" data-panel="movement" aria-controls="movement" aria-pressed="false" hidden>Movement</button>
           <button id="targeting-tab" type="button" data-panel="targeting" aria-controls="targeting" aria-pressed="false" hidden>Targeting</button>
+          <button id="journal-tab" type="button" data-panel="journal" aria-controls="journal" aria-pressed="false" hidden>Log / handoff</button>
         </div>
         <div class="panel-group" role="group" aria-label="Battlefield controls">
           <span class="panel-group-label">Battlefield</span>
@@ -795,6 +797,48 @@
           <p id="movement-preview-result" role="status"></p>
           <button type="button" class="primary" id="movement-commit" disabled>Commit previewed movement</button>
         </form>
+      </section>
+      <section id="journal" class="panel" hidden>
+        <div class="section-head"><h2>Mechanical log</h2><span class="dm-private">DM only</span></div>
+        <p>Committed revisions, actual receipts and compensating undo/recovery events. Previews and rejected edits are excluded. Summaries group the recorded results per revision; expand the exact receipt for ordered operations. Never share this view as a player report.</p>
+        <details id="handoff-panel">
+          <summary>Consolidated local handoff</summary>
+          <p id="handoff-checkpoint" class="journal-note" role="status"></p>
+          <button id="handoff-refresh" type="button">Refresh confirmed checkpoint</button>
+          <form id="handoff-form">
+            <label>Exclusive starting revision<input name="after_revision" type="number" min="0" step="1" required value="0"></label>
+            <label id="handoff-baseline" class="toggle" hidden><input name="baseline_reviewed" type="checkbox"> I have verified prior mechanical coverage at this initial baseline.</label>
+            <button id="handoff-preview" type="submit" disabled>Preview consolidated handoff</button>
+          </form>
+          <p id="handoff-result" class="journal-note" role="status"></p>
+          <pre id="handoff-preview-report" class="journal-report"></pre>
+          <details><summary>Exact proposed document (DM only)</summary><pre id="handoff-preview-exact" class="journal-exact"></pre></details>
+          <button id="handoff-confirm" type="button" class="primary" disabled>Confirm exact local handoff</button>
+          <details id="handoff-record-panel">
+            <summary>Read / export a confirmed handoff</summary>
+            <p>Blank ID reads the latest verified local handoff; a previous confirmed ID retrieves an archived record. Downloads are private mechanical documents, not sanitized player reports.</p>
+            <form id="handoff-record-form">
+              <label>Confirmed handoff ID (optional)<input name="handoff_id" maxlength="64" placeholder="Latest confirmed handoff"></label>
+              <button type="submit">Read confirmed record</button>
+            </form>
+            <p id="handoff-record-note" class="journal-note" role="status"></p>
+            <div class="row">
+              <button id="handoff-copy" type="button" disabled>Copy compact DM report</button>
+              <button id="handoff-download" type="button" disabled>Download verified JSON</button>
+            </div>
+            <pre id="handoff-record-report" class="journal-report"></pre>
+          </details>
+        </details>
+        <form id="journal-page-form">
+          <label>Read after revision (exclusive)<input name="after_revision" type="number" min="0" step="1" value="0" required></label>
+          <div class="row"><button type="submit">Load range</button>
+            <button id="journal-recent" type="button">Recent revisions</button>
+            <button id="journal-beginning" type="button">From beginning</button></div>
+        </form>
+        <p id="journal-page-note" class="journal-note" aria-live="polite"></p>
+        <div class="row"><button id="journal-previous" type="button" disabled>Previous page</button>
+          <button id="journal-next" type="button" disabled>Next page</button></div>
+        <div id="journal-events" aria-label="Ordered committed mechanical revisions"></div>
       </section>
       <section id="effects" class="panel" hidden>
         <h2>Effects</h2>

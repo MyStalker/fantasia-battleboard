@@ -299,6 +299,7 @@ class MoveBridgeTests(unittest.TestCase):
         result = remote.call("execute_mystaria_npc_plan",{**args,"dm_confirmed":True,"preview_digest":p["preview_digest"]})
         cursor={"expected_revision":result["applied_revision"],"after_revision":0}
         h=remote.call("mystaria_handoff",cursor)
+        self.assertEqual(result["checkpoint"],h["document"]["npc_plan"])
         confirm=remote.call("mystaria_handoff",{**cursor,"preview_only":False,"dm_confirmed":True,"preview_digest":h["preview_digest"]})
         route="/bridge/dm/handoff-publication"
         body={"encounter_id":identity,"arguments":{"include_content":True}}
