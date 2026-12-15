@@ -307,7 +307,11 @@ with patch("battleboard.storage.os.replace", side_effect=terminate_before_replac
         with self.assertRaises(UnsupportedVersion):
             EncounterEngine(state)
         raw = self.path.read_text(encoding="utf-8")
-        self.path.write_text(raw.replace('"save_version": 1', '"save_version": 1, "save_version": 1'), encoding="utf-8")
+        # Duplicate the top-level key regardless of the writer's whitespace.
+        self.assertTrue(raw.startswith("{"))
+        duplicate = '{"save_version":1,' + raw[1:]
+        self.assertEqual(2, duplicate.count('"save_version"'))
+        self.path.write_text(duplicate, encoding="utf-8")
         with self.assertRaises(SaveFormatError):
             EncounterEngine.open(self.path)
 

@@ -93,7 +93,10 @@ Run these from the Battleboard folder in PowerShell.
 ```powershell
 py -3.10 -m unittest discover -s tests
 node --test tests/*.mjs
+py -3.10 -m battleboard.performance_smoke --tokens 64 --terrain 128 --turns 96 --attacks
 ```
+
+The performance command creates and removes a temporary synthetic save; compare its descriptive timings with [the source-stage benchmark](../PERFORMANCE_READINESS.md), not a fixed platform threshold. It checks attack totals, revision handling, backups and recovery without using campaign data.
 
 1. Launch a disposable encounter. Move a token and change its HP. Restart and verify both edits persist.
 2. Use Undo after restart and verify the HP change rolls back. Redo and verify it reapplies.

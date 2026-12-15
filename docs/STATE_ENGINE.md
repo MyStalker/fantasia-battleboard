@@ -111,7 +111,7 @@ Operations use the arena dimensions in effect at their position in the batch. Th
 
 ## Save and recovery
 
-Each durable commit writes the current encounter, undo/redo stacks, and audit history in one versioned JSON document. The engine retains up to 30 batches for undo and 100 history entries. It checks the existing document under an OS file lock, saves the previous valid document to a sibling `.bak`, then flushes and atomically replaces the primary from a temporary file in the same directory. Concurrent or stale durable sessions fail with a save conflict. A failed save leaves the in-memory revision and undo stacks at the last committed state.
+Each durable commit writes the current encounter, undo/redo stacks, and audit history in one versioned JSON document. The engine retains up to 30 batches for undo and 100 history entries. It checks the existing document under an OS file lock, saves the previous valid document to a sibling `.bak`, then flushes and atomically replaces the primary from a temporary file in the same directory. The writer uses compact UTF-8 JSON; older indented saves remain compatible and the previous raw bytes are retained in the backup. Concurrent or stale durable sessions fail with a save conflict. A failed save leaves the in-memory revision and undo stacks at the last committed state.
 
 If the primary is missing or corrupt, `EncounterEngine.recover(path)` explicitly restores the backup, when available. Recovery advances the backup revision by two to skip a potentially lost primary revision and records a recovery event. A readable save with an unsupported version is preserved. Restarting after process interruption and handling corrupt JSON are covered by tests. Power-loss behavior is unverified.
 

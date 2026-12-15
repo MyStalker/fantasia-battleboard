@@ -239,20 +239,18 @@ def submit(engine, encounter, args):
         schema.require_capability(state, "npc_sequences")
         if state["encounter_id"] != encounter:
             raise schema.ValidationError("The bridge is serving a different encounter")
-        if not preview:
-            for entry in reversed(engine.request_history()):
-                if entry.get("request_id") != command["request_id"]:
-                    continue
-                if entry.get("bridge_digest") != request_digest:
-                    raise schema.ValidationError("Request ID already identifies a different command")
-                result = {"status": "applied", "request_id": args["request_id"], "applied_revision": entry["revision"]}
-                journal = engine.journal_receipt(command["request_id"])
-                if journal and "changes" in journal:
-                    result["changes"] = journal["changes"]
-                    result["checkpoint"] = journal["changes"].get("npc_plan", {}).get("after")
-                else:
-                    result["receipt_note"] = "Original mechanical detail is outside retained journal coverage"
-                return result
+        entry = None if preview else engine.request_receipt(command["request_id"])
+        if entry is not None:
+            if entry.get("bridge_digest") != request_digest:
+                raise schema.ValidationError("Request ID already identifies a different command")
+            result = {"status": "applied", "request_id": args["request_id"], "applied_revision": entry["revision"]}
+            journal = engine.journal_receipt(command["request_id"])
+            if journal and "changes" in journal:
+                result["changes"] = journal["changes"]
+                result["checkpoint"] = journal["changes"].get("npc_plan", {}).get("after")
+            else:
+                result["receipt_note"] = "Original mechanical detail is outside retained journal coverage"
+            return result
         engine._current_at(args["expected_revision"])
         old = state.get(FIELD)
         if "steps" in args:

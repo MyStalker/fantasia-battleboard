@@ -153,7 +153,9 @@ def read_session(path):
 
 
 def encode(session):
-    return (json.dumps(session, ensure_ascii=False, allow_nan=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    # Whitespace is not part of the save schema. Keep every field; avoid paying
+    # for indentation for each repeated undo and recap snapshot.
+    return (json.dumps(session, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True) + "\n").encode("utf-8")
 
 
 def replace_file(path, raw):
