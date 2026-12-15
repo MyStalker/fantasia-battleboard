@@ -94,6 +94,19 @@
         <p id="character-source" hidden></p>
         <label class="sr-only" for="token-list">Selected token</label>
         <select id="token-list"></select>
+        <details id="character-reconcile-panel" hidden>
+          <summary>Reconcile reviewed character fields</summary>
+          <p>Compare a new snapshot of this exact imported source. Choose individual persistent fields. Current Health, Shimmer, Mana, commitments and positions are never imported into an active token.</p>
+          <form id="character-reconcile-form">
+            <label>Updated reviewed snapshot JSON<textarea name="snapshot" rows="7" required></textarea></label>
+            <button id="character-reconcile-compare" type="button">Compare with selected token</button>
+            <p id="character-reconcile-note" aria-live="polite"></p>
+            <div id="character-reconcile-choices"></div>
+            <button id="character-reconcile-preview" type="submit" disabled>Preview selected fields</button>
+          </form>
+          <pre id="character-reconcile-result" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+          <button id="character-reconcile-confirm" type="button" disabled>Confirm selected fields only</button>
+        </details>
         <button id="use-range-token" type="button" hidden disabled>Use selected token for range</button>
         <p id="empty-tokens">Add a character or object to the board.</p>
         <form id="token-form" hidden>

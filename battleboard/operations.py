@@ -104,6 +104,9 @@ def apply_operation(state, operation, path, *, _resource_update=False, preview=F
     if kind == character_import.OP:
         character_import.apply(state, operation, path)
         return kind
+    if kind == character_import.RECONCILE:
+        character_import.reconcile(state, operation, path)
+        return kind
     if kind == named_status.OP:
         named_status.apply(state, operation, path)
         return kind
