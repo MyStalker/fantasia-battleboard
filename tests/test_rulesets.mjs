@@ -27,5 +27,5 @@ test("legacy and tagged Pathfinder retain their tools; Mystaria/unknown never fa
     assert.deepEqual(Board.prototype.effectsForView.call(board), []);
     // Calling the guarded paths never invokes the legacy canvas/tactical methods.
   }
-  assert.equal(rulesetLabel(mystaria), "Mystaria · Manual board");
+  assert.equal(rulesetLabel(mystaria), "Mystaria · HP/d20");
 });

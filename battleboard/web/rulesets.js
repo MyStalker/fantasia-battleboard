@@ -12,7 +12,7 @@ export function usesMystaria(state) {
 
 export function rulesetLabel(state) {
   if (usesPathfinder(state)) return "Pathfinder 1e";
-  if (usesMystaria(state)) return "Mystaria · Manual board";
+  if (usesMystaria(state)) return "Mystaria · HP/d20";
   return "Unsupported ruleset";
 }
 
