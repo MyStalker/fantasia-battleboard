@@ -5,6 +5,8 @@ import json
 from . import schema
 from .event_journal import encoded_size
 from .rulesets.actions import summary, current_turn
+from .rulesets.movement import summary as movement_summary
+from .rulesets.exception_summary import summary as exception_summary
 from .storage import JsonStore, read_session, replace_file, unique_object, reject_constant, SaveConflict, validate_bridge_digest
 
 MAX_HANDOFF_BYTES = 2 * 1024 * 1024
@@ -90,10 +92,25 @@ def read_confirmed(save_path, encounter, handoff_id=None):
     return archived
 
 
-def build(engine, state, after, previous):
-    active = next((t for t in state["tokens"] if t["id"] == state["combat"]["turn_token_id"]), None)
+def decision_boundary(state):
+    combat = state["combat"]
+    active = next((t for t in state["tokens"] if t["id"] == combat["turn_token_id"]), None)
     turn = current_turn(state)
-    if state["combat"]["round"] is not None and not (active and active.get("player_character") or turn and turn["hold"]):
+    if combat["round"] is None:
+        kind = "no_active_round"
+    elif turn and turn["hold"]:
+        kind = "decision_hold"
+    elif active and active.get("player_character"):
+        kind = "player_decision"
+    else:
+        kind = "npc_turn"
+    return {"eligible":kind != "npc_turn", "kind":kind, "round":combat["round"],
+            "token_id":combat["turn_token_id"], "token_name":active["name"] if active else None,
+            "hold":turn["hold"] if turn else None}
+
+
+def build(engine, state, after, previous):
+    if not decision_boundary(state)["eligible"]:
         raise schema.ValidationError("Confirm a handoff at a player decision, recorded decision hold, or ended encounter")
     events, cursor, gap = [], after, []
     while True:
@@ -112,10 +129,15 @@ def build(engine, state, after, previous):
            "handoff_id":digest([state["encounter_id"],after,state["revision"]]),
            "previous_handoff_id":previous["document"]["handoff_id"] if previous else None,
            "combat":state["combat"],"actions":summary(state),"events":events,
+           "movement":movement_summary(state),
+           "status_exceptions":[d for t in state["tokens"] if (d:=exception_summary(t)) is not None],
            "mystaria_zones":state.get("mystaria_zones",[]),
            "tokens":[{field:t[field] for field in ("id","name","x","y","absolute_z_ft","support","footprint","height_ft",
                                   "initiative","player_character","out_of_combat","hp","conditions","mystaria_resources",
-                                  "mystaria_statuses") if field in t} for t in state["tokens"]]}
+                                  "mystaria_statuses","mystaria_toxicity","mystaria_hex","mystaria_psychic") if field in t} for t in state["tokens"]]}
+    if state.get("mystaria_npc_plan") is not None:
+        from .npc_plan import checkpoint_summary
+        doc["npc_plan"] = checkpoint_summary(state["mystaria_npc_plan"])
     if encoded_size(doc) > MAX_HANDOFF_BYTES:
         raise schema.ValidationError("Consolidated handoff exceeds local size limit")
     return {"status":"preview", "document":doc, "preview_digest":digest(doc)}

@@ -45,7 +45,7 @@ class WorkspaceMarkupTests(unittest.TestCase):
         self.assertEqual([],self.doc.errors)
         self.assertEqual([],self.doc.stack)
         expected={"tokens","arena","terrain","combatant","actions","statuses","movement",
-                  "targeting","environment","medium","zones","effects"}
+                  "targeting","environment","medium","zones","effects","journal"}
         self.assertEqual(expected,set(self.doc.panels))
         self.assertEqual(["tokens"],[name for name,attrs in self.doc.panels.items() if attrs["aria-pressed"]=="true"])
         for name,attrs in self.doc.panels.items():

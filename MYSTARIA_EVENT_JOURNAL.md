@@ -30,6 +30,19 @@ Within retained coverage, bridge request lookup extends past the original
 consolidated change receipt; it does not roll or apply again. Neither
 journal nor existing roll log is an unbounded external archive.
 
+## Local DM editor (Stage 7c-a)
+
+See [MECHANICAL_HISTORY_EDITOR.md](MECHANICAL_HISTORY_EDITOR.md) for the
+new **DM log / Log & handoff** panel. It reads exact revision-paged
+mechanics with explicit gaps, expandable receipts, verified local
+checkpoint and boundary, digest-bound preview/confirmation, confirmed
+archive read, private compact-report copy and full JSON download.
+New handoffs also retain current server-derived movement/exception
+status summaries, raw exception tracks and the compact plan checkpoint,
+without rewriting existing confirmed records. No external publication
+or board advance from confirmation. The following authenticated remote
+MCP protocol is unchanged.
+
 ## Read the journal
 
 Authenticated `read_mystaria_events`:

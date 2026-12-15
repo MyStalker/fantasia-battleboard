@@ -8,6 +8,7 @@ import {createMediumPanel} from "./medium.js";
 import {createAdvancedStatusPanel, advancedSummary} from "./advanced-status.js";
 import {createExceptionPanel} from "./exception-status.js";
 import {Board} from "./board.js";
+import {createMechanicalHistoryPanel} from "./mechanical-history.js";
 import {availablePanels, panelAvailable, tokenSelectionPanel, initialDocks, transitionDocks, renderDockVisibility, turnContext, renderSelectedContext} from "./workspace.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
@@ -60,6 +61,7 @@ const renderDirectAttack = createDirectAttackPanel({request,change,markDraft:()=
 const renderExceptions = createExceptionPanel({request,change,markDraft:()=>{draft=true;}});
 const renderAdvancedStatus = createAdvancedStatusPanel({request,change,markDraft:()=>{draft=true;}});
 const renderStatuses = createStatusesPanel({request,change,markDraft:()=>{draft=true;}});
+const renderMechanicalHistory=createMechanicalHistoryPanel({request});
 
 
 for (const form of [tokenForm, arenaForm, sideMapForm, terrainForm, cropForm, tokenSharing, conditionForm]) {
@@ -300,6 +302,7 @@ function showPanel(name) {
     board.effectOptions = name === "effects" ? effectOptions() : null;
     board.draw();
   }
+  renderMechanicalHistory(state,activePanel==="journal"&&docks.inspector);
 }
 
 function selectToken(id,{keepPanel=false}={}) {
@@ -506,6 +509,7 @@ function applyDocks(next) {
       drawInitiativePortraits();initiativePanel.scrollTop=initiativeScroll;
     }
   }
+  renderMechanicalHistory(state,activePanel==="journal"&&docks.inspector);
 }
 function toggleInitiative(open) {
   applyDocks(transitionDocks(docks,"initiative",open));
@@ -515,6 +519,11 @@ element("toggle-inspector").addEventListener("click",()=>{
 });
 element("focus-map").addEventListener("click",()=>{
   applyDocks(transitionDocks(docks,"focus"));
+});
+element("open-mechanical-log").addEventListener("click",()=>{
+  if(!usesMystaria(state))return;
+  if(!docks.inspector)applyDocks(transitionDocks(docks,"inspector",true));
+  showPanel("journal");
 });
 element("select-active-token").addEventListener("click",()=>{
   if(state?.combat.turn_token_id)selectToken(state.combat.turn_token_id,{keepPanel:true});
@@ -735,6 +744,7 @@ function render() {
   const allowed=availablePanels(state);
   for(const button of document.querySelectorAll("[data-panel]"))button.hidden=!allowed.includes(button.dataset.panel);
   element("terrain-paint-panel").hidden=!usesMystaria(state);
+  element("open-mechanical-log").hidden=!usesMystaria(state);
   if (paintDraft?.revision!==state.revision) clearTerrainPaint();
   if(!allowed.includes(activePanel))showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
@@ -853,6 +863,7 @@ function render() {
   else board.effectOptions = null;
   board.update(state, selectedToken, selectedTerrain);
   if (!initiativePanel.hidden) renderInitiative();
+  renderMechanicalHistory(state,activePanel==="journal"&&docks.inspector);
   renderPortrait();
 }
 

@@ -217,11 +217,23 @@ canvas geometry, mechanical behavior and data/export schema are unchanged.
 267 Python and 71 Node tests pass. Headless visual smoke was blocked by
 missing Chromium executable; verify rendered Windows wide/medium/mobile,
 focus restore and all forms before release.
-**Next:** Stage 6d-b remains pending hosted Slate MCP HTTP 429 and approved
-private publication destination from earlier verification. Restart updated
-Windows portal on a dedicated synthetic board and refresh Slate tools when
-available; no live edits attempted. Independently pursue Stage 7c compact
-private mechanical event-log/workflow and release checks; direct adapter
+**Stage 7c-a private mechanical history and local handoff UI implemented:**
+see [MECHANICAL_HISTORY_EDITOR.md](MECHANICAL_HISTORY_EDITOR.md). Native
+DM log opens revision-paged committed receipts, grouped compact mechanical
+results and exact operation/receipt details, explicit gaps, verified
+checkpoint and eligibility, reviewed initial baseline, exact digest
+preview/confirm, archive lookup, compact DM report copy and full confirmed
+private JSON download. New handoffs retain actual movement, exception
+status and compact plan context; old confirmed records are immutable.
+Confirm uses the existing atomic local handoff;
+no initiative or revision advance, no external publication. Authenticated
+local editor endpoints preserve encounter/ruleset scope including recovered
+tabs; remote tools unchanged. 271 Python and 75 Node tests pass. Windows
+rendered visual and deployed portal smoke still pending.
+**Next:** Stage 7c-b performance/usability on larger synthetic encounters
+and release/rollback checks. Stage 6d-b remains pending hosted Slate MCP
+HTTP 429 and approved private publication destination from earlier
+verification; no live edits attempted. A direct current-sheet adapter
 needs an approved current sheet format.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.

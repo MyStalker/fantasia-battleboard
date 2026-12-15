@@ -5,8 +5,8 @@ import {actionBudget} from "./actions.js";
 import {allPools} from "./resources.js";
 
 const COMMON_PANELS=["tokens","arena","terrain"];
-const MYSTARIA_PANELS=["combatant","actions","statuses","movement","targeting","environment","medium","zones"];
-const TOKEN_PANELS=["tokens","combatant","actions","statuses","movement","targeting","environment"];
+const MYSTARIA_PANELS=["combatant","actions","statuses","movement","targeting","journal","environment","medium","zones"];
+const TOKEN_PANELS=["tokens","combatant","actions","statuses","movement","targeting","environment","journal"];
 export function availablePanels(state) {
   if(usesMystaria(state))return [...COMMON_PANELS,...MYSTARIA_PANELS];
   if(usesPathfinder(state))return [...COMMON_PANELS,"effects"];

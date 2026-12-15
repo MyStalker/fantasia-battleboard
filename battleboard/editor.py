@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from .bundle import MAX_BUNDLE, MAX_JSON as MAX_BUNDLE_JSON, read_bundle, token_from_file, write_bundle
 from .dice import RollLog
-from . import dm_commands, schema, targeting, npc_sequence, npc_plan, handoff, campaign_publication
+from . import dm_commands, schema, targeting, npc_sequence, npc_plan, handoff, campaign_publication, mechanical_history
 from .engine import EncounterEngine, RevisionConflict
 from .images import Artwork, MAX_BYTES
 from .move_bridge import DEFAULT_BRIDGE_PORT, BridgeError, MoveBridge, open_bridge_key
@@ -43,6 +43,7 @@ STATIC = {
     "/combatant.js": ("combatant.js", "text/javascript; charset=utf-8"),
     "/character-reconciliation.js": ("character-reconciliation.js", "text/javascript; charset=utf-8"),
     "/workspace.js": ("workspace.js", "text/javascript; charset=utf-8"),
+    "/mechanical-history.js": ("mechanical-history.js", "text/javascript; charset=utf-8"),
     "/environment.js": ("environment.js", "text/javascript; charset=utf-8"),
     "/medium.js": ("medium.js", "text/javascript; charset=utf-8"),
     "/advanced-status.js": ("advanced-status.js", "text/javascript; charset=utf-8"),
@@ -365,11 +366,14 @@ class EditorHandler(LocalHandler):
         return secrets.compare_digest(self.headers.get("X-Battleboard-Key", "").encode(),
                                       self.server.session_key.encode())
 
-    def dice_log(self):
+    def local_save_path(self):
         path = self.server.save_path
         if self.recovered_id:
             path = path.with_name(f"recovered-{self.recovered_id}.json")
-        return RollLog(path, self.engine.snapshot()["encounter_id"])
+        return path
+
+    def dice_log(self):
+        return RollLog(self.local_save_path(), self.engine.snapshot()["encounter_id"])
 
     def get(self, url):
         if url.path in STATIC:
@@ -445,6 +449,21 @@ class EditorHandler(LocalHandler):
             return
         if url.path in ("/api/presets/list", "/api/presets/save", "/api/presets/load"):
             result = self.server.presets.dispatch(url.path.rsplit("/", 1)[1], engine, self.artwork, self.read_json())
+            self.send_json(200, result)
+            return
+        elif url.path in ("/api/mechanical-events", "/api/handoff-status", "/api/mechanical-handoff", "/api/handoff-record"):
+            body = self.read_json()
+            if not isinstance(body, dict) or body.pop("encounter_id", None) != engine.snapshot()["encounter_id"]:
+                raise RequestError(409, "The editor is serving a different encounter")
+            encounter = engine.snapshot()["encounter_id"]
+            if url.path == "/api/mechanical-events":
+                fields(body, "mechanical journal read", {"expected_revision","after_revision"}, {"limit"})
+                result = engine.journal_page(encounter, body["expected_revision"], body["after_revision"], body.get("limit",10))
+            else:
+                action = {"/api/handoff-status":mechanical_history.checkpoint,
+                          "/api/mechanical-handoff":mechanical_history.submit,
+                          "/api/handoff-record":mechanical_history.record}[url.path]
+                result = action(engine, self.local_save_path(), encounter, body)
             self.send_json(200, result)
             return
         elif url.path == "/api/targeting":

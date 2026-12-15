@@ -7,7 +7,7 @@ const mystaria={schema_version:2,ruleset:{id:"mystaria",version:"hpd20-2026-12-1
 const pf1e={schema_version:2,ruleset:{id:"pf1e",version:"legacy-1"}};
 
 test("ruleset-aware panel groups preserve every supported panel and never expose PF Effects in Mystaria",()=>{
-  assert.deepEqual(new Set(availablePanels(mystaria)),new Set(["tokens","arena","terrain","combatant","actions","statuses","movement","targeting","environment","medium","zones"]));
+  assert.deepEqual(new Set(availablePanels(mystaria)),new Set(["tokens","arena","terrain","combatant","actions","statuses","movement","targeting","journal","environment","medium","zones"]));
   for(const state of [pf1e,{schema_version:1}])
     assert.deepEqual(new Set(availablePanels(state)),new Set(["tokens","arena","terrain","effects"]));
   assert.equal(panelAvailable(mystaria,"effects"),false);
@@ -16,7 +16,7 @@ test("ruleset-aware panel groups preserve every supported panel and never expose
 });
 
 test("token selection preserves Mystaria combat tools and explicit picker selection; wrong ruleset falls back",()=>{
-  for(const panel of ["tokens","combatant","actions","statuses","movement","targeting","environment"])
+  for(const panel of ["tokens","combatant","actions","statuses","movement","targeting","environment","journal"])
     assert.equal(tokenSelectionPanel(mystaria,panel),panel);
   assert.equal(tokenSelectionPanel(mystaria,"terrain"),"tokens");
   assert.equal(tokenSelectionPanel(mystaria,"terrain",true),"terrain");
