@@ -196,10 +196,22 @@ approved dedicated private `MyStalker/mystaria-slate-*` destination and live
 visibility verification. No such repository is assumed or created, and
 no real publication, portal deployment or live encounter mutation occurred.
 259 Python and 62 Node tests pass.
-**Next:** Stage 6d-b, start updated Windows portal on a dedicated synthetic
-board and refresh Slate tools; verify hosted smoke. Real publication needs
-an approved private destination. Then Windows offline/UI polish and direct
-current-sheet importer/reconciliation.
+**Stage 7b-a reviewed character field reconciliation implemented:** see
+[CHARACTER_IMPORT.md](CHARACTER_IMPORT.md). A collapsible Tokens inspector
+compares the exact same imported source's reviewed current-d20 snapshot,
+lets the DM approve individual changed profile fields and selected existing
+pool maxima/labels, and records a private partial source-review receipt.
+Initial source identity/revision and actual current resources, statuses,
+position, player control, action/movement budgets and initiative are
+preserved. Reject omitted fields, stale approvals, legacy/PF, changed
+reserve kinds and invalid live-capacity pairings. 265 Python and 65 Node
+tests pass. The source investigation is unchanged; no direct conversion of
+historical Lillia or experimental Lab sheets.
+**Next:** Stage 6d-b remains blocked by hosted Slate MCP HTTP 429 and no
+verified private handoff repository. Restart updated Windows portal on a
+dedicated synthetic board and refresh Slate tools when available; no live
+edits attempted. Independently pursue Stage 7b-b interface usability and
+release checks; a direct adapter needs an approved current sheet format.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

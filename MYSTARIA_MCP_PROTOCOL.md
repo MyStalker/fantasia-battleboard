@@ -54,6 +54,13 @@ Stage 7a adds `import_mystaria_character` via `edit_encounter`.
 See [CHARACTER_IMPORT.md](CHARACTER_IMPORT.md). Requires reviewed exact-version
 snapshot, source identity, explicit placement and player classification.
 Creates an independent local token, never modifies a source character sheet.
+Stage 7b-a adds `reconcile_mystaria_character` via `edit_encounter`.
+Exact reviewed snapshot + existing token/source identity + explicitly
+selected fields; profile, existing reserve maxima/labels and system
+capacities only, no current resource or combat state replacement. Preview
+the exact revision and approve the returned digest. Private last partial
+review records the source revision, selected fields and snapshot SHA-256;
+no persistent source write. See [CHARACTER_IMPORT.md](CHARACTER_IMPORT.md).
 Stage 6b adds `read_mystaria_events` and `mystaria_handoff` for the
 bounded committed-revision journal and reviewed local handoff sidecar.
 See [MYSTARIA_EVENT_JOURNAL.md](MYSTARIA_EVENT_JOURNAL.md). This covers retained

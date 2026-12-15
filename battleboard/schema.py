@@ -406,7 +406,7 @@ def validate_ruleset_token(token, path, rule):
             validators[module](token[field],f"{path}.{field}")
     if "mystaria_character_ref" in token:
         from .character_import import validate_reference
-        validate_reference(token["mystaria_character_ref"], f"{path}.mystaria_character_ref")
+        validate_reference(token["mystaria_character_ref"], f"{path}.mystaria_character_ref", stored=True)
     if "mystaria_stats" in token:
         validate_stats(token["mystaria_stats"], f"{path}.mystaria_stats")
     if any(isinstance(condition, dict) and "expires_at_round" in condition

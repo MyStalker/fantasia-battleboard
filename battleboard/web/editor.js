@@ -2,6 +2,7 @@ import {activeNamed, createStatusesPanel, namedRestrictions} from "./statuses.js
 import {actionBudget,createActionsPanel} from "./actions.js";
 import {createDirectAttackPanel} from "./direct-attack.js";
 import {createCombatantPanel} from "./combatant.js";
+import {createCharacterReconciliation} from "./character-reconciliation.js";
 import {createEnvironmentPanel} from "./environment.js";
 import {createMediumPanel} from "./medium.js";
 import {createAdvancedStatusPanel, advancedSummary} from "./advanced-status.js";
@@ -708,6 +709,7 @@ function render() {
   const token = currentToken();
   renderZones();
   renderCharacterImport(token);
+  renderCharacterReconciliation(token,state);
   renderTargeting(token);
   renderConditions(token);
   renderMovementPanel();
@@ -906,6 +908,7 @@ element("zone-preview").onclick=()=>{
   showPanel("targeting");targetingAreaForm.elements.area.value=JSON.stringify(a);showTargeting({area:a});
 };
 
+const renderCharacterReconciliation=createCharacterReconciliation({request,change,markDraft:()=>{draft=true;}});
 const characterImportForm=element("character-import-form");
 let characterImportPreview=null, characterImportEncounter=null, characterImportGeneration=0;
 function resetCharacterImport() {
@@ -919,7 +922,7 @@ function renderCharacterImport(token) {
   element("character-import-panel").hidden=!native;
   const ref=token?.mystaria_character_ref;
   element("character-source").hidden=!native||!ref;
-  element("character-source").textContent=ref?`Source: ${ref.character_id} · ${ref.source} · revision ${ref.revision}`:"";
+  element("character-source").textContent=ref?`Source: ${ref.character_id} · ${ref.source} · imported revision ${ref.revision}${ref.latest_review?` · last partial review ${ref.latest_review.revision}`:""}`:"";
   if (characterImportPreview?.revision!==state.revision) resetCharacterImport();
   if (native && characterImportEncounter!==state.encounter_id) {
     characterImportEncounter=state.encounter_id;

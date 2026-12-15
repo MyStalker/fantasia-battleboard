@@ -321,6 +321,40 @@ class MoveBridgeTests(unittest.TestCase):
         self.assertEqual(result["applied_revision"],engine.snapshot()["revision"])
         self.assertEqual(self.state,self.engine.snapshot())
 
+    def test_reviewed_character_reconciliation_auth_and_exact_digest_over_bridge(self):
+        from test_mystaria_character_import import operation
+        from test_mystaria_actions import send
+        path=self.path.with_name("synthetic-character-reconciliation.json")
+        engine=EncounterEngine.create(path,new_encounter(18,13,ruleset="mystaria"))
+        send(engine,operation(engine.snapshot()))
+        state=engine.snapshot()
+        identity=state["encounter_id"]
+        key=open_bridge_key(path.with_name("character-reconciliation.bridge-key"))
+        server=self.serve(BridgeServer(0,MoveBridge(engine),key,path))
+        auth={"Authorization":"Bearer "+key}
+        remote=RemoteBridge(server.server_port,key,identity)
+        raw=operation(state)["snapshot"]
+        raw["character_ref"]["revision"]="new-reviewed-source"
+        raw["stats"]["str"]=17
+        args={"expected_revision":state["revision"],"request_id":str(uuid4()),"operations":[{
+            "type":"reconcile_mystaria_character","token_id":"synthetic-id",
+            "snapshot":raw,"selected_fields":["stats.str"]}]}
+        body={"encounter_id":identity,"arguments":{**args,"preview_only":True}}
+        self.assertIn(self.call(server,"POST","/bridge/dm/edit",{},body)[0],(401,403))
+        self.assertEqual(409,self.call(server,"POST","/bridge/dm/edit",auth,{**body,"encounter_id":self.state["encounter_id"]})[0])
+        self.assertEqual(422,self.call(self.client,"POST","/bridge/dm/edit",self.auth,{**body,"encounter_id":self.state["encounter_id"],
+            "arguments":{**body["arguments"],"expected_revision":self.state["revision"]}})[0])
+        preview=remote.call("edit_encounter",{**args,"preview_only":True})
+        self.assertEqual(state,engine.snapshot())
+        approved={**args,"dm_confirmed":True,"preview_digest":preview["preview_digest"]}
+        result=remote.call("edit_encounter",approved)
+        self.assertEqual(result,remote.call("edit_encounter",approved))
+        actual=remote.call("read_dm_state",{})["state"]["tokens"][0]
+        self.assertEqual(17,actual["mystaria_stats"]["str"])
+        self.assertEqual("new-reviewed-source",actual["mystaria_character_ref"]["latest_review"]["revision"])
+        self.assertEqual(70,actual["hp"]["current"])
+        self.assertEqual(self.state,self.engine.snapshot())
+
     def test_mystaria_private_journal_and_verified_handoff_over_bridge(self):
         from test_mystaria_npc_sequence import make, step, args_for
         path = self.path.with_name("synthetic-handoff.json")
