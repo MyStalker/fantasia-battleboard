@@ -51,7 +51,8 @@ not replace, the existing milestones.
 | 6d-b — hosted release and real campaign publication | Blocked on operator/private destination | Verify Windows/Slate portal registration and dedicated synthetic smoke; select and verify an approved private Slate handoff repo before any real publication. Public campaign canon remains separate. |
 | 7a — reviewed character import | Implemented and locally tested | Current-rule snapshot adapter, independent source/token ID, private preview/import, unknowns and independent reserves, no source overwrite or old-mechanics conversion. |
 | 7b-a — reviewed character field reconciliation | Implemented and locally tested | Collapsible source comparison, exact selected profile fields and existing resource maxima/labels, reviewed source revision/digest receipt, current resources and combat state preserved, no legacy conversions. |
-| 7b-b — direct current-sheet integration and polish | Planned | Direct adapter awaits an approved current HP/d20 character-sheet format. Structured equipment/abilities, broader collapsible interface/workflow polish, Windows offline/hosted smoke, performance and release/rollback remain. |
+| 7b-b — map-first responsive workspace | Implemented and locally tested | Collapsible independent docks and map focus/restore, stacked medium viewport dock, global combatant picker and private native summaries, grouped navigation and compact menus, actual turn/action ribbon, app-wide feedback. All original controls preserved; Windows visual smoke still pending. |
+| 7c — workflow and release polish | Planned | Compact private mechanical event-log/workflow view, direct adapter when approved current HP/d20 sheet format available, structured equipment/abilities, performance, Windows offline/hosted smoke and release/rollback check. |
 
 Every phase must deliver usable manual operation, independently testable changes,
 no speculative mechanics, no live save mutation for tests, and a reviewed PR

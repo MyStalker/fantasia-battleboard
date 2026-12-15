@@ -8,6 +8,7 @@ import {createMediumPanel} from "./medium.js";
 import {createAdvancedStatusPanel, advancedSummary} from "./advanced-status.js";
 import {createExceptionPanel} from "./exception-status.js";
 import {Board} from "./board.js";
+import {availablePanels, panelAvailable, tokenSelectionPanel, initialDocks, transitionDocks, renderDockVisibility, turnContext, renderSelectedContext} from "./workspace.js";
 import {usesPathfinder, usesMystaria, rulesetLabel, tokenSharingFields} from "./rulesets.js";
 import {badgeWidth, conditionBadges, conditionIcon, drawConditionBadge} from "./conditions.js";
 import {makePlayerPng} from "./player.js";
@@ -42,6 +43,7 @@ let state, key, selectedToken, selectedTerrain, busy = false;
 let selectedEffect = "";
 let undoCount = 0, redoCount = 0, draft = false, syncing = false;
 let initiativeOrder = [];
+let activePanel="tokens", docks=initialDocks(), initiativeRenderKey=null, inspectorScroll=0, initiativeScroll=0;
 const movementPolicyForm = element("movement-policy-form");
 const movementTurnForm = element("movement-turn-form");
 const movementActionsForm = element("movement-actions-form");
@@ -273,7 +275,10 @@ function change(operations, message, revision = state?.revision, after) {
 }
 
 function showPanel(name) {
-  if (name === "effects" && !usesPathfinder(state) || (name === "movement" || name === "combatant" || name === "actions" || name === "statuses" || name === "targeting" || name === "zones" || name === "environment" || name === "medium") && !usesMystaria(state)) return;
+  if(!panelAvailable(state,name))return;
+  const changed=activePanel!==name;
+  activePanel=name;
+  if(changed)inspectorScroll=0;
   if (name !== "targeting") clearTargeting();
   if (name !== "terrain") clearTerrainPaint();
   if (name !== "movement") {
@@ -289,6 +294,7 @@ function showPanel(name) {
     button.setAttribute("aria-pressed", active);
     element(button.dataset.panel).hidden = !active;
   }
+  if(changed)element("editor-inspector-body").scrollTop=0;
   if (name !== "effects" && board.measureMode === "burst") setMeasureMode(null);
   if (name === "effects" || board.effectOptions) {
     board.effectOptions = name === "effects" ? effectOptions() : null;
@@ -296,12 +302,13 @@ function showPanel(name) {
   }
 }
 
-function selectToken(id) {
+function selectToken(id,{keepPanel=false}={}) {
   if (selectedToken !== id) {
     selectedToken = id;
     render();
   }
-  if (!usesMystaria(state) || element("combatant").hidden && element("statuses").hidden && element("targeting").hidden) showPanel("tokens");
+  const next=tokenSelectionPanel(state,activePanel,keepPanel);
+  if(next!==activePanel)showPanel(next);
 }
 
 function selectRegion(id) {
@@ -386,6 +393,7 @@ function updateCombat(changes, message) {
 }
 
 function renderInitiative() {
+  initiativeRenderKey=`${state.encounter_id}/${state.revision}`;
   const {combat, tokens} = state;
   const {round, turn_token_id} = combat;
   const activeIndex = initiativeOrder.indexOf(turn_token_id);
@@ -479,14 +487,52 @@ function drawInitiativePortraits() {
   }
 }
 
-function toggleInitiative(open) {
-  initiativePanel.hidden = !open;
-  element("open-initiative").setAttribute("aria-expanded", open);
-  if (!open) return;
-  element("initiative-status").textContent = "";
-  initiativeForm.elements.token_id.value = selectedToken ?? "";
-  renderInitiative();
+function applyDocks(next) {
+  const wasInitiative=docks.initiative,wasInspector=docks.inspector;
+  const inspectorBody=element("editor-inspector-body");
+  if(wasInspector&&!next.inspector)inspectorScroll=inspectorBody.scrollTop;
+  if(wasInitiative&&!next.initiative)initiativeScroll=initiativePanel.scrollTop;
+  docks=next;
+  renderDockVisibility(docks,{inspector:element("editor-inspector"),initiative:initiativePanel,
+    inspectorToggle:element("toggle-inspector"),initiativeToggle:element("open-initiative"),
+    focusToggle:element("focus-map")});
+  if(docks.inspector&&!wasInspector)inspectorBody.scrollTop=inspectorScroll;
+  if(docks.initiative&&!wasInitiative&&state){
+    // Restore the same DOM, including any uncommitted form inputs, if the
+    // board hasn't changed. Render fresh mechanics only after a revision change.
+    if(initiativeRenderKey!==`${state.encounter_id}/${state.revision}`){
+      renderInitiative();initiativePanel.scrollTop=0;
+    }else{
+      drawInitiativePortraits();initiativePanel.scrollTop=initiativeScroll;
+    }
+  }
 }
+function toggleInitiative(open) {
+  applyDocks(transitionDocks(docks,"initiative",open));
+}
+element("toggle-inspector").addEventListener("click",()=>{
+  applyDocks(transitionDocks(docks,"inspector"));
+});
+element("focus-map").addEventListener("click",()=>{
+  applyDocks(transitionDocks(docks,"focus"));
+});
+element("select-active-token").addEventListener("click",()=>{
+  if(state?.combat.turn_token_id)selectToken(state.combat.turn_token_id,{keepPanel:true});
+});
+const encounterMenu=element("encounter-menu"),mapOptions=element("map-options");
+for(const menu of [encounterMenu,mapOptions]){
+  menu.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&menu.open){
+      event.stopPropagation();menu.open=false;menu.querySelector("summary").focus();
+    }
+  });
+}
+document.addEventListener("pointerdown",event=>{
+  for(const menu of [encounterMenu,mapOptions])if(menu.open&&!menu.contains(event.target))menu.open=false;
+});
+encounterMenu.addEventListener("click",event=>{
+  if(event.target.closest("button"))encounterMenu.open=false;
+});
 
 element("open-initiative").addEventListener("click", () => {
   toggleInitiative(initiativePanel.hidden);
@@ -686,18 +732,11 @@ function render() {
   const {arena, terrain, tokens, revision} = state;
   const legacy = usesPathfinder(state);
   element("ruleset-label").textContent = rulesetLabel(state);
-  element("effects-tab").hidden = !legacy;
-  element("movement-tab").hidden = !usesMystaria(state);
-  element("combatant-tab").hidden = !usesMystaria(state);
-  element("actions-tab").hidden = !usesMystaria(state);
-  element("statuses-tab").hidden = !usesMystaria(state);
-  element("targeting-tab").hidden = !usesMystaria(state);
-  element("zones-tab").hidden = !usesMystaria(state);
-  element("environment-tab").hidden = !usesMystaria(state);
-  element("medium-tab").hidden = !usesMystaria(state);
-  element("terrain-paint-panel").hidden = !usesMystaria(state);
+  const allowed=availablePanels(state);
+  for(const button of document.querySelectorAll("[data-panel]"))button.hidden=!allowed.includes(button.dataset.panel);
+  element("terrain-paint-panel").hidden=!usesMystaria(state);
   if (paintDraft?.revision!==state.revision) clearTerrainPaint();
-  if (legacy && (!element("combatant").hidden || !element("actions").hidden || !element("statuses").hidden || !element("targeting").hidden || !element("zones").hidden || !element("environment").hidden || !element("medium").hidden)) showPanel("tokens");
+  if(!allowed.includes(activePanel))showPanel("tokens");
   element("current-hp-label").textContent = legacy ? "Current HP" : "Current Health";
   element("max-hp-label").textContent = legacy ? "Max HP" : "Max Health";
   element("condition-duration-field").hidden = !legacy;
@@ -728,10 +767,14 @@ function render() {
   element("redo").disabled = !redoCount;
   element("open-history").disabled = !undoCount;
   element("open-initiative").disabled = false;
-  const active = tokens.find(({id}) => id === state.combat.turn_token_id);
-  const turn = element("current-turn");
-  turn.hidden = state.combat.round === null;
-  turn.textContent = turn.hidden ? "" : `Round ${state.combat.round} · ${active ? active.name + "’s turn" : "No active turn"}`;
+  const active=tokens.find(({id})=>id===state.combat.turn_token_id);
+  const turn=element("current-turn"),turnInfo=turnContext(state);
+  turn.hidden=false;turn.textContent=turnInfo.text;
+  turn.classList.toggle("turn-blocked",turnInfo.blocked);
+  element("toggle-inspector").disabled=false;
+  element("focus-map").disabled=false;
+  element("select-active-token").disabled=!active||active.id===selectedToken;
+  renderSelectedContext(element("selected-context"),state,token);
   element("side-view").disabled = false;
   element("ruler").disabled = board.side || !legacy;
   element("range").disabled = board.side || !(legacy || usesMystaria(state));
@@ -1253,7 +1296,7 @@ function tokenProperties(properties, tokenId = selectedToken) {
 for (const button of document.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showPanel(button.dataset.panel));
 }
-element("token-list").addEventListener("change", (event) => selectToken(event.target.value));
+element("token-list").addEventListener("change", (event) => selectToken(event.target.value,{keepPanel:true}));
 element("use-range-token").addEventListener("click", () => board.chooseRangeToken(selectedToken));
 element("terrain-list").addEventListener("change", (event) => selectRegion(event.target.value));
 

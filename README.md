@@ -32,6 +32,8 @@ The editor runs locally and saves after each committed edit. See the [manual edi
 Use [Player preview](docs/MANUAL_EDITOR.md#share-a-player-map) to review and download a player-facing PNG. Original
 exports embed the full tactical state for recovery, including DM-only fields.
 
+The [map-first workspace](WORKSPACE_LAYOUT.md) provides independent Inspector and Initiative docks, **Focus map** / **Restore panels**, a global selected-combatant picker, private ruleset-specific resource summaries, and grouped combat and battlefield panels. New encounter, recovery and presets are under **Encounter tools**; grid, trails and snapping are under **Map options**.
+
 Use the [local bridge](docs/BRIDGE_PROTOCOL.md#use-the-local-bridge) to apply token edits from ChatGPT Work, or [connect remote ChatGPT](docs/BRIDGE_PROTOCOL.md#connect-from-remote-chatgpt) for direct moves. The editor's **Undo history** can restore several saved changes at once.
 
 ## Choose a ruleset

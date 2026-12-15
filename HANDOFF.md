@@ -207,11 +207,22 @@ preserved. Reject omitted fields, stale approvals, legacy/PF, changed
 reserve kinds and invalid live-capacity pairings. 265 Python and 65 Node
 tests pass. The source investigation is unchanged; no direct conversion of
 historical Lillia or experimental Lab sheets.
-**Next:** Stage 6d-b remains blocked by hosted Slate MCP HTTP 429 and no
-verified private handoff repository. Restart updated Windows portal on a
-dedicated synthetic board and refresh Slate tools when available; no live
-edits attempted. Independently pursue Stage 7b-b interface usability and
-release checks; a direct adapter needs an approved current sheet format.
+**Stage 7b-b map-first responsive workspace implemented:** see
+[WORKSPACE_LAYOUT.md](WORKSPACE_LAYOUT.md). Independent inspector/initiative
+docks, Focus map/Restore panels, same-column stacked dock on medium widths,
+mobile vertical layout, global selected-combatant picker and native private
+resource summary, grouped ruleset panels, compact secondary menus, actual
+initiative/action ribbon and globally visible status. Existing control IDs,
+canvas geometry, mechanical behavior and data/export schema are unchanged.
+267 Python and 71 Node tests pass. Headless visual smoke was blocked by
+missing Chromium executable; verify rendered Windows wide/medium/mobile,
+focus restore and all forms before release.
+**Next:** Stage 6d-b remains pending hosted Slate MCP HTTP 429 and approved
+private publication destination from earlier verification. Restart updated
+Windows portal on a dedicated synthetic board and refresh Slate tools when
+available; no live edits attempted. Independently pursue Stage 7c compact
+private mechanical event-log/workflow and release checks; direct adapter
+needs an approved current sheet format.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.

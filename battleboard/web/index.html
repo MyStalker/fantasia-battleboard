@@ -10,16 +10,27 @@
 <body>
   <header class="top">
     <div class="brand"><span aria-hidden="true">✦</span><h1>Fantasia Battleboard</h1></div>
-    <div class="history">
-      <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>Undo</button>
-      <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)" disabled>Redo</button>
-      <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
-      <button id="open-dice" type="button" aria-haspopup="dialog">Dice &amp; roll log</button>
-      <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
-      <button id="new-encounter" type="button">New encounter</button>
+    <div class="history" aria-label="Encounter controls">
+      <div class="toolbar-group" role="group" aria-label="History">
+        <button id="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button id="redo" aria-keyshortcuts="Control+X" title="Redo (Ctrl+X)" disabled>Redo</button>
+      </div>
+      <div class="toolbar-group" role="group" aria-label="Combat and workspace">
+        <button id="open-dice" type="button" aria-haspopup="dialog">Dice &amp; log</button>
+        <button id="open-initiative" aria-expanded="false" aria-controls="initiative-panel" disabled>Initiative</button>
+        <button id="toggle-inspector" type="button" aria-expanded="true" aria-controls="editor-inspector" disabled>Inspector</button>
+        <button id="focus-map" type="button" aria-pressed="false" aria-controls="editor-inspector initiative-panel" disabled>Focus map</button>
+      </div>
       <button id="open-player" class="primary">Player preview</button>
-      <button id="open-presets" type="button">Saved tokens &amp; encounters</button>
-      <button id="restore-png" type="button">Recover from PNG</button>
+      <details id="encounter-menu" class="toolbar-menu">
+        <summary>Encounter tools</summary>
+        <div class="toolbar-menu-content">
+          <button id="open-history" aria-haspopup="dialog" disabled>Undo history</button>
+          <button id="new-encounter" type="button">New encounter</button>
+          <button id="open-presets" type="button">Saved tokens &amp; encounters</button>
+          <button id="restore-png" type="button">Recover from PNG</button>
+        </div>
+      </details>
       <a id="open-recovered" href="/" target="_blank" rel="noopener" hidden>Open recovered encounter</a>
       <input id="restore-png-file" type="file" accept="image/png,.png" hidden>
     </div>
@@ -27,19 +38,27 @@
   <main>
     <section class="workspace" aria-label="Battlefield">
       <div class="board-tools">
-        <div class="board-size" id="board-size">Loading encounter</div>
-        <div id="ruleset-label" role="status"></div>
+        <div class="board-meta">
+          <div class="board-size" id="board-size">Loading encounter</div>
+          <div id="ruleset-label" role="status"></div>
+        </div>
+        <div id="current-turn" class="turn-context" aria-live="polite" hidden></div>
         <div class="view-tools" aria-label="Map view">
           <button id="side-view" type="button" aria-pressed="false" disabled>Side view</button>
           <label id="side-depth-label" hidden>Placement depth · Y<input id="side-depth" type="number" min="0" step="any"></label>
           <button id="ruler" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Ruler</button>
           <button id="clear-ruler" type="button" hidden>Clear ruler</button>
           <button id="range" type="button" aria-pressed="false" aria-describedby="board-help" disabled>Range</button>
-          <label class="toggle"><input type="checkbox" id="show-trails" checked> Trails</label>
-          <button id="clear-trails" type="button" disabled>Clear trails</button>
-          <button id="snap-token" type="button" aria-pressed="false" title="Align dragged tokens to grid squares">Snap tokens</button>
-          <button id="snap-region" type="button" aria-pressed="false" title="Align dragged regions to grid lines">Snap regions</button>
-          <label class="toggle"><input type="checkbox" id="grid" checked> Grid</label>
+          <details id="map-options" class="toolbar-menu">
+            <summary>Map options</summary>
+            <div class="toolbar-menu-content map-options-content">
+              <label class="toggle"><input type="checkbox" id="show-trails" checked> Trails</label>
+              <button id="clear-trails" type="button" disabled>Clear trails</button>
+              <button id="snap-token" type="button" aria-pressed="false" title="Align dragged tokens to grid squares">Snap tokens</button>
+              <button id="snap-region" type="button" aria-pressed="false" title="Align dragged regions to grid lines">Snap regions</button>
+              <label class="toggle"><input type="checkbox" id="grid" checked> Grid</label>
+            </div>
+          </details>
           <button id="zoom-out" aria-label="Zoom out">−</button>
           <button id="zoom-in" aria-label="Zoom in">+</button>
           <button id="fit">Fit</button>
@@ -54,24 +73,39 @@
         <button id="clear-hypothetical" type="button" hidden>Clear hypothetical</button>
         <span id="revision"></span>
         <output id="movement-recap" aria-live="polite" hidden></output>
-        <span id="current-turn" aria-live="polite" hidden></span>
       </footer>
     </section>
-    <aside class="inspector" aria-label="Encounter editor">
-      <nav aria-label="Editor panels">
-        <button type="button" data-panel="tokens" aria-pressed="true">Tokens</button>
-        <button type="button" data-panel="arena" aria-pressed="false">Arena</button>
-        <button type="button" data-panel="terrain" aria-pressed="false">Terrain</button>
-        <button id="statuses-tab" type="button" data-panel="statuses" aria-pressed="false" hidden>Statuses</button>
-        <button id="actions-tab" type="button" data-panel="actions" aria-pressed="false" hidden>Actions</button>
-        <button id="combatant-tab" type="button" data-panel="combatant" aria-pressed="false" hidden>Combatant</button>
-        <button id="environment-tab" type="button" data-panel="environment" aria-pressed="false" hidden>Impacts</button>
-        <button id="medium-tab" type="button" data-panel="medium" aria-pressed="false" hidden>Fire / Ash</button>
-        <button id="zones-tab" type="button" data-panel="zones" aria-pressed="false" hidden>Zones</button>
-        <button id="targeting-tab" type="button" data-panel="targeting" aria-pressed="false" hidden>Targeting</button>
-        <button id="movement-tab" type="button" data-panel="movement" aria-pressed="false" hidden>Movement</button>
-        <button id="effects-tab" type="button" data-panel="effects" aria-pressed="false">Effects</button>
+    <aside id="editor-inspector" class="inspector" aria-label="Encounter editor">
+      <div class="inspector-context">
+        <div class="context-heading">
+          <label for="token-list">Selected combatant</label>
+          <button id="select-active-token" type="button" disabled>Active turn</button>
+        </div>
+        <select id="token-list" aria-label="Selected combatant"></select>
+        <button id="use-range-token" type="button" hidden disabled>Use selected token for range</button>
+        <div id="selected-context" aria-label="Private selected combatant summary"></div>
+      </div>
+      <nav class="panel-navigation" aria-label="Editor panels">
+        <div class="panel-group" role="group" aria-label="Combat controls">
+          <span class="panel-group-label">Combatant &amp; turn</span>
+          <button type="button" data-panel="tokens" aria-controls="tokens" aria-pressed="true">Tokens</button>
+          <button id="combatant-tab" type="button" data-panel="combatant" aria-controls="combatant" aria-pressed="false" hidden>Combatant</button>
+          <button id="actions-tab" type="button" data-panel="actions" aria-controls="actions" aria-pressed="false" hidden>Actions</button>
+          <button id="statuses-tab" type="button" data-panel="statuses" aria-controls="statuses" aria-pressed="false" hidden>Statuses</button>
+          <button id="movement-tab" type="button" data-panel="movement" aria-controls="movement" aria-pressed="false" hidden>Movement</button>
+          <button id="targeting-tab" type="button" data-panel="targeting" aria-controls="targeting" aria-pressed="false" hidden>Targeting</button>
+        </div>
+        <div class="panel-group" role="group" aria-label="Battlefield controls">
+          <span class="panel-group-label">Battlefield</span>
+          <button type="button" data-panel="arena" aria-controls="arena" aria-pressed="false">Arena</button>
+          <button type="button" data-panel="terrain" aria-controls="terrain" aria-pressed="false">Terrain</button>
+          <button id="zones-tab" type="button" data-panel="zones" aria-controls="zones" aria-pressed="false" hidden>Zones</button>
+          <button id="environment-tab" type="button" data-panel="environment" aria-controls="environment" aria-pressed="false" hidden>Impacts</button>
+          <button id="medium-tab" type="button" data-panel="medium" aria-controls="medium" aria-pressed="false" hidden>Fire / Ash</button>
+          <button id="effects-tab" type="button" data-panel="effects" aria-controls="effects" aria-pressed="false">Effects</button>
+        </div>
       </nav>
+      <div id="editor-inspector-body" class="inspector-body">
       <section id="tokens" class="panel">
         <div class="section-head"><h2>Tokens</h2><div class="row">
           <button id="add-token">+ Add token</button><button id="add-object">+ Add object</button>
@@ -92,8 +126,6 @@
           <button id="character-import-commit" type="button" disabled>Confirm new token</button>
         </details>
         <p id="character-source" hidden></p>
-        <label class="sr-only" for="token-list">Selected token</label>
-        <select id="token-list"></select>
         <details id="character-reconcile-panel" hidden>
           <summary>Reconcile reviewed character fields</summary>
           <p>Compare a new snapshot of this exact imported source. Choose individual persistent fields. Current Health, Shimmer, Mana, commitments and positions are never imported into an active token.</p>
@@ -107,7 +139,6 @@
           <pre id="character-reconcile-result" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
           <button id="character-reconcile-confirm" type="button" disabled>Confirm selected fields only</button>
         </details>
-        <button id="use-range-token" type="button" hidden disabled>Use selected token for range</button>
         <p id="empty-tokens">Add a character or object to the board.</p>
         <form id="token-form" hidden>
           <label>Name<input name="name" required maxlength="160"></label>
@@ -783,7 +814,7 @@
           </div>
         </form>
       </section>
-      <div class="status" id="status" role="status" aria-live="polite"></div>
+      </div>
     </aside>
     <aside id="initiative-panel" aria-labelledby="initiative-title" hidden>
       <div class="player-header">
@@ -826,6 +857,7 @@
       <p id="initiative-status" role="status"></p>
     </aside>
   </main>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
   <dialog id="presets-dialog" aria-labelledby="presets-title">
     <div class="player-header"><h2 id="presets-title">Saved tokens &amp; encounters</h2>
       <button id="close-presets" type="button">Close</button></div>

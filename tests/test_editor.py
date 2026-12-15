@@ -253,6 +253,7 @@ class EditorTests(unittest.TestCase):
         self.assertIn(b"Fantasia Battleboard", html)
         self.assertIn("connect-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(200, self.request("GET", "/editor.js")[0])
+        self.assertEqual(200, self.request("GET", "/workspace.js")[0])
         self.assertEqual(200, self.request("GET", "/character-reconciliation.js")[0])
         self.assertEqual(200, self.request("GET", "/ruler.js")[0])
         self.assertEqual(200, self.request("GET", "/reach.js")[0])
