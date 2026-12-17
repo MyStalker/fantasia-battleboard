@@ -239,12 +239,27 @@ prior backup bytes; metadata-only receipt lookup avoids copying whole
 journals, including on retries beyond bounded history. No mechanical or
 player export changes; full previous-save validation remains intact.
 273 Python and 75 Node tests pass.
-**Next:** Windows disposable visual/offline/hosted release smoke, then
-character integration follow-up when a current approved source format
-exists. Stage 6d-b remains pending hosted Slate MCP
-HTTP 429 and approved private publication destination from earlier
-verification; no live edits attempted. A direct current-sheet adapter
-needs an approved current sheet format.
+**December 16 — hosted transport restored (read-only verification):** After the
+operator repaired the existing tunnel, both Portia and Slate board and DM-state
+reads succeeded; the earlier hosted HTTP 429 failure was not reproduced.
+The Slate route returned an empty revision-0 legacy v1 board with no tagged
+Mystaria ruleset. The connected plugin catalog still did not advertise native
+Mystaria targeting, NPC sequence/plan, event journal or handoff/publication
+tools that are implemented in source. These observations verify transport,
+not a deployed Mystaria release. No board writes, private publication, or
+Windows smoke tests were performed.
+
+**Next:** Update the local Battleboard checkout and the separate Mystaria
+Local Test gateway/adapter to current source; preserve existing Portia binding,
+launch a fresh disposable tagged v2 Mystaria fixture, restart the tunnel and
+refresh plugin tool discovery. Verify the exact fixture identity and native
+MCP tool registration before any approved synthetic writes. Execute the
+[Windows release checks](docs/WINDOWS_RELEASE.md) and the
+[hosted synthetic smoke](CAMPAIGN_HANDOFF_PUBLICATION.md#windows--hosted-synthetic-smoke).
+Stage 6d-b remains pending that hosted verification and selection/verification
+of an explicitly approved private publication destination. Real publication
+requires separate DM authorization. Character integration follow-up requires
+an approved current sheet format.
 Contiguous flood-fill and full movement legality remain open; resolve source gaps first.
 No changes to player-export filtering.
 Current Mystaria Codex Dec 12 C8 is approved working canon, not all Lab policies.
